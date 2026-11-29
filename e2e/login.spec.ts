@@ -37,4 +37,22 @@ test.describe('Login page', () => {
         await page.getByRole('button', { name: 'Tampilkan password' }).click();
         await expect(password).toHaveAttribute('type', 'text');
     });
+
+    test('"Lupa password?" leads to the forgot-password page', async ({ page }) => {
+        await page.goto('/login');
+
+        await page.getByRole('link', { name: 'Lupa password?' }).click();
+        await expect(page).toHaveURL(/\/auth\/forgot-password$/);
+        await expect(page.getByText('Atur ulang password')).toBeVisible();
+    });
+
+    test('the forgot-password submit stays disabled until an email is typed', async ({ page }) => {
+        await page.goto('/auth/forgot-password');
+
+        const submit = page.getByRole('button', { name: 'Kirim link' });
+        await expect(submit).toBeDisabled();
+
+        await page.getByLabel('Email', { exact: true }).fill('owner@tes.local');
+        await expect(submit).toBeEnabled();
+    });
 });

@@ -118,7 +118,10 @@ export function generateVerifyToken() {
     return crypto.randomBytes(24).toString('base64url');
 }
 
-/** Meta's appsecret_proof: HMAC-SHA256 of the access token, keyed with the app secret (hex). */
+/**
+ * Meta's appsecret_proof: HMAC-SHA256 of the access token, keyed with the app secret (hex).
+ * @param {string} accessToken @param {string} appSecret
+ */
 export function appSecretProof(accessToken, appSecret) {
     return crypto.createHmac('sha256', appSecret).update(accessToken).digest('hex');
 }
@@ -173,13 +176,13 @@ export function secretPhaseRefusal(phase, tty) {
 /** GET /{waba_id}/subscribed_apps lists this Meta app. @param {any} body @param {string} metaAppId */
 export function subscribedHasApp(body, metaAppId) {
     const data = Array.isArray(body?.data) ? body.data : [];
-    return data.some((d) => String(d?.whatsapp_business_api_data?.id ?? '') === metaAppId);
+    return data.some((/** @type {any} */ d) => String(d?.whatsapp_business_api_data?.id ?? '') === metaAppId);
 }
 
 /** GET /{waba_id}/phone_numbers lists this number. @param {any} body @param {string} phoneNumberId */
 export function phoneListHas(body, phoneNumberId) {
     const data = Array.isArray(body?.data) ? body.data : [];
-    return data.some((d) => String(d?.id ?? '') === phoneNumberId);
+    return data.some((/** @type {any} */ d) => String(d?.id ?? '') === phoneNumberId);
 }
 
 /** A Graph error body as one safe line. @param {number} status @param {any} body */

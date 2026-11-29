@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -9,11 +10,15 @@ import { Label } from '@/components/ui/label';
 import { Loader2, ArrowRight } from 'lucide-react';
 import { Turnstile, TURNSTILE_ENABLED } from '@/components/auth/turnstile';
 import { FIELD, CTA, FormAlert, PasswordInput } from '@/components/auth/form-ui';
+import { authErrorMessage } from '@/lib/auth/error-messages';
 
 export function LoginForm({ initialError }: { initialError?: string | null }) {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [captchaToken, setCaptchaToken] = useState('');
+    // Bumped after a failed attempt to mount a fresh Turnstile widget: a token
+    // is single-use, so the spent one must not be sent again.
+    const [captchaKey, setCaptchaKey] = useState(0);
     const [error, setError] = useState<string | null>(initialError ?? null);
     const [loading, setLoading] = useState(false);
     const router = useRouter();
@@ -24,6 +29,12 @@ export function LoginForm({ initialError }: { initialError?: string | null }) {
         password.length > 0 &&
         (!TURNSTILE_ENABLED || captchaToken.length > 0) &&
         !loading;
+
+    const failed = (message: string) => {
+        setError(message);
+        setCaptchaToken('');
+        setCaptchaKey((k) => k + 1);
+    };
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -37,13 +48,13 @@ export function LoginForm({ initialError }: { initialError?: string | null }) {
                 options: captchaToken ? { captchaToken } : undefined,
             });
             if (error) {
-                setError(error.message);
+                failed(authErrorMessage(error));
             } else {
                 router.push('/dashboard');
                 router.refresh();
             }
         } catch {
-            setError('Terjadi kesalahan. Coba lagi.');
+            failed(authErrorMessage(null));
         } finally {
             setLoading(false);
         }
@@ -68,7 +79,15 @@ export function LoginForm({ initialError }: { initialError?: string | null }) {
             </div>
 
             <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
+                <div className="flex items-center justify-between">
+                    <Label htmlFor="password">Password</Label>
+                    <Link
+                        href="/auth/forgot-password"
+                        className="text-xs text-brand-muted transition-colors hover:text-brand-gold"
+                    >
+                        Lupa password?
+                    </Link>
+                </div>
                 <PasswordInput
                     id="password"
                     value={password}
@@ -77,7 +96,7 @@ export function LoginForm({ initialError }: { initialError?: string | null }) {
                 />
             </div>
 
-            {TURNSTILE_ENABLED && <Turnstile onToken={setCaptchaToken} />}
+            {TURNSTILE_ENABLED && <Turnstile key={captchaKey} onToken={setCaptchaToken} />}
 
             <Button type="submit" disabled={!canSubmit} className={CTA}>
                 {loading ? (
