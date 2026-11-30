@@ -261,3 +261,43 @@ function envMeetingSettings(): MeetingSettings {
         notifyLang: process.env.MEETING_NOTIFY_LANG?.trim() || 'id',
     };
 }
+
+export interface DigestSettings {
+    /** The WhatsApp numbers the morning digest goes to; [] = no digest. */
+    to: string[];
+    /** The WIB hour from which the day's digest may go out. */
+    hour: number;
+    template: string;
+    lang: string;
+}
+
+/**
+ * The org's morning digest settings. Each field is the org's config value;
+ * without one, transitionally, the default org (digest ON) gets today's env
+ * value (that env part is deleted in PR-12), and every other org the default:
+ * no recipients (so no digest), 08:00 WIB, template followup_digest in
+ * language id (KEA-7).
+ */
+export async function resolveDigest(orgId: string): Promise<DigestSettings> {
+    const cfg = (await getOrgFeature(orgId, 'digest')).config ?? {};
+    const env = (await envFallbackAllowed(orgId, 'digest')) ? envDigestSettings() : null;
+    return {
+        to: cfg.to ?? env?.to ?? [],
+        hour: cfg.hour ?? env?.hour ?? 8,
+        template: cfg.template ?? env?.template ?? 'followup_digest',
+        lang: cfg.lang ?? env?.lang ?? 'id',
+    };
+}
+
+/** The default org's digest settings from env, exactly as read before PR-7. */
+function envDigestSettings(): DigestSettings {
+    // FOLLOWUP_DIGEST_TO is one number (empty: no digest); the hour is 8 unless a number.
+    const to = process.env.FOLLOWUP_DIGEST_TO?.trim();
+    const hour = Number.parseInt(process.env.FOLLOWUP_DIGEST_HOUR ?? '', 10);
+    return {
+        to: to ? [to] : [],
+        hour: Number.isFinite(hour) ? hour : 8,
+        template: process.env.FOLLOWUP_DIGEST_TEMPLATE?.trim() || 'followup_digest',
+        lang: process.env.FOLLOWUP_DIGEST_LANG?.trim() || 'id',
+    };
+}

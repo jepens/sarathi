@@ -2,15 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeFakeSupabase, type FakeSupabase, type Resolver } from '@/lib/whatsapp/__tests__/fakeSupabase';
 import { GENERIC_BUSINESS_PROFILE } from '@/lib/settings/business-profile';
 
-// KEA-7 isolation (owner decision D40, design appendix D and E "PR-6"). The
-// env-configured integrations (Zoom account, Resend sender, meeting
-// recipients) are the default org's (Sailendra's). With the real org_features
-// reader and resolvers, the real invite email and the real sales WhatsApp
-// notice (Resend, Meta and the Zoom client mocked at their edge):
+// KEA-7 isolation (owner decision D40, design appendix D and E "PR-6" and
+// "PR-7"). The env-configured integrations (Zoom account, Resend sender,
+// meeting and digest recipients) are the default org's (Sailendra's). With the
+// real org_features reader and resolvers, the real invite email, the real
+// sales WhatsApp notice and the real morning digest (Resend, Meta and the Zoom
+// client mocked at their edge):
 //   - a non-default org with EVERY feature on and an empty config never calls
 //     Zoom, Resend or Meta with those env values: its booking keeps "link
-//     menyusul", its proposal is saved with a skipped reason, and zoom-check
-//     never reaches Zoom;
+//     menyusul", its proposal is saved with a skipped reason, zoom-check
+//     never reaches Zoom, and it gets no digest;
 //   - an org with its own settings books with its own Zoom account, emails
 //     from its own sender to its own sales and tells its own sales numbers;
 //   - the default org with its seeded rows (migration 0076) behaves exactly as
@@ -35,6 +36,7 @@ const h = vi.hoisted(() => ({
     sendTemplateMessage: vi.fn(),
     getOrgWhatsAppCreds: vi.fn(),
     requireFeature: vi.fn(),
+    computeFollowup: vi.fn(),
 }));
 
 vi.mock('@/lib/whatsapp/webhook/service-client', () => ({ serviceRoleClient: () => h.fake.client }));
@@ -43,6 +45,7 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: async () => h.fake.clien
 vi.mock('@/lib/ops/events', () => ({ recordOpsEvent: vi.fn() }));
 vi.mock('@/lib/zoom/client', () => ({ createZoomMeeting: h.createZoomMeeting }));
 vi.mock('@/lib/whatsapp/templates', () => ({ sendTemplateMessage: h.sendTemplateMessage }));
+vi.mock('@/lib/followup/compute', () => ({ computeFollowup: h.computeFollowup }));
 vi.mock('@/lib/whatsapp/credentials', async () => {
     const { WhatsAppNotConfiguredError } = await import('@/lib/whatsapp/wa-creds');
     return { getOrgWhatsAppCreds: h.getOrgWhatsAppCreds, WhatsAppNotConfiguredError };
@@ -63,6 +66,7 @@ vi.mock('@/lib/settings/org-context', async (importOriginal) => {
 });
 
 import { scheduleMeeting } from '@/lib/ai/tools';
+import { maybeSendFollowupDigest } from '@/lib/followup/digest';
 import { sendProposalEmail } from '@/lib/proposals/send';
 import { getOrgFeature, resetOrgFeaturesCache } from '@/lib/settings/org-features';
 import { FEATURE_NOT_ENABLED_MESSAGE } from '@/lib/settings/org-access';
@@ -132,8 +136,22 @@ const switchOff = (orgId: string, feature: string) => {
 
 const resolve: Resolver = (call) => {
     switch (call.table) {
-        case 'org_features':
-            return { data: rows.filter((r) => r.org_id === eqValue(call.filters, 'org_id')), error: null };
+        case 'org_features': {
+            // One org's rows (the reader), or the orgs with a feature on (the crons).
+            const org = eqValue(call.filters, 'org_id');
+            const feature = eqValue(call.filters, 'feature');
+            return {
+                data: rows.filter(
+                    (r) =>
+                        (org === undefined || r.org_id === org) &&
+                        (feature === undefined || (r.feature === feature && r.enabled === eqValue(call.filters, 'enabled')))
+                ),
+                error: null,
+            };
+        }
+        case 'app_settings':
+            // The digest's last-sent day: never sent, and this tick wins the claim.
+            return call.op === 'update' ? { data: [{ id: 'x' }], error: null } : { data: null, error: null };
         case 'platform_settings':
             return { data: { value: DEFAULT_ORG }, error: null };
         case 'business_profiles':
@@ -190,6 +208,7 @@ beforeEach(() => {
     h.resendSend.mockResolvedValue({ data: { id: 'email-1' }, error: null });
     h.getOrgWhatsAppCreds.mockImplementation(async (orgId: string) => ({ ...CREDS, orgId }));
     h.sendTemplateMessage.mockResolvedValue({ waMessageId: 'wamid.palsu', raw: {} });
+    h.computeFollowup.mockResolvedValue({ counts: { leads: 2, bookings: 1, total: 3 } });
     h.requireFeature.mockImplementation(async (key: 'zoom' | 'proposals') =>
         (await getOrgFeature(h.callerOrg, key)).enabled
             ? { ok: true, supabase: fake.client, userId: 'user-1', orgId: h.callerOrg, role: 'owner' }
@@ -210,6 +229,10 @@ beforeEach(() => {
     vi.stubEnv('ZOOM_CLIENT_ID', 'cid-palsu');
     vi.stubEnv('ZOOM_CLIENT_SECRET', 'secret-palsu');
     vi.stubEnv('ZOOM_HOST_USER', '');
+    vi.stubEnv('FOLLOWUP_DIGEST_TO', '620000000008');
+    vi.stubEnv('FOLLOWUP_DIGEST_HOUR', '7');
+    vi.stubEnv('FOLLOWUP_DIGEST_TEMPLATE', '');
+    vi.stubEnv('FOLLOWUP_DIGEST_LANG', '');
 
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2030-06-01T08:00:00+07:00'));
@@ -289,6 +312,15 @@ describe("a non-default org with every feature on and an empty config never uses
         expect(fake.rpcCalls).toContainEqual({ name: 'org_feature_secret', args: { p_org: OTHER_ORG, p_feature: 'zoom' } });
         expect(h.createZoomMeeting).not.toHaveBeenCalled();
     });
+
+    it('gets no morning digest, even with FOLLOWUP_DIGEST_TO set', async () => {
+        switchOff(DEFAULT_ORG, 'digest');
+        await maybeSendFollowupDigest(fake.client);
+        expect(h.computeFollowup).not.toHaveBeenCalled();
+        expect(h.getOrgWhatsAppCreds).not.toHaveBeenCalled();
+        expect(h.sendTemplateMessage).not.toHaveBeenCalled();
+        expect(fake.calls.some((c) => c.table === 'app_settings')).toBe(false);
+    });
 });
 
 describe('an org with its own settings uses them, and nothing of the default org', () => {
@@ -364,6 +396,28 @@ describe('an org with its own settings uses them, and nothing of the default org
             `Basic ${Buffer.from(`cid-cahaya:${TENANT_SECRET}`).toString('base64')}`
         );
     });
+
+    it('sends the morning digest from its own number to its own recipients, with its own template', async () => {
+        switchOff(DEFAULT_ORG, 'digest');
+        rows = [
+            ...rows,
+            {
+                org_id: TENANT_ORG,
+                feature: 'digest',
+                enabled: true,
+                config: { to: ['620000000006', '620000000005'], hour: 8, template: 'cahaya_digest', lang: 'en' },
+            },
+        ];
+        await maybeSendFollowupDigest(fake.client);
+        expect(h.computeFollowup).toHaveBeenCalledTimes(1);
+        expect(h.computeFollowup).toHaveBeenCalledWith(fake.client, TENANT_ORG);
+        expect(
+            h.sendTemplateMessage.mock.calls.map(([creds, msg]) => [creds.orgId, msg.to, msg.templateName, msg.language])
+        ).toEqual([
+            [TENANT_ORG, '620000000006', 'cahaya_digest', 'en'],
+            [TENANT_ORG, '620000000005', 'cahaya_digest', 'en'],
+        ]);
+    });
 });
 
 describe('the default org with its seeded rows behaves as before', () => {
@@ -429,6 +483,29 @@ describe('the default org with its seeded rows behaves as before', () => {
         expect(text).not.toContain('acct-palsu');
         expect(text).not.toContain('cid-palsu');
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('the morning digest goes to FOLLOWUP_DIGEST_TO from its own number, as before (the other org with digest on gets none)', async () => {
+        await maybeSendFollowupDigest(fake.client);
+        expect(h.computeFollowup).toHaveBeenCalledTimes(1);
+        expect(h.computeFollowup).toHaveBeenCalledWith(fake.client, DEFAULT_ORG);
+        expect(h.getOrgWhatsAppCreds).toHaveBeenCalledTimes(1);
+        expect(h.getOrgWhatsAppCreds).toHaveBeenCalledWith(DEFAULT_ORG, fake.client);
+        expect(h.sendTemplateMessage).toHaveBeenCalledTimes(1);
+        expect(h.sendTemplateMessage).toHaveBeenCalledWith(
+            { ...CREDS, orgId: DEFAULT_ORG },
+            { to: '620000000008', templateName: 'followup_digest', language: 'id', variables: ['1 Juni 2030', '2', '1'] }
+        );
+    });
+
+    it('the morning digest waits for FOLLOWUP_DIGEST_HOUR, and is off without FOLLOWUP_DIGEST_TO, as before', async () => {
+        vi.stubEnv('FOLLOWUP_DIGEST_HOUR', '9'); // it is 08:00 WIB
+        await maybeSendFollowupDigest(fake.client);
+        vi.stubEnv('FOLLOWUP_DIGEST_HOUR', '7');
+        vi.stubEnv('FOLLOWUP_DIGEST_TO', '');
+        await maybeSendFollowupDigest(fake.client);
+        expect(h.computeFollowup).not.toHaveBeenCalled();
+        expect(h.sendTemplateMessage).not.toHaveBeenCalled();
     });
 });
 
