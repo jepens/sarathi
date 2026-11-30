@@ -552,8 +552,8 @@ where key in ('whatsapp_verify_token','whatsapp_webhook_url','legacy_webhook_key
 - The table comment of `platform_settings` no longer names the webhook keys.
 - `PLATFORM_SETTING_KEYS` was already `default_org_id` since PR-2.
 - Test 050 loses the function from its server-only list (plan 66). Test 110 keeps the RLS and privilege checks with a neutral test key, and asserts that the function is gone (plan 16).
-- The fingerprint carries the four `verify_webhook_token` lines as a pending block until production is refreshed.
-- Timing: 7 days with the #70 build live, as above (2026-12-03 at the earliest). Per owner decision D36 (2026-11-29) it does not wait for the D31 rotation; the WhatsApp credential env vars were already removed from Easypanel (D37: `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_VERIFY_TOKEN`; `WHATSAPP_OTHER_NUMBER_EVENTS` and `WHATSAPP_DEBOUNCE_SECONDS` stay). It needs the owner's approval (D1).
+- The fingerprint carried the four `verify_webhook_token` lines as a pending block until production was refreshed (2026-11-30).
+- Timing: planned as 7 days with the #70 build live, as above (2026-12-03 at the earliest); the owner ended the wait early (D39): **applied 2026-11-30** (version `20261130103846`), after a read-only check found no call to `verify_webhook_token` in the last 24 hours. Per owner decision D36 (2026-11-29) it does not wait for the D31 rotation; the WhatsApp credential env vars were already removed from Easypanel (D37: `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_VERIFY_TOKEN`; `WHATSAPP_OTHER_NUMBER_EVENTS` and `WHATSAPP_DEBOUNCE_SECONDS` stay). It needs the owner's approval (D1).
 - The env-based setup docs now describe the Vault flow: `docs/WHATSAPP_SETUP.md`, `docs/VPS_DEPLOYMENT.md` and `docs/WHATSAPP_TESTING.md`.
 - Left out on purpose: the dead `getDefaultOrgIdStrict` / `getPlatformSettingStrict` and their `PlatformSettingReadError` handling in `lib/whatsapp/webhook/errors.ts`. Deleting them touches about ten test files for no behaviour change.
 
@@ -563,6 +563,7 @@ where key in ('whatsapp_verify_token','whatsapp_webhook_url','legacy_webhook_key
 - No `graphFetch`, no `appsecret_time`, no change to `scripts/wa-provision.mjs` (it keeps computing its own proof from `wa_webhook_app`).
 - Tests: pgTAP 230 (the proof, its shape, after both rotations, NULL without an app secret), `graph-urls`, `credentials`, `rpc-contract` (the pending fingerprint line), and the local-db e2e case v (the proof equals Node's HMAC of the same fake secret and token, which catches swapped arguments).
 - Applied with the owner's approval (D1), independent of 0074. "Require App Secret" is switched on per app only after the apply, the deploy and real sends were verified (`docs/WHATSAPP_SETUP.md`, `docs/RUNBOOK_WA_TENANT_ONBOARDING.md`).
+- **Applied 2026-11-30** (version `20261130091715`), build #73 deployed, real sends verified; the owner then switched on "Require App Secret" for Sailendra's app and later sends still passed.
 
 ---
 

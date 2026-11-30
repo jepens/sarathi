@@ -524,17 +524,10 @@ line to `production.txt`.
   (`<` only in production, `>` only in the replay), each with a reason:
   permanent ones, or *pending* lines of a migration not yet applied to
   production (see above). Entries that no longer differ fail as stale. It
-  currently holds two pending blocks: the contract 0074 (the 4 `<` lines
-  `fn`/`fnexec public.verify_webhook_token(input_token text)`; applied with
-  the owner's approval from 2026-12-03, without waiting for the D31 rotation,
-  owner decision D36), and 0075 (D33: the `<` and `>` lines of
-  `fn public.wa_org_send_credentials(p_org uuid)`, which gains the column
-  `appsecret_proof`; its grants are unchanged, so no `fnexec` line; applied
-  with the owner's approval, independent of 0074). Each block is deleted
-  when production.txt is refreshed after its apply.
-  Apart from them the replay matches production exactly (re-checked
-  2026-11-20 after applying 0073: 811 lines, md5
-  `8ccec27ec0377304267a4bb62b7c3804`).
+  currently holds no pending block: the replay matches production exactly
+  (re-checked 2026-11-30 after applying 0075 and the contract 0074: the
+  quick drift query on production gives 807 lines, md5
+  `bfb8729df53be1042ecd1b2b553c4949`, the same as production.txt).
 - Not fingerprinted: sequence privileges, column-level privileges, MAINTAIN,
   foreign-table privileges and default privileges (`pg_default_acl`); the
   `relpriv` lines cover only `arwdDxt` on tables and views. Whenever
