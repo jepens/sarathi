@@ -12,9 +12,14 @@ const GRAPH_ORIGIN = 'https://graph.facebook.com';
 
 /**
  * The Graph API URL of `path`, e.g. graphUrl(`${phoneNumberId}/messages`,
- * creds.graphVersion). Every send passes its credentials' version (WaCreds,
- * lib/whatsapp/credentials.ts), today always GRAPH_API_VERSION.
+ * creds.graphVersion, creds.appSecretProof). Every send passes its
+ * credentials' version (WaCreds, lib/whatsapp/credentials.ts), today always
+ * GRAPH_API_VERSION, and their appsecret_proof (owner decision D33), which is
+ * appended to the query string; without a proof the URL is unchanged. Only
+ * Graph API URLs get it: never a media lookaside URL Meta returns.
  */
-export function graphUrl(path: string, version: string = GRAPH_API_VERSION): string {
-    return `${GRAPH_ORIGIN}/${version}/${path.replace(/^\/+/, '')}`;
+export function graphUrl(path: string, version: string = GRAPH_API_VERSION, proof?: string | null): string {
+    const url = `${GRAPH_ORIGIN}/${version}/${path.replace(/^\/+/, '')}`;
+    if (!proof) return url;
+    return `${url}${url.includes('?') ? '&' : '?'}appsecret_proof=${encodeURIComponent(proof)}`;
 }

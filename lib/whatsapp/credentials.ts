@@ -53,9 +53,16 @@ export async function vaultWebhookApp(supabase: SupabaseClient, key: string): Pr
     };
 }
 
-/** An org's number and its app's token from Vault (wa_org_send_credentials, migration 0073). */
+/**
+ * An org's number and its app's token from Vault (wa_org_send_credentials,
+ * migration 0073), with the token's appsecret_proof (migration 0075, D33).
+ */
 export interface VaultOrgCreds {
-    /** accessToken is '' when Vault could not decrypt it (canSend refuses it). */
+    /**
+     * accessToken is '' when Vault could not decrypt it (canSend refuses it);
+     * appSecretProof is null without one (no app secret, or a database
+     * before 0075): the calls are then sent without it.
+     */
     creds: WaCreds;
     /** The number's status: 'active' or 'paused'. */
     status: string;
@@ -82,6 +89,7 @@ export async function vaultOrgCreds(supabase: SupabaseClient, orgId: string): Pr
             wabaId: row.waba_id,
             accessToken: row.access_token ?? '',
             graphVersion: GRAPH_API_VERSION,
+            appSecretProof: typeof row.appsecret_proof === 'string' && row.appsecret_proof !== '' ? row.appsecret_proof : null,
         },
         status: row.status,
         appStatus: row.app_status,

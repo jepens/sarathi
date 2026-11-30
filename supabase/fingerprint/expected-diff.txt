@@ -16,8 +16,13 @@
 #
 
 # pending production apply: 0074_wa_legacy_contract
-# CONTRACT (task 2.2d, PR-3): applied only with the owner's approval (D1), after 7 days with the #70 build live (2026-12-03 at the earliest), the D31 rotation and the removal of the WhatsApp credential env vars from Easypanel; delete this block when production.txt is refreshed after 0074.
+# CONTRACT (task 2.2d, PR-3): applied only with the owner's approval (D1), from 2026-12-03 (7 days with the #70 build live) without waiting for the D31 rotation (owner decision D36, 2026-11-29); the WhatsApp credential env vars were already removed from Easypanel (D37); delete this block when production.txt is refreshed after 0074.
 < fn public.verify_webhook_token(input_token text) returns=boolean lang=plpgsql volatile=v secdef=t config=search_path=public owner=postgres body_md5=005b92d092eca6b499b70cad6952f3ef
 < fnexec public.verify_webhook_token(input_token text) anon=f
 < fnexec public.verify_webhook_token(input_token text) authenticated=f
 < fnexec public.verify_webhook_token(input_token text) service_role=t
+
+# pending production apply: 0075_wa_appsecret_proof
+# D33 (appsecret_proof on sends): wa_org_send_credentials gains the last column appsecret_proof; applied only with the owner's approval (D1), independent of 0074; delete this block when production.txt is refreshed after 0075.
+< fn public.wa_org_send_credentials(p_org uuid) returns=TABLE(integration_id uuid, app_id uuid, phone_number_id text, waba_id text, access_token text, status text, app_status text) lang=sql volatile=s secdef=t config=search_path="" owner=postgres body_md5=c96ec11e0b2967a15f7872f32b5859ea
+> fn public.wa_org_send_credentials(p_org uuid) returns=TABLE(integration_id uuid, app_id uuid, phone_number_id text, waba_id text, access_token text, status text, app_status text, appsecret_proof text) lang=sql volatile=s secdef=t config=search_path="" owner=postgres body_md5=518de5d851f4a716a8e9da334d511d24

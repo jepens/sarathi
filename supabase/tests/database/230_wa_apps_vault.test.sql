@@ -4,9 +4,11 @@
 -- reshaped whatsapp_integrations, and the behaviour of the six service-role
 -- RPCs: secrets stored encrypted and returned only through the RPCs, one app
 -- and one number per org, a number bound to its own org's app, rotation, and
--- offboarding that leaves no Vault secret behind. Fake ids and secrets only.
+-- offboarding that leaves no Vault secret behind. Since 0075 (owner decision
+-- D33) the send credentials carry the token's appsecret_proof, computed in
+-- the database. Fake ids and secrets only.
 begin;
-select plan(46);
+select plan(52);
 
 select tests.create_two_orgs();
 
@@ -96,6 +98,14 @@ select results_eq(
                'token-palsu-aaaa-0123456789'::text, 'active'::text, 'active'::text) $$,
     'wa_org_send_credentials returns the number and its app''s token');
 select is(
+    (select appsecret_proof from public.wa_org_send_credentials(tests.org_a())),
+    encode(extensions.hmac('token-palsu-aaaa-0123456789', 'appsecret-palsu-aaaa', 'sha256'), 'hex'),
+    'wa_org_send_credentials returns the token''s appsecret_proof, keyed by the app secret (0075)');
+select matches(
+    (select appsecret_proof from public.wa_org_send_credentials(tests.org_a())),
+    '^[0-9a-f]{64}$',
+    'the appsecret_proof is 64 lowercase hex characters');
+select is(
     (select display_phone from public.whatsapp_integrations where org_id = tests.org_a()),
     '+62 811-0000-0001',
     'the display phone is trimmed');
@@ -179,6 +189,10 @@ select is(
     (select access_token from public.wa_org_send_credentials(tests.org_a())),
     'token-baru-aaaa-0123456789',
     'sends use the rotated token at once');
+select is(
+    (select appsecret_proof from public.wa_org_send_credentials(tests.org_a())),
+    encode(extensions.hmac('token-baru-aaaa-0123456789', 'appsecret-palsu-aaaa', 'sha256'), 'hex'),
+    'the appsecret_proof changes with the rotated token at once');
 select lives_ok(
     format($$ select public.wa_rotate_secret(%L, 'app_secret', 'appsecret-baru-aaaa') $$,
            (select app_id from t_a)),
@@ -187,6 +201,10 @@ select is(
     (select app_secret from public.wa_webhook_app((select webhook_key from t_a))),
     'appsecret-baru-aaaa',
     'the webhook checks with the rotated app secret at once');
+select is(
+    (select appsecret_proof from public.wa_org_send_credentials(tests.org_a())),
+    encode(extensions.hmac('token-baru-aaaa-0123456789', 'appsecret-baru-aaaa', 'sha256'), 'hex'),
+    'the appsecret_proof changes with the rotated app secret at once');
 select lives_ok(
     format($$ select public.wa_rotate_secret(%L, 'verify_token', 'verify-baru-a') $$,
            (select app_id from t_a)),
@@ -226,6 +244,18 @@ select is(
     + (select count(*)::int from public.whatsapp_integrations where org_id = tests.org_b()),
     0,
     'offboarding leaves no app, number or Vault secret behind');
+
+-- ---------------------------------------------------------------------------
+-- 7. No readable app secret: the number is still returned, without a proof
+-- ---------------------------------------------------------------------------
+select lives_ok(
+    $$ delete from vault.secrets s
+        where s.id = (select a.app_secret_id from public.whatsapp_apps a where a.org_id = tests.org_a()) $$,
+    'org A''s app secret is removed from Vault (test only)');
+select results_eq(
+    $$ select access_token, appsecret_proof from public.wa_org_send_credentials(tests.org_a()) $$,
+    $$ values ('token-baru-aaaa-0123456789'::text, null::text) $$,
+    'without a readable app secret the number is still returned, with a NULL appsecret_proof');
 
 select * from finish();
 rollback;

@@ -41,6 +41,7 @@ vi.mock('@/lib/ai/rag', () => ({ generateRAGResponse: vi.fn() }));
 import { POST as keyPost } from '@/app/api/webhook/whatsapp/[key]/route';
 import { processQueue } from '@/lib/whatsapp/queue-db';
 import { downloadWhatsAppMedia, sendWhatsAppMessage } from '@/lib/whatsapp/client';
+import { getOrgWhatsAppCreds } from '@/lib/whatsapp/credentials';
 import { sendPushToOrg } from '@/lib/notifications/web-push';
 import { generateRAGResponse } from '@/lib/ai/rag';
 import { settleBackground } from '@/lib/whatsapp/webhook/background';
@@ -1516,5 +1517,15 @@ describe.skipIf(!ENABLED)('webhook against a local Supabase stack (PR-C2 end to 
         } finally {
             psql('drop trigger if exists e2e_slow on public.message_queue; drop schema if exists e2e_local cascade;');
         }
+    });
+
+    it('v. D33 (0075): the send credentials carry appsecret_proof = HMAC-SHA256(key = app secret, message = token), computed in the database', async () => {
+        const expected = crypto.createHmac('sha256', SECRET).update(TOKEN).digest('hex');
+        // Swapped arguments give another value: the check below would catch them.
+        expect(crypto.createHmac('sha256', TOKEN).update(SECRET).digest('hex')).not.toBe(expected);
+        const rows = await read<{ appsecret_proof: string | null }>(db.rpc('wa_org_send_credentials', { p_org: ORG }));
+        expect(rows.map((r) => r.appsecret_proof)).toEqual([expected]);
+        // The resolver every send uses passes it on.
+        expect((await getOrgWhatsAppCreds(ORG, db)).appSecretProof).toBe(expected);
     });
 });
