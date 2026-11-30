@@ -1,20 +1,22 @@
 import { SupabaseClient } from '@supabase/supabase-js';
-import { getDefaultOrgId } from '@/lib/settings/org-context';
 import { computeFollowup } from '@/lib/followup/compute';
+import { listOrgsWithFeature, resolveDigest } from '@/lib/settings/org-features';
 import { sendTemplateMessage } from '@/lib/whatsapp/templates';
 import { getOrgWhatsAppCreds, WhatsAppNotConfiguredError, type WaCreds } from '@/lib/whatsapp/credentials';
 import { whatsappLogger } from '@/lib/utils/logger';
 
-// Daily WhatsApp follow-up digest to the owner. Triggered by the existing
-// every-minute queue cron (/api/queue/process) but SELF-GUARDED so it sends at
-// most once per WIB day, after FOLLOWUP_DIGEST_HOUR, and only when there's
-// something to report.
+// Daily WhatsApp follow-up digest, per org with the `digest` feature on
+// (org_features, D40). Triggered by the existing every-minute queue cron
+// (/api/queue/process) but SELF-GUARDED so each org gets it at most once per
+// WIB day, after its hour, and only when there's something to report.
 //
-// Config (env): FOLLOWUP_DIGEST_TO (owner number — empty disables the digest),
-// FOLLOWUP_DIGEST_TEMPLATE (default 'followup_digest'), FOLLOWUP_DIGEST_LANG
-// (default 'id'), FOLLOWUP_DIGEST_HOUR (default 8). The template must be an
-// APPROVED Meta template with 3 body variables: {{1}} date, {{2}} lead count,
-// {{3}} booking count.
+// Config per org (resolveDigest, the `digest` config): `to` (1..5 numbers; none
+// means no digest), `hour` (WIB, default 8), `template` (default
+// 'followup_digest'), `lang` (default 'id'). Until PR-12 the default org falls
+// back to its env per field: FOLLOWUP_DIGEST_TO (one number), _HOUR, _TEMPLATE
+// and _LANG; no other org ever gets the env. The template must be an APPROVED
+// Meta template in the org's WABA with 3 body variables: {{1}} date, {{2}}
+// lead count, {{3}} booking count.
 
 const LAST_SENT_KEY = 'followup_digest_last_sent';
 
@@ -79,59 +81,75 @@ export async function claimToday(supabase: SupabaseClient, orgId: string, today:
 }
 
 export async function maybeSendFollowupDigest(supabase: SupabaseClient): Promise<void> {
-    const to = process.env.FOLLOWUP_DIGEST_TO?.trim();
-    if (!to) return; // disabled — no owner number configured
+    const now = new Date();
+    const { date: today, hour: nowHour } = wibDateHour(now);
 
-    const templateName = process.env.FOLLOWUP_DIGEST_TEMPLATE?.trim() || 'followup_digest';
-    const language = process.env.FOLLOWUP_DIGEST_LANG?.trim() || 'id';
-    const hourEnv = Number.parseInt(process.env.FOLLOWUP_DIGEST_HOUR ?? '', 10);
-    const sendHour = Number.isFinite(hourEnv) ? hourEnv : 8;
-
-    const { date: today, hour: nowHour } = wibDateHour(new Date());
-    if (nowHour < sendHour) return; // too early today
-
-    try {
-        const orgId = await getDefaultOrgId(supabase);
-        // Cheap early-out for the rest of the day once a digest has been sent.
-        if ((await getLastSent(supabase, orgId)) === today) return;
-
-        const data = await computeFollowup(supabase, orgId);
-        // Nothing to report yet — DON'T claim the day, so a later tick (once a
-        // lead crosses the staleness threshold / a booking nears) can still send.
-        if (data.counts.total === 0) return;
-
-        // From the org's own number (Fase 2 task 2.2b), read BEFORE the day is
-        // claimed: a read error throws to the log below without claiming, so
-        // the next minute's tick tries again. An org without a number claims
-        // the day and fails once (logged once a day, not every minute).
-        let creds: WaCreds | null = null;
+    // Each org on its own: one org's failure never stops another org's digest.
+    for (const { orgId } of await listOrgsWithFeature('digest')) {
         try {
-            creds = await getOrgWhatsAppCreds(orgId, supabase);
-        } catch (credsError) {
-            if (!(credsError instanceof WhatsAppNotConfiguredError)) throw credsError;
+            await sendOrgDigest(supabase, orgId, now, today, nowHour);
+        } catch (err) {
+            whatsappLogger.error('Follow-up digest failed', err);
         }
+    }
+}
 
-        // Claim atomically; only the winning tick proceeds to send.
-        if (!(await claimToday(supabase, orgId, today))) return;
-        if (!creds) throw new WhatsAppNotConfiguredError();
+async function sendOrgDigest(
+    supabase: SupabaseClient,
+    orgId: string,
+    now: Date,
+    today: string,
+    nowHour: number
+): Promise<void> {
+    const settings = await resolveDigest(orgId);
+    if (settings.to.length === 0) return; // no recipients: no digest
+    if (nowHour < settings.hour) return; // too early today
 
-        const dateLabel = new Date().toLocaleDateString('id-ID', {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-            timeZone: 'Asia/Jakarta',
-        });
+    // Cheap early-out for the rest of the day once a digest has been sent.
+    if ((await getLastSent(supabase, orgId)) === today) return;
 
-        await sendTemplateMessage(creds, {
-            to,
-            templateName,
-            language,
-            variables: [dateLabel, String(data.counts.leads), String(data.counts.bookings)],
-        });
-        whatsappLogger.info(
-            `Follow-up digest sent to ${to}: ${data.counts.leads} leads, ${data.counts.bookings} bookings`
-        );
-    } catch (err) {
-        whatsappLogger.error('Follow-up digest failed', err);
+    const data = await computeFollowup(supabase, orgId);
+    // Nothing to report yet — DON'T claim the day, so a later tick (once a
+    // lead crosses the staleness threshold / a booking nears) can still send.
+    if (data.counts.total === 0) return;
+
+    // From the org's own number (Fase 2 task 2.2b), read BEFORE the day is
+    // claimed: a read error throws to the caller's log without claiming, so
+    // the next minute's tick tries again. An org without a number claims the
+    // day and fails once (logged once a day, not every minute).
+    let creds: WaCreds | null = null;
+    try {
+        creds = await getOrgWhatsAppCreds(orgId, supabase);
+    } catch (credsError) {
+        if (!(credsError instanceof WhatsAppNotConfiguredError)) throw credsError;
+    }
+
+    // Claim atomically; only the winning tick proceeds to send.
+    if (!(await claimToday(supabase, orgId, today))) return;
+    if (!creds) throw new WhatsAppNotConfiguredError();
+
+    const dateLabel = now.toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'Asia/Jakarta',
+    });
+
+    // One send per recipient. A failed send is logged and the next recipient
+    // still gets theirs; the day stays claimed, so nobody gets it twice.
+    for (const to of settings.to) {
+        try {
+            await sendTemplateMessage(creds, {
+                to,
+                templateName: settings.template,
+                language: settings.lang,
+                variables: [dateLabel, String(data.counts.leads), String(data.counts.bookings)],
+            });
+            whatsappLogger.info(
+                `Follow-up digest sent to ${to}: ${data.counts.leads} leads, ${data.counts.bookings} bookings`
+            );
+        } catch (err) {
+            whatsappLogger.error('Follow-up digest failed', err);
+        }
     }
 }

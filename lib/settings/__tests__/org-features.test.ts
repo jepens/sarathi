@@ -23,6 +23,7 @@ import {
     getOrgFeatures,
     listOrgsWithFeature,
     resetOrgFeaturesCache,
+    resolveDigest,
     resolveMeetings,
     resolveSender,
     resolveZoom,
@@ -418,5 +419,88 @@ describe('resolveMeetings (the env part transitional, KEA-7)', () => {
         vi.stubEnv('SALES_NOTIFY_EMAIL', 'sales@default.test');
         rows = rows.map((r) => (r.feature === 'meetings' ? { ...r, enabled: false } : r));
         await expect(resolveMeetings(DEFAULT_ORG)).resolves.toEqual(DEFAULTS);
+    });
+});
+
+describe('resolveDigest (the env part transitional, KEA-7)', () => {
+    const DEFAULTS = { to: [], hour: 8, template: 'followup_digest', lang: 'id' };
+    const stubDigestEnv = () => {
+        vi.stubEnv('FOLLOWUP_DIGEST_TO', '620000000009');
+        vi.stubEnv('FOLLOWUP_DIGEST_HOUR', '6');
+        vi.stubEnv('FOLLOWUP_DIGEST_TEMPLATE', 'env_digest');
+        vi.stubEnv('FOLLOWUP_DIGEST_LANG', 'en');
+    };
+
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("another org's own settings", async () => {
+        stubDigestEnv();
+        rows = [
+            {
+                org_id: OTHER_ORG,
+                feature: 'digest',
+                enabled: true,
+                config: { to: ['620000000001', '620000000002'], hour: 7, template: 'ringkasan_pagi', lang: 'en_US' },
+            },
+        ];
+        await expect(resolveDigest(OTHER_ORG)).resolves.toEqual({
+            to: ['620000000001', '620000000002'],
+            hour: 7,
+            template: 'ringkasan_pagi',
+            lang: 'en_US',
+        });
+    });
+
+    it('another org with an empty config gets the defaults and no recipients, never the env', async () => {
+        stubDigestEnv();
+        rows = [{ org_id: OTHER_ORG, feature: 'digest', enabled: true, config: {} }];
+        await expect(resolveDigest(OTHER_ORG)).resolves.toEqual(DEFAULTS);
+    });
+
+    it('the default org gets the env values exactly as read before', async () => {
+        vi.stubEnv('FOLLOWUP_DIGEST_TO', ' 620000000009 ');
+        vi.stubEnv('FOLLOWUP_DIGEST_HOUR', '6');
+        vi.stubEnv('FOLLOWUP_DIGEST_TEMPLATE', ' env_digest ');
+        vi.stubEnv('FOLLOWUP_DIGEST_LANG', '');
+        await expect(resolveDigest(DEFAULT_ORG)).resolves.toEqual({
+            to: ['620000000009'],
+            hour: 6,
+            template: 'env_digest',
+            lang: 'id',
+        });
+        // One number, as before: a comma is not split.
+        vi.stubEnv('FOLLOWUP_DIGEST_TO', '620000000009,620000000008');
+        expect((await resolveDigest(DEFAULT_ORG)).to).toEqual(['620000000009,620000000008']);
+    });
+
+    it('the default org with the env unset: no recipients (no digest) and 08:00, as before', async () => {
+        for (const key of ['FOLLOWUP_DIGEST_TO', 'FOLLOWUP_DIGEST_HOUR', 'FOLLOWUP_DIGEST_TEMPLATE', 'FOLLOWUP_DIGEST_LANG']) {
+            vi.stubEnv(key, '');
+        }
+        await expect(resolveDigest(DEFAULT_ORG)).resolves.toEqual(DEFAULTS);
+        vi.stubEnv('FOLLOWUP_DIGEST_TO', '  ');
+        expect((await resolveDigest(DEFAULT_ORG)).to).toEqual([]);
+        // Not a number: 8, as before (no new clamping of a number).
+        vi.stubEnv('FOLLOWUP_DIGEST_HOUR', 'jam delapan');
+        expect((await resolveDigest(DEFAULT_ORG)).hour).toBe(8);
+        vi.stubEnv('FOLLOWUP_DIGEST_HOUR', '25');
+        expect((await resolveDigest(DEFAULT_ORG)).hour).toBe(25);
+    });
+
+    it("the default org's own config wins field by field", async () => {
+        stubDigestEnv();
+        rows = rows.map((r) => (r.feature === 'digest' ? { ...r, config: { to: ['620000000001'], hour: 7 } } : r));
+        await expect(resolveDigest(DEFAULT_ORG)).resolves.toEqual({
+            to: ['620000000001'],
+            hour: 7,
+            template: 'env_digest',
+            lang: 'en',
+        });
+    });
+
+    it('the default org with digest off does not use the env either', async () => {
+        stubDigestEnv();
+        rows = rows.map((r) => (r.feature === 'digest' ? { ...r, enabled: false } : r));
+        await expect(resolveDigest(DEFAULT_ORG)).resolves.toEqual(DEFAULTS);
     });
 });

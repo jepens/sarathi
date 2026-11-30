@@ -6,7 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 // app_settings (org_id, key) from migration 0061 — never the global 'key'.
 
 vi.mock('@/lib/whatsapp/templates', () => ({ sendTemplateMessage: vi.fn() }));
-vi.mock('@/lib/settings/org-context', () => ({ getDefaultOrgId: vi.fn() }));
+vi.mock('@/lib/settings/org-features', () => ({ listOrgsWithFeature: vi.fn(), resolveDigest: vi.fn() }));
 vi.mock('@/lib/followup/compute', () => ({ computeFollowup: vi.fn() }));
 vi.mock('@/lib/utils/logger', () => ({ whatsappLogger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/whatsapp/credentials', async () => {
@@ -16,7 +16,7 @@ vi.mock('@/lib/whatsapp/credentials', async () => {
 
 import { claimToday, getLastSent, maybeSendFollowupDigest } from '@/lib/followup/digest';
 import { sendTemplateMessage } from '@/lib/whatsapp/templates';
-import { getDefaultOrgId } from '@/lib/settings/org-context';
+import { listOrgsWithFeature, resolveDigest, type DigestSettings } from '@/lib/settings/org-features';
 import { computeFollowup } from '@/lib/followup/compute';
 import { getOrgWhatsAppCreds, WhatsAppNotConfiguredError } from '@/lib/whatsapp/credentials';
 import { whatsappLogger } from '@/lib/utils/logger';
@@ -62,9 +62,13 @@ describe('digest last-sent setting', () => {
     });
 });
 
-// The digest goes out from the org's own number (Fase 2 task 2.2b), resolved
-// with the cron's service-role client. Fake numbers and ids only.
+// The digest goes out per org with the digest feature on (D40, PR-7), each
+// with its own settings (resolveDigest, pinned in org-features.test.ts) and
+// from the org's own number (Fase 2 task 2.2b), resolved with the cron's
+// service-role client. Fake numbers and ids only.
 describe('digest send', () => {
+    const ORG_B = '0b0e6c1e-2222-4222-8333-444455556666';
+    const ORG_C = '0b0e6c1e-3333-4222-8333-444455556666';
     const CREDS = {
         orgId: ORG,
         integrationId: null,
@@ -73,27 +77,44 @@ describe('digest send', () => {
         accessToken: 'token-palsu',
         graphVersion: 'v25.0',
     };
+    const SETTINGS: DigestSettings = { to: ['620000000009'], hour: 0, template: 'followup_digest', lang: 'id' };
+    // The orgs listed with the digest on, and what resolveDigest answers for each.
+    let settings: Record<string, DigestSettings>;
+
+    const sends = () => vi.mocked(sendTemplateMessage).mock.calls;
+    const claimedOrgs = (log: Array<[string, ...unknown[]]>) =>
+        log.filter((c) => c[0] === 'upsert').map((c) => (c[1] as { org_id: string }).org_id);
 
     beforeEach(() => {
         vi.clearAllMocks();
-        vi.stubEnv('FOLLOWUP_DIGEST_TO', '620000000009');
-        vi.stubEnv('FOLLOWUP_DIGEST_HOUR', '0');
-        vi.mocked(getDefaultOrgId).mockResolvedValue(ORG);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2030-06-01T09:30:00+07:00'));
+        settings = { [ORG]: SETTINGS };
+        vi.mocked(listOrgsWithFeature).mockImplementation(
+            async () => Object.keys(settings).map((orgId) => ({ orgId, config: {} })) as never
+        );
+        vi.mocked(resolveDigest).mockImplementation(async (orgId: string) => settings[orgId]);
         vi.mocked(computeFollowup).mockResolvedValue({ counts: { leads: 2, bookings: 1, total: 3 } } as never);
-        vi.mocked(getOrgWhatsAppCreds).mockResolvedValue(CREDS);
+        vi.mocked(getOrgWhatsAppCreds).mockImplementation(async (orgId: string) => ({ ...CREDS, orgId }));
     });
     afterEach(() => {
-        vi.unstubAllEnvs();
+        vi.useRealTimers();
     });
 
     it("sends with the org's credentials, read with the cron's client", async () => {
         // Not sent today yet, and this tick wins the claim.
         const { client } = recorder({ data: [{ id: 'x' }], error: null });
         await maybeSendFollowupDigest(client);
+        expect(listOrgsWithFeature).toHaveBeenCalledWith('digest');
         expect(getOrgWhatsAppCreds).toHaveBeenCalledWith(ORG, client);
         expect(sendTemplateMessage).toHaveBeenCalledTimes(1);
-        expect(vi.mocked(sendTemplateMessage).mock.calls[0][0]).toBe(CREDS);
-        expect(vi.mocked(sendTemplateMessage).mock.calls[0][1]).toMatchObject({ to: '620000000009' });
+        expect(sends()[0][0]).toEqual(CREDS);
+        expect(sends()[0][1]).toEqual({
+            to: '620000000009',
+            templateName: 'followup_digest',
+            language: 'id',
+            variables: ['1 Juni 2030', '2', '1'],
+        });
     });
 
     it('credentials that cannot be read: the day is NOT claimed, so the next tick tries again', async () => {
@@ -112,6 +133,86 @@ describe('digest send', () => {
         await maybeSendFollowupDigest(client);
         expect(log.some((c) => c[0] === 'update')).toBe(true);
         expect(sendTemplateMessage).not.toHaveBeenCalled();
+        expect(whatsappLogger.error).toHaveBeenCalledTimes(1);
         expect(whatsappLogger.error).toHaveBeenCalledWith('Follow-up digest failed', expect.any(WhatsAppNotConfiguredError));
+    });
+
+    it('a tick that loses the claim to an overlapping tick sends nothing', async () => {
+        settings = { [ORG]: { ...SETTINGS, to: ['620000000001', '620000000002'] } };
+        const { client } = recorder({ data: [], error: null }); // the update returns no row
+        await maybeSendFollowupDigest(client);
+        expect(sendTemplateMessage).not.toHaveBeenCalled();
+        expect(whatsappLogger.error).not.toHaveBeenCalled();
+    });
+
+    it('already sent today: nothing is computed or sent', async () => {
+        const { client } = recorder({ data: { value: '2030-06-01' }, error: null });
+        await maybeSendFollowupDigest(client);
+        expect(computeFollowup).not.toHaveBeenCalled();
+        expect(sendTemplateMessage).not.toHaveBeenCalled();
+    });
+
+    it('two orgs each send to their own recipients with their own template, language and number, and claim their own day', async () => {
+        settings = {
+            [ORG]: { to: ['620000000009'], hour: 8, template: 'followup_digest', lang: 'id' },
+            [ORG_B]: { to: ['620000000008'], hour: 9, template: 'ringkasan_pagi', lang: 'en' },
+        };
+        const { client, log } = recorder({ data: [{ id: 'x' }], error: null });
+        await maybeSendFollowupDigest(client);
+        expect(computeFollowup).toHaveBeenCalledWith(client, ORG);
+        expect(computeFollowup).toHaveBeenCalledWith(client, ORG_B);
+        expect(getOrgWhatsAppCreds).toHaveBeenCalledWith(ORG_B, client);
+        expect(sends()).toHaveLength(2);
+        expect(sends()[0][0]).toEqual(CREDS);
+        expect(sends()[0][1]).toMatchObject({ to: '620000000009', templateName: 'followup_digest', language: 'id' });
+        expect(sends()[1][0]).toEqual({ ...CREDS, orgId: ORG_B });
+        expect(sends()[1][1]).toMatchObject({ to: '620000000008', templateName: 'ringkasan_pagi', language: 'en' });
+        expect(claimedOrgs(log)).toEqual([ORG, ORG_B]);
+        expect(whatsappLogger.error).not.toHaveBeenCalled();
+    });
+
+    it('an org before its hour, or without recipients, is skipped while another org sends', async () => {
+        settings = {
+            [ORG]: { ...SETTINGS, hour: 10 }, // it is 09:30 WIB
+            [ORG_B]: { ...SETTINGS, to: ['620000000008'], hour: 9 },
+            [ORG_C]: { ...SETTINGS, to: [] },
+        };
+        const { client, log } = recorder({ data: [{ id: 'x' }], error: null });
+        await maybeSendFollowupDigest(client);
+        expect(computeFollowup).toHaveBeenCalledTimes(1);
+        expect(computeFollowup).toHaveBeenCalledWith(client, ORG_B);
+        expect(sends()).toHaveLength(1);
+        expect(sends()[0][1]).toMatchObject({ to: '620000000008' });
+        expect(claimedOrgs(log)).toEqual([ORG_B]);
+    });
+
+    it("one org's failure does not stop the next org's digest", async () => {
+        const boom = new Error('compute failed');
+        settings = { [ORG]: SETTINGS, [ORG_B]: { ...SETTINGS, to: ['620000000008'] } };
+        vi.mocked(computeFollowup).mockImplementation(async (_client, orgId) => {
+            if (orgId === ORG) throw boom;
+            return { counts: { leads: 2, bookings: 1, total: 3 } } as never;
+        });
+        const { client, log } = recorder({ data: [{ id: 'x' }], error: null });
+        await maybeSendFollowupDigest(client);
+        expect(whatsappLogger.error).toHaveBeenCalledWith('Follow-up digest failed', boom);
+        expect(sends()).toHaveLength(1);
+        expect(sends()[0][0]).toEqual({ ...CREDS, orgId: ORG_B });
+        expect(claimedOrgs(log)).toEqual([ORG_B]);
+    });
+
+    it('every recipient gets one send, and a failed send does not stop the next (the day is claimed once)', async () => {
+        const sendError = new Error('Meta refused');
+        settings = { [ORG]: { ...SETTINGS, to: ['620000000001', '620000000002', '620000000003'] } };
+        vi.mocked(sendTemplateMessage).mockImplementation(async (_creds, msg) => {
+            if (msg.to === '620000000002') throw sendError;
+            return { waMessageId: 'wamid.palsu', raw: {} } as never;
+        });
+        const { client, log } = recorder({ data: [{ id: 'x' }], error: null });
+        await maybeSendFollowupDigest(client);
+        expect(sends().map((c) => c[1].to)).toEqual(['620000000001', '620000000002', '620000000003']);
+        expect(whatsappLogger.error).toHaveBeenCalledTimes(1);
+        expect(whatsappLogger.error).toHaveBeenCalledWith('Follow-up digest failed', sendError);
+        expect(log.filter((c) => c[0] === 'update')).toHaveLength(1);
     });
 });

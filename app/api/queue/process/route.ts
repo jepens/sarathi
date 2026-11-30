@@ -46,8 +46,9 @@ export async function GET(request: Request) {
         whatsappLogger.info('Queue processing completed');
 
         // Piggyback the daily follow-up digest on this every-minute cron. It
-        // self-guards (sends at most once/day after the configured hour) and is
-        // a no-op unless FOLLOWUP_DIGEST_TO is set. Never let it break the queue.
+        // self-guards per org (at most once a day after the org's hour, only for
+        // orgs with the digest feature on and recipients set). Never let it
+        // break the queue.
         try {
             await maybeSendFollowupDigest(supabase);
         } catch (digestError) {
