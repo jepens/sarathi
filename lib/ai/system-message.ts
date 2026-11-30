@@ -7,10 +7,10 @@ import {
 
 export interface PersonaOptions {
     /**
-     * The org can book online meetings: the AI meeting tools are offered to the
-     * default org only (owner decisions D8, D26). Without them the persona offers
-     * a follow-up with the hand-off contact, never a meeting or calendar invite
-     * it cannot deliver. Defaults to false.
+     * The org can book online meetings: the AI meeting tools are offered while
+     * the org's meetings feature is on (owner decision D40). Without them the
+     * persona offers a follow-up with the hand-off contact, never a meeting or
+     * calendar invite it cannot deliver. Defaults to false.
      */
     meetings?: boolean;
 }

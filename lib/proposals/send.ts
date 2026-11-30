@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { envFallbackAllowed } from '@/lib/settings/org-features';
 import { generateProposalRef, shouldBumpToQuoted } from './ref';
 import { stripAuditLines, extractAuditLines } from './notes';
 import type { FnaSnapshot } from './fna';
@@ -251,7 +252,7 @@ export async function buildProposalPreview(
 // ── public: send (with optional uploaded source) ─────────────────────────
 
 export interface SendParams {
-    // Caller's org (requireEnvIntegration). Stamped on a new proposals row:
+    // Caller's org (requireFeature). Stamped on a new proposals row:
     // org_id has no column DEFAULT since migration 0062.
     orgId: string;
     phoneNumber: string;
@@ -319,7 +320,11 @@ export async function sendProposalEmail(
     const introNote = params.introNote ?? null;
 
     const resendKey = process.env.RESEND_API_KEY;
-    const fromAddress = process.env.SAILENDRA_FROM_EMAIL;
+    // The env sender is the default org's (Sailendra's): only that org sends
+    // with it, while its email feature is on (KEA-7). Every other org has no
+    // sender until it gets its own (PR-5), so its proposal is skipped below.
+    const envSender = await envFallbackAllowed(params.orgId, 'email');
+    const fromAddress = envSender ? process.env.SAILENDRA_FROM_EMAIL : undefined;
 
     // Without Resend credentials we still want a successful response — admin
     // can re-send later when credentials are configured. Stage is bumped
@@ -327,7 +332,9 @@ export async function sendProposalEmail(
     if (!resendKey || !fromAddress) {
         const skippedReason = !resendKey
             ? 'RESEND_API_KEY not set'
-            : 'SAILENDRA_FROM_EMAIL not set';
+            : envSender
+              ? 'SAILENDRA_FROM_EMAIL not set'
+              : 'email sender not configured for this org';
         const auditId = await upsertSentRecord({
             supabase,
             orgId: params.orgId,

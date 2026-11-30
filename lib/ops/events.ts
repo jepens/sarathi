@@ -22,7 +22,9 @@ export type OpsEventKind =
     | 'quota_inbound_exceeded'
     | 'quota_ai_daily_warning'
     | 'quota_ai_daily_exceeded'
-    | 'quota_check_failed';
+    | 'quota_check_failed'
+    // An org_features row whose config fails validation (the feature is off).
+    | 'feature_config_invalid';
 
 const DETAIL_MAX = 500;
 

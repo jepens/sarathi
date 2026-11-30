@@ -57,7 +57,7 @@ const fakeClient = {
                 ? { data: { claims: { sub: 'user-1' } }, error: null }
                 : { data: null, error: null }
         ),
-        // Strict check (requireEnvIntegration → requireOrgContext({ strict: true })).
+        // Strict check (requireFeature → requireOrgContext({ strict: true })).
         getUser: vi.fn(async () =>
             h.session && !h.revoked
                 ? { data: { user: { id: 'user-1' } }, error: null }

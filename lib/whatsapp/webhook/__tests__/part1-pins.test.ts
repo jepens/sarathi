@@ -31,7 +31,6 @@ import {
 const h = vi.hoisted(() => ({
     db: null as unknown as WaModel,
     logs: [] as unknown[][],
-    orgReads: 0,
     outSeq: 0,
     /** A log line starting with this throws (a bug outside the per-item guards). */
     throwOnLog: null as string | null,
@@ -39,12 +38,6 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn(() => h.db.client) }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }));
-vi.mock('@/lib/settings/org-context', () => ({
-    getDefaultOrgIdStrict: vi.fn(async () => {
-        h.orgReads += 1;
-        return 'aaaaaaaa-0000-4000-8000-00000000000a';
-    }),
-}));
 vi.mock('@/lib/whatsapp/client', () => ({ sendWhatsAppMessage: vi.fn(), downloadWhatsAppMedia: vi.fn() }));
 vi.mock('@/lib/notifications/web-push', () => ({ sendPushToOrg: vi.fn() }));
 vi.mock('@/lib/ai/rag', () => ({ generateRAGResponse: vi.fn() }));
@@ -153,7 +146,6 @@ beforeEach(() => {
     vi.clearAllMocks();
     h.db = new WaModel();
     h.logs = [];
-    h.orgReads = 0;
     h.outSeq = 0;
     h.throwOnLog = null;
     resetOpsEventThrottle();
@@ -238,7 +230,6 @@ describe('part-1 pin matrix (synthesis section 7, as amended by D23 and C2_SPEC 
         ]);
         // Only the app was read (for its secret), never the number or the payload's tables.
         expect(h.db.calls.filter((c) => c.target !== 'rpc:record_ops_event').map((c) => c.target)).toEqual(Array(3).fill('rpc:wa_webhook_app'));
-        expect(h.orgReads).toBe(0);
         expect(h.logs.some((l) => String(l[0]).startsWith('Webhook received'))).toBe(false);
         h.db.webhookApps.get(KEY)!.app_secret = SECRET;
         const invalidUtf8 = Buffer.concat([
@@ -271,7 +262,6 @@ describe('part-1 pin matrix (synthesis section 7, as amended by D23 and C2_SPEC 
             { kind: 'webhook_unconfigured', org: ORG, detail: 'aplikasi tanpa nomor di Sarathi; webhook menjawab 503, Meta mengirim ulang', count: 1 },
         ]);
         expect(h.db.ingests()).toEqual([]);
-        expect(h.orgReads).toBe(0);
         // The router refuses an empty number id itself: '' would make every event another number's (C1-EQ-2).
         await expect(routeChanges(h.db.client, { appSecret: SECRET, phoneNumberId: '' }, listChanges(body))).rejects.toThrow();
         // With the number row back, Meta's resend is routed to the app's own number.
@@ -285,7 +275,6 @@ describe('part-1 pin matrix (synthesis section 7, as amended by D23 and C2_SPEC 
         const body = delivery([change({ contacts: [contactOf(A), contactOf(B)], messages: [text(A, 'wamid.p06-a'), text(B, 'wamid.p06-b')] })]);
         expect(await deliver(body)).toBe(503);
         expect(h.db.rpcCalls('wa_org_send_credentials')).toHaveLength(1);
-        expect(h.orgReads).toBe(0);
         expect(h.db.events()).toEqual([
             { kind: 'webhook_error', org: ORG, detail: expect.stringMatching(/^nomor WhatsApp tidak terbaca \(.*57014.*\); webhook menjawab 503, Meta mengirim ulang$/), count: 1 },
         ]);
@@ -310,7 +299,6 @@ describe('part-1 pin matrix (synthesis section 7, as amended by D23 and C2_SPEC 
     it("P07 Kept: drop mode by default, the org not read; webhook_unrouted_new within the hour for a number not reported in 7 days, one lookup per process, 'riwayat 7 hari tidak terbaca' when it fails, the last 4 digits only", async () => {
         expect(await deliver(one(text(A, 'wamid.p07-1'), OTHER_PNID))).toBe(200);
         expect(await deliver(one(text(A, 'wamid.p07-2'), OTHER_PNID))).toBe(200);
-        expect(h.orgReads).toBe(0);
         expect(h.db.ingests()).toEqual([]);
         expect(h.db.chats).toEqual([]);
         expect(kinds()).toEqual(['webhook_unrouted_new', 'webhook_unrouted', 'webhook_unrouted']);
@@ -830,10 +818,8 @@ describe('part-1 pin matrix (synthesis section 7, as amended by D23 and C2_SPEC 
         expect(await deliver(delivery([numeric]))).toBe(200);
         expect(h.db.ingests()[1]).toMatchObject({ p_wamid: 'wamid.p27-2', p_rate_scope: 'main' });
         await settle(); // the AI replies of the two messages above
-        const reads = h.orgReads;
         const calls = h.db.calls.length;
         expect(await deliver(delivery([{ field: 'message_template_status_update', value: { event: 'APPROVED' } }]))).toBe(200);
-        expect(h.orgReads).toBe(reads);
         expect(h.db.calls.slice(calls).map((c) => c.target)).toEqual(['rpc:wa_webhook_app', 'rpc:wa_org_send_credentials']);
         expect(kinds()).toEqual([]);
     });

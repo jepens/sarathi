@@ -15,6 +15,7 @@ import {
 import { getZoomConfig, createZoomMeeting } from '@/lib/zoom/client';
 import { sendMeetingInvite } from '@/lib/meetings/notify';
 import { notifySalesWhatsApp } from '@/lib/meetings/notify-whatsapp';
+import { envFallbackAllowed } from '@/lib/settings/org-features';
 import {
     AI_SETTABLE_LEAD_STAGES,
     appendLabelledNote,
@@ -958,6 +959,10 @@ export async function scheduleMeeting(
         // Auto-provision a Zoom link when none is stored yet and Zoom is
         // configured; otherwise keep the 'pending-link' placeholder. A Zoom
         // failure is non-fatal — the booking still succeeds as pending.
+        // The Zoom account, the invite sender and the sales recipients in env
+        // are the default org's (Sailendra's): only that org uses them, while
+        // the feature is on (KEA-7). Any other org books with "link menyusul"
+        // and notifies no one until it has its own settings (PR-6).
         let joinUrl: string | null = priorLink;
         let meetingPassword: string | null = null;
         let justCreatedLink = false;
@@ -966,7 +971,9 @@ export async function scheduleMeeting(
         // container logs. null once a real link exists (fresh or self-healed).
         let zoomError: string | null = null;
         if (!joinUrl) {
-            if (getZoomConfig()) {
+            if (!(await envFallbackAllowed(orgId, 'zoom'))) {
+                zoomError = 'Zoom not configured for this org — booking kept as pending-link.';
+            } else if (getZoomConfig()) {
                 try {
                     const zoom = await createZoomMeeting({
                         topic: title,
@@ -1014,7 +1021,7 @@ export async function scheduleMeeting(
         // failure never fails the booking.
         let customerEmailed = false;
         let salesNotified = false;
-        if (justCreatedLink && joinUrl) {
+        if (justCreatedLink && joinUrl && (await envFallbackAllowed(orgId, 'email'))) {
             try {
                 const notify = await sendMeetingInvite({
                     uid: `meeting-${meetingId}@sarathi`,
@@ -1044,7 +1051,7 @@ export async function scheduleMeeting(
         // Sent as an approved Meta template so it works outside the 24h window.
         // Non-fatal, env-gated.
         let salesWaNotified = false;
-        if (!alreadyBooked) {
+        if (!alreadyBooked && (await envFallbackAllowed(orgId, 'meetings'))) {
             try {
                 const wa = await notifySalesWhatsApp(orgId, {
                     customerName,

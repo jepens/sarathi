@@ -1,13 +1,16 @@
 import { NextResponse } from 'next/server';
-import { accessDeniedResponse, requireEnvIntegration } from '@/lib/settings/org-context';
+import { accessDeniedResponse, requireFeature } from '@/lib/settings/org-context';
+import { envFallbackAllowed } from '@/lib/settings/org-features';
 
 // Admin diagnostic for the Zoom Server-to-Server OAuth integration that the
 // schedule_meeting tool uses to auto-provision a join link. When a booking
 // stays 'pending-link', this endpoint tells you WHY without opening container
 // logs: which ZOOM_* vars are present, whether an access token can be minted,
 // and (with ?create=1) whether a meeting can actually be created for
-// ZOOM_HOST_USER. Gated to members of the default org (the Zoom account in env
-// is Sailendra's) — checked before any Zoom call. Treat as admin-only.
+// ZOOM_HOST_USER. Gated on the org's zoom feature (D40) before any Zoom call;
+// the Zoom account in env is the default org's (Sailendra's), so any other org
+// is answered "not configured" without touching it (KEA-7) until each org's
+// own account is read (PR-6). Treat as admin-only.
 //
 // SECRET SAFETY: never returns secret VALUES — only presence booleans, the
 // account id's last 4, the (non-secret) host user, and capped error snippets.
@@ -50,8 +53,18 @@ function toZoomGmt(date: Date): string {
 }
 
 export async function GET(request: Request) {
-    const gate = await requireEnvIntegration('zoom');
+    const gate = await requireFeature('zoom');
     if (!gate.ok) return accessDeniedResponse(gate);
+
+    if (!(await envFallbackAllowed(gate.orgId, 'zoom'))) {
+        return NextResponse.json({
+            config: { configComplete: false },
+            token: { attempted: false },
+            createMeeting: { attempted: false },
+            diagnosis: 'Akun Zoom organisasi ini belum dikonfigurasi, jadi booking tetap pending-link (link menyusul).',
+            checkedAt: new Date().toISOString(),
+        });
+    }
 
     const doCreate = new URL(request.url).searchParams.get('create') === '1';
 

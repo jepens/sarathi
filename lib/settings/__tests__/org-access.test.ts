@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
-    decideEnvIntegrationAccess,
     decideOrgContext,
     decideOrgMembership,
+    FEATURE_NOT_ENABLED_MESSAGE,
     INTEGRATION_NOT_CONFIGURED_MESSAGE,
     NO_ORG_MESSAGE,
     NOT_SIGNED_IN_MESSAGE,
@@ -11,11 +11,10 @@ import {
 } from '@/lib/settings/org-access';
 
 // The Fase 0 containment rules (KEA-2): a signed-in user operates only the org
-// they are a member of, and the env-credential integrations (Zoom, Resend)
-// and Sailendra's proposal documents are reserved for members of the default
-// org. WhatsApp has its own gate (lib/whatsapp/integration.ts, 2.2b).
+// they are a member of. The optional features (proposals, Zoom) are gated on
+// the org's switch (requireFeature, D40; tested in org-context.test.ts), and
+// WhatsApp has its own gate (lib/whatsapp/integration.ts, 2.2b).
 
-const DEFAULT_ORG = '5a11e024-0001-4000-8000-000000000001';
 const PILOT_ORG = '0b0e6c1e-1111-4222-8333-444455556666';
 
 describe('decideOrgMembership', () => {
@@ -93,64 +92,11 @@ describe('toOrgRole', () => {
     });
 });
 
-describe('decideEnvIntegrationAccess', () => {
-    it('lets default-org members use the env integrations (no Sailendra regression)', () => {
-        for (const integration of ['zoom', 'email', 'proposals'] as const) {
-            expect(
-                decideEnvIntegrationAccess({
-                    signedIn: true,
-                    orgId: DEFAULT_ORG,
-                    defaultOrgId: DEFAULT_ORG,
-                    integration,
-                })
-            ).toEqual({ ok: true, orgId: DEFAULT_ORG });
-        }
-    });
-
-    it('refuses another org with an Indonesian "not configured" error', () => {
-        const res = decideEnvIntegrationAccess({
-            signedIn: true,
-            orgId: PILOT_ORG,
-            defaultOrgId: DEFAULT_ORG,
-            integration: 'email',
-        });
-        expect(res).toEqual({
-            ok: false,
-            status: 403,
-            error: INTEGRATION_NOT_CONFIGURED_MESSAGE.email,
-        });
+describe('refusal messages', () => {
+    it('are Bahasa Indonesia and point a tenant to the Sarathi team', () => {
+        expect(FEATURE_NOT_ENABLED_MESSAGE).toBe('Fitur ini belum aktif untuk organisasi Anda. Hubungi tim Sarathi.');
         expect(INTEGRATION_NOT_CONFIGURED_MESSAGE.whatsapp).toBe(
             'Integrasi WhatsApp belum dikonfigurasi untuk organisasi ini.'
         );
-    });
-
-    it('checks membership before the default-org comparison', () => {
-        expect(
-            decideEnvIntegrationAccess({
-                signedIn: false,
-                orgId: null,
-                defaultOrgId: DEFAULT_ORG,
-                integration: 'proposals',
-            })
-        ).toMatchObject({ ok: false, status: 401 });
-        expect(
-            decideEnvIntegrationAccess({
-                signedIn: true,
-                orgId: null,
-                defaultOrgId: DEFAULT_ORG,
-                integration: 'zoom',
-            })
-        ).toMatchObject({ ok: false, status: 403, error: NO_ORG_MESSAGE });
-    });
-
-    it('never treats an empty default org id as a match', () => {
-        expect(
-            decideEnvIntegrationAccess({
-                signedIn: true,
-                orgId: PILOT_ORG,
-                defaultOrgId: '',
-                integration: 'email',
-            })
-        ).toMatchObject({ ok: false, status: 403 });
     });
 });

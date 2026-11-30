@@ -486,7 +486,7 @@ export function OrderList() {
         </div>
     );
 
-    // Online meetings exist only for the default org (D26): without one the
+    // Online meetings exist only for an org with the meetings feature (D40): without one the
     // Semua/Event/Meeting split is hidden (kept while the Meeting tab is open,
     // so its last meeting disappearing doesn't strand an empty, tab-less view).
     const segmentTabs = (meetingCount > 0 || segment === 'meeting') && (

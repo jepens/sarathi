@@ -14,6 +14,8 @@ vi.mock('@/lib/zoom/client', () => ({
 }));
 vi.mock('@/lib/meetings/notify', () => ({ sendMeetingInvite: vi.fn() }));
 vi.mock('@/lib/meetings/notify-whatsapp', () => ({ notifySalesWhatsApp: vi.fn(async () => ({ sent: false })) }));
+// The default org's env integrations (KEA-7 isolation: org-features-isolation.test.ts).
+vi.mock('@/lib/settings/org-features', () => ({ envFallbackAllowed: vi.fn(async () => true) }));
 
 import {
     checkAvailability,

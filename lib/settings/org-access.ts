@@ -7,19 +7,12 @@
 //   1. session — no verified session → 401;
 //   2. org membership — signed in but not a member of any org → 403 (a failed
 //      membership lookup is a 500, never silently "no org");
-//   3. env-credential integrations — Zoom and Resend credentials live in the
-//      server environment and belong to the DEFAULT org (Sailendra). Until
-//      per-tenant credentials exist, only members of that org may trigger them;
-//      everyone else gets a clear "not configured" error BEFORE any external
-//      call is made. WhatsApp has its own gate, which resolves the org's
-//      credentials (lib/whatsapp/integration.ts, Fase 2 task 2.2b).
-
-/**
- * Integrations that belong to the default org only: their credentials come
- * from the server env, or (proposals) the documents carry Sailendra's identity
- * (owner decisions D8, D26: Sailendra-only until opened per tenant in Fase 4).
- */
-export type EnvIntegration = 'zoom' | 'email' | 'proposals';
+//   3. optional features — proposals and Zoom are switched on per org by the
+//      Sarathi team (org_features, owner decision D40); a member of an org
+//      without the feature gets a clear 403 BEFORE any external call is made
+//      (requireFeature, lib/settings/org-context.ts). WhatsApp has its own
+//      gate, which resolves the org's credentials (lib/whatsapp/integration.ts,
+//      Fase 2 task 2.2b).
 
 /** organization_members.role (public.org_role). Enforcement lands in Fase 3. */
 export type OrgRole = 'owner' | 'admin' | 'staff';
@@ -29,12 +22,11 @@ export const NO_ORG_MESSAGE = 'Akun Anda belum terdaftar di organisasi mana pun.
 export const ORG_LOOKUP_FAILED_MESSAGE = 'Gagal memuat data organisasi. Silakan coba lagi.';
 export const SESSION_CHECK_FAILED_MESSAGE = 'Gagal memverifikasi sesi. Silakan coba lagi.';
 
-export const INTEGRATION_NOT_CONFIGURED_MESSAGE: Record<EnvIntegration | 'whatsapp', string> = {
+export const FEATURE_NOT_ENABLED_MESSAGE = 'Fitur ini belum aktif untuk organisasi Anda. Hubungi tim Sarathi.';
+
+export const INTEGRATION_NOT_CONFIGURED_MESSAGE = {
     whatsapp: 'Integrasi WhatsApp belum dikonfigurasi untuk organisasi ini.',
-    zoom: 'Integrasi Zoom belum dikonfigurasi untuk organisasi ini.',
-    email: 'Integrasi email belum dikonfigurasi untuk organisasi ini.',
-    proposals: 'Fitur proposal belum tersedia untuk organisasi ini.',
-};
+} as const;
 
 export const WHATSAPP_SETTINGS_UNAVAILABLE_MESSAGE = 'Pengaturan WhatsApp organisasi tidak bisa dibaca saat ini. Silakan coba lagi.';
 
@@ -96,26 +88,4 @@ export function decideOrgContext(input: {
         orgId: gate.orgId,
         role: input.membership?.role ?? 'staff',
     };
-}
-
-/**
- * Env-credential gate: membership first, then the caller's org must be the
- * default org.
- */
-export function decideEnvIntegrationAccess(input: {
-    signedIn: boolean;
-    orgId: string | null;
-    defaultOrgId: string;
-    integration: EnvIntegration;
-}): OrgGateResult {
-    const membership = decideOrgMembership(input);
-    if (!membership.ok) return membership;
-    if (membership.orgId !== input.defaultOrgId) {
-        return {
-            ok: false,
-            status: 403,
-            error: INTEGRATION_NOT_CONFIGURED_MESSAGE[input.integration],
-        };
-    }
-    return membership;
 }

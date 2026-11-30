@@ -338,7 +338,7 @@ File `lib/settings/org-features-config.mjs` uses zod (already a dependency) and 
 Fields are optional at schema level so the seeded `{}` validates. A resolver returns env values only when `orgId === await getDefaultOrgId(svc)`; otherwise it returns null, which means skip or pending-link. `status` reports a non-default org with missing fields as "incomplete".
 
 ## C. Server API: `lib/settings/org-features.ts` (server-only, service client)
-- **`getOrgFeatures(orgId)`**: one select, with a 60 s module `Map` cache (like the WhatsApp credentials cache). Read error or invalid row means OFF.
+- **`getOrgFeatures(orgId)`**: one select, with a 60 s module `Map` cache (like the WhatsApp credentials cache). An invalid row means OFF. A read error keeps the last cached value (OFF when there is none) and is not cached, so a transient DB error does not silently switch the default org's features off (PR-3 review F1).
 - **`getOrgFeature(orgId, key)`**, and **`listOrgsWithFeature(key)`** (uncached, used by crons).
 - **Transitional resolvers, deleted in PR-12:** `resolveSender`, `resolveZoom` (adds `org_feature_secret`), `resolveMeetingNotify`, `resolveDigest`.
 - **`requireFeature(key)`** goes in `lib/settings/org-context.ts`, next to `requireOrgContext`. It runs `requireOrgContext({strict:true})`, then the flag check, and answers 403 "Fitur ini belum aktif untuk organisasi Anda. Hubungi tim Sarathi."

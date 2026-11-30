@@ -34,18 +34,11 @@ import {
 const h = vi.hoisted(() => ({
     db: null as unknown as WaModel,
     logs: [] as unknown[][],
-    orgReads: 0,
     outSeq: 0,
 }));
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn(() => h.db.client) }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }));
-vi.mock('@/lib/settings/org-context', () => ({
-    getDefaultOrgIdStrict: vi.fn(async () => {
-        h.orgReads += 1;
-        return 'aaaaaaaa-0000-4000-8000-00000000000a';
-    }),
-}));
 vi.mock('@/lib/whatsapp/client', () => ({ sendWhatsAppMessage: vi.fn(), downloadWhatsAppMedia: vi.fn() }));
 vi.mock('@/lib/notifications/web-push', () => ({ sendPushToOrg: vi.fn() }));
 vi.mock('@/lib/ai/rag', () => ({ generateRAGResponse: vi.fn() }));
@@ -150,7 +143,6 @@ beforeEach(() => {
     });
     h.db = new WaModel();
     h.logs = [];
-    h.orgReads = 0;
     h.outSeq = 0;
     resetOpsEventThrottle();
     resetOtherNumberState();
@@ -275,7 +267,6 @@ describe('contract harness (synthesis section 8, items 10-20)', () => {
         ]);
         expect(['wamid.keluar-a', 'wamid.keluar-b'].map((id) => h.db.messages.find((m) => m.wa_message_id === id)?.status)).toEqual(['delivered', 'read']);
         expect(h.db.rpcCalls('wa_org_send_credentials')).toHaveLength(1); // the one org read, from Vault
-        expect(h.orgReads).toBe(0);
         await settle();
         expect(h.db.rpcCalls('claim_queue_jobs')).toHaveLength(1);
         expect(replies()).toHaveLength(4); // one per conversation
@@ -815,7 +806,6 @@ describe('the rest of the batch walk (C2_SPEC sections 6 and 7)', () => {
         const body = delivery([change({ contacts: [contactOf(A), contactOf(B)], messages: [textMsg(A, 'wamid.o-1', 'a'), textMsg(B, 'wamid.o-2', 'b')], statuses: [{ id: 'wamid.x', status: 'read' }] })]);
         expect(await deliver(body)).toBe(503);
         expect(h.db.rpcCalls('wa_org_send_credentials')).toHaveLength(1);
-        expect(h.orgReads).toBe(0);
         expect(h.db.ingests()).toEqual([]);
         expect(h.db.events()).toEqual([{ kind: 'webhook_error', org: ORG, detail: expect.stringMatching(/^nomor WhatsApp tidak terbaca \(.*57014.*\); webhook menjawab 503, Meta mengirim ulang$/), count: 1 }]);
     });

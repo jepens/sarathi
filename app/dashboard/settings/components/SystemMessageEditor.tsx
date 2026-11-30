@@ -26,7 +26,7 @@ interface SystemMessage {
 
 interface SystemMessageEditorProps {
     profile: BusinessProfile;
-    /** The org can book online meetings (default org only, D26). */
+    /** The org can book online meetings (its meetings feature is on, D40). */
     meetings: boolean;
 }
 
