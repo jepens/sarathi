@@ -139,7 +139,7 @@ export function ChatLabelsBar({ phoneNumber }: { phoneNumber: string }) {
                     <DropdownMenuSeparator />
                     {labels.length === 0 ? (
                         <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                            Belum ada label. Buat dulu di Settings.
+                            Belum ada label. Buat dulu di Pengaturan → Label.
                         </div>
                     ) : (
                         labels.map((l) => {
@@ -161,7 +161,7 @@ export function ChatLabelsBar({ phoneNumber }: { phoneNumber: string }) {
                     )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
-                        <Link href="/dashboard/settings">
+                        <Link href="/dashboard/settings?tab=labels">
                             <Settings2 className="mr-2 h-4 w-4" />
                             Kelola label
                         </Link>

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
-import { Send, Loader2, MessageSquare, Sparkles } from 'lucide-react';
+import { Send, Loader2, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface Message {
@@ -15,11 +15,15 @@ interface Message {
     sources?: string[];
 }
 
-export function TestChatPreview() {
+interface TestChatPreviewProps {
+    /** The org can book online meetings (default org only, D26). */
+    meetings: boolean;
+}
+
+export function TestChatPreview({ meetings }: TestChatPreviewProps) {
     const [messages, setMessages] = useState<Message[]>([]);
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(false);
-    const [systemMessageName, setSystemMessageName] = useState<string>('');
 
     const handleSend = async () => {
         if (!input.trim() || loading) return;
@@ -55,15 +59,6 @@ export function TestChatPreview() {
                 content: data.message,
                 sources: data.sources || []
             }]);
-
-            // Get current system message name
-            if (!systemMessageName) {
-                const sysResponse = await fetch('/api/system-message');
-                if (sysResponse.ok) {
-                    const sysData = await sysResponse.json();
-                    setSystemMessageName(sysData.name);
-                }
-            }
         } catch (error) {
             console.error('Error sending message:', error);
             toast.error('Failed to get AI response');
@@ -85,7 +80,6 @@ export function TestChatPreview() {
 
     const handleClear = () => {
         setMessages([]);
-        setSystemMessageName('');
         toast.info('Chat preview cleared');
     };
 
@@ -102,12 +96,6 @@ export function TestChatPreview() {
                             Test AI responses with current settings before deploying
                         </CardDescription>
                     </div>
-                    {systemMessageName && (
-                        <Badge variant="outline" className="flex items-center gap-1">
-                            <Sparkles className="h-3 w-3" />
-                            {systemMessageName}
-                        </Badge>
-                    )}
                 </div>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -120,8 +108,8 @@ export function TestChatPreview() {
                         (there is no separate staging).
                     </p>
                     <p className="text-blue-800 dark:text-blue-200">
-                        ⚠️ The preview runs without a contact, so data-writing tools (schedule a
-                        meeting/Zoom, save lead, create order, hand off to a human) are{' '}
+                        ⚠️ The preview runs without a contact, so data-writing tools (
+                        {meetings && 'schedule a meeting/Zoom, '}save lead, create order, hand off to a human) are{' '}
                         <strong>disabled here</strong> — test those in a real WhatsApp chat.
                     </p>
                 </div>
@@ -132,7 +120,11 @@ export function TestChatPreview() {
                         <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
                             <MessageSquare className="h-12 w-12 mb-2 opacity-20" />
                             <p className="text-sm">Send a message to test AI responses</p>
-                            <p className="text-xs mt-1">Try: &quot;Paket team building apa saja?&quot; atau &quot;Saya cari EO untuk gathering 100 orang di Sentul&quot;</p>
+                            {meetings ? (
+                                <p className="text-xs mt-1">Try: &quot;Paket team building apa saja?&quot; atau &quot;Saya cari EO untuk gathering 100 orang di Sentul&quot;</p>
+                            ) : (
+                                <p className="text-xs mt-1">Coba: &quot;Ada produk atau layanan apa saja?&quot; atau &quot;Berapa harganya?&quot;</p>
+                            )}
                         </div>
                     ) : (
                         <div className="space-y-4">

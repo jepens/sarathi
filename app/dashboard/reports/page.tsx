@@ -119,7 +119,7 @@ export default function ReportsPage() {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight">Laporan</h1>
-                    <p className="text-muted-foreground">Ringkasan performa & insight Event Organizer.</p>
+                    <p className="text-muted-foreground">Ringkasan performa penjualan Anda.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     {PRESETS.map((p) => (

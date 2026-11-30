@@ -20,6 +20,11 @@ export const BOOKING_STATUS_OPTIONS = [
     { value: 'cancelled', label: 'Batal' },
 ] as const;
 
+/** The label users see for a status; a value outside the list is shown as is. */
+export function bookingStatusLabel(status: string): string {
+    return BOOKING_STATUS_OPTIONS.find((o) => o.value === status)?.label ?? status;
+}
+
 export const BOOKING_STATUS_VALUES = [
     'pending',
     'scheduled',

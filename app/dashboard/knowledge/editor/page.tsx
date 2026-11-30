@@ -105,7 +105,7 @@ export default function KnowledgeEditorPage() {
             });
             const data = (await res.json().catch(() => ({}))) as { error?: string; chunks?: number };
             if (!res.ok) throw new Error(data.error || 'Gagal menyimpan');
-            toast.success(`Tersimpan ke Knowledge Base (${data.chunks} chunk, embedding dibuat).`);
+            toast.success(`Tersimpan ke Knowledge Base (${data.chunks} bagian diproses).`);
             fetchSources();
         } catch (e) {
             toast.error(e instanceof Error ? e.message : 'Gagal menyimpan');
@@ -256,7 +256,7 @@ export default function KnowledgeEditorPage() {
                             <AlertTriangle className="h-5 w-5" /> Hapus Dokumen
                         </DialogTitle>
                         <DialogDescription>
-                            Hapus <strong>{toDelete}</strong> dari Knowledge Base? Semua chunk + embedding-nya ikut terhapus. Aksi ini tidak bisa dibatalkan.
+                            Hapus <strong>{toDelete}</strong> dari Knowledge Base? Asisten tidak akan memakai isinya lagi. Aksi ini tidak bisa dibatalkan.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>

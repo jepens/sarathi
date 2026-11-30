@@ -152,7 +152,7 @@ export function ReportDocument({
                 <View style={styles.header}>
                     <View>
                         <Text style={styles.brand}>{businessName}</Text>
-                        <Text style={styles.brandSub}>Laporan Performa Event Organizer</Text>
+                        <Text style={styles.brandSub}>Laporan Performa</Text>
                     </View>
                     <View style={styles.metaBlock}>
                         <Text>

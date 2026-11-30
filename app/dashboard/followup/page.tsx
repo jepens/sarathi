@@ -73,7 +73,7 @@ export default function FollowupPage() {
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight">Follow-up</h1>
                     <p className="text-muted-foreground">
-                        Lead & booking yang perlu kamu tindak lanjuti sekarang.
+                        Lead & booking yang perlu Anda tindak lanjuti sekarang.
                     </p>
                 </div>
                 <Button variant="outline" size="sm" className="gap-1.5" onClick={fetchData} disabled={loading}>

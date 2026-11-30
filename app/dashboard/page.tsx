@@ -1,19 +1,18 @@
 'use client';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import {
     Users,
     TrendingUp,
     Calendar as CalendarIcon,
     Wallet,
-    Activity,
     ArrowRight,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { OnboardingChecklist } from './OnboardingChecklist';
 import { Skeleton } from '@/components/ui/skeleton';
+import { bookingStatusLabel } from '@/lib/bookings/schema';
 
 const STAGE_LABELS: Record<string, { label: string; color: string }> = {
     unstaged: { label: 'Unstaged', color: 'bg-slate-500/15 text-slate-400' },
@@ -91,9 +90,9 @@ export default function DashboardPage() {
     return (
         <div className="space-y-3 sm:space-y-5 lg:space-y-6">
             <div>
-                <h2 className="text-lg font-bold tracking-tight sm:text-2xl lg:text-3xl">Dashboard Overview</h2>
+                <h2 className="text-lg font-bold tracking-tight sm:text-2xl lg:text-3xl">Beranda</h2>
                 <p className="text-muted-foreground">
-                    Selamat datang di Sarathi — AI untuk Event Organizer
+                    Selamat datang di Sarathi — asisten AI WhatsApp untuk bisnis Anda.
                 </p>
             </div>
 
@@ -101,7 +100,7 @@ export default function DashboardPage() {
             <OnboardingChecklist />
 
             {/* Top stats */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
                 <KpiCard
                     title="Total Leads"
                     icon={<Users className="h-4 w-4 text-muted-foreground" />}
@@ -115,7 +114,7 @@ export default function DashboardPage() {
                     }
                 />
                 <KpiCard
-                    title="Conversion Rate"
+                    title="Tingkat konversi"
                     icon={<TrendingUp className="h-4 w-4 text-muted-foreground" />}
                     primary={
                         loading ? (
@@ -146,16 +145,6 @@ export default function DashboardPage() {
                         )
                     }
                 />
-                <KpiCard
-                    title="System"
-                    icon={<Activity className="h-4 w-4 text-muted-foreground" />}
-                    primary={
-                        <Badge variant="default" className="bg-green-500/15 text-green-500 hover:bg-green-500/25 border-green-500/20">
-                            Online
-                        </Badge>
-                    }
-                    secondary="Semua sistem normal"
-                />
             </div>
 
             {/* Funnel + upcoming */}
@@ -170,7 +159,7 @@ export default function DashboardPage() {
                             href="/dashboard/pipeline"
                             className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
                         >
-                            Open Pipeline <ArrowRight className="h-3 w-3" />
+                            Buka Pipeline <ArrowRight className="h-3 w-3" />
                         </Link>
                     </CardHeader>
                     <CardContent className="space-y-3">
@@ -218,14 +207,14 @@ export default function DashboardPage() {
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between">
                         <div>
-                            <CardTitle>Upcoming Events</CardTitle>
-                            <CardDescription>10 event terdekat</CardDescription>
+                            <CardTitle>Jadwal terdekat</CardTitle>
+                            <CardDescription>10 jadwal terdekat</CardDescription>
                         </div>
                         <Link
                             href="/dashboard/calendar"
                             className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
                         >
-                            Open Calendar <ArrowRight className="h-3 w-3" />
+                            Buka Kalender <ArrowRight className="h-3 w-3" />
                         </Link>
                     </CardHeader>
                     <CardContent>
@@ -244,7 +233,7 @@ export default function DashboardPage() {
                         ) : (stats?.upcomingEvents.length ?? 0) === 0 ? (
                             <div className="text-sm text-muted-foreground text-center py-8">
                                 <CalendarIcon className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                                Belum ada event terjadwal.
+                                Belum ada jadwal.
                             </div>
                         ) : (
                             <ul className="divide-y">
@@ -268,7 +257,7 @@ export default function DashboardPage() {
                                             </p>
                                             {e.status && (
                                                 <p className="text-xs text-muted-foreground capitalize">
-                                                    {e.status}
+                                                    {bookingStatusLabel(e.status)}
                                                 </p>
                                             )}
                                         </div>

@@ -16,6 +16,7 @@ import { createOrFillLead } from '@/lib/leads/create';
 import { normalizePhone } from '@/lib/leads/schema';
 import {
     bookingInputSchema,
+    bookingStatusLabel,
     remainingBalance,
     type BookingInput,
 } from '@/lib/bookings/schema';
@@ -109,7 +110,7 @@ export async function updateOrderStatus(
         const oldStatus = order.status;
 
         if (oldStatus === newStatus) {
-            return { success: true, message: `Status sudah ${newStatus}` };
+            return { success: true, message: `Status sudah ${bookingStatusLabel(newStatus)}` };
         }
 
         // Compare-and-set: only flip the row if it still has the status we
@@ -134,7 +135,8 @@ export async function updateOrderStatus(
 
         const effects = planStatusSideEffects(oldStatus, newStatus);
         const items = Array.isArray(order.items) ? order.items : [];
-        let message = `Status diubah menjadi ${newStatus}`;
+        const newLabel = bookingStatusLabel(newStatus);
+        let message = `Status diubah menjadi ${newLabel}`;
 
         // Handle stock operations based on status transition
         if (effects.reduceStock) {
@@ -142,9 +144,9 @@ export async function updateOrderStatus(
             const stockResult = await reduceStock(items);
 
             if (stockResult.success) {
-                message = 'Status diubah menjadi paid & stok dikurangi';
+                message = `Status diubah menjadi ${newLabel} & stok dikurangi`;
             } else {
-                message = 'Status diubah menjadi paid (warning: gagal mengurangi stok)';
+                message = `Status diubah menjadi ${newLabel} (warning: gagal mengurangi stok)`;
                 console.error('Stock reduction failed:', stockResult.error);
             }
         } else if (effects.returnStock) {

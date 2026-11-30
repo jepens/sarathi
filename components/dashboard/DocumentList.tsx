@@ -48,11 +48,11 @@ export function DocumentList({ documents, onDocumentDeleted }: DocumentListProps
                 throw new Error('Failed to delete document');
             }
 
-            toast.success('Document deleted successfully');
+            toast.success('Dokumen dihapus');
             onDocumentDeleted();
         } catch (error) {
             console.error('Error deleting document:', error);
-            toast.error('Failed to delete document');
+            toast.error('Gagal menghapus dokumen');
         } finally {
             setDeletingId(null);
         }
@@ -78,7 +78,7 @@ export function DocumentList({ documents, onDocumentDeleted }: DocumentListProps
             <div className="rounded-lg border bg-muted/30 p-4 text-center sm:p-8">
                 <FileText className="mx-auto h-12 w-12 text-muted-foreground/50" />
                 <p className="mt-4 text-sm text-muted-foreground">
-                    No documents uploaded yet. Upload your first document to get started.
+                    Belum ada dokumen. Unggah dokumen pertama Anda, atau tulis langsung lewat Tulis / Edit Konten.
                 </p>
             </div>
         );
@@ -97,7 +97,7 @@ export function DocumentList({ documents, onDocumentDeleted }: DocumentListProps
                             <div className="min-w-0">
                                 <p className="truncate font-medium text-sm">{doc.file_name}</p>
                                 <p className="truncate text-xs text-muted-foreground">
-                                    {doc.chunk_count} chunk{doc.chunk_count > 1 ? 's' : ''} • {formatDate(doc.created_at)}
+                                    {doc.chunk_count} bagian • {formatDate(doc.created_at)}
                                 </p>
                             </div>
                         </div>
@@ -123,20 +123,20 @@ export function DocumentList({ documents, onDocumentDeleted }: DocumentListProps
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-destructive">
                             <AlertTriangle className="h-5 w-5" />
-                            Delete Document
+                            Hapus dokumen
                         </DialogTitle>
                         <DialogDescription>
-                            Are you sure you want to delete <strong>{docToDelete?.file_name}</strong>?
+                            Hapus <strong>{docToDelete?.file_name}</strong>?
                             <br />
-                            This action cannot be undone and will remove all associated knowledge chunks.
+                            Asisten tidak akan memakai isi dokumen ini lagi. Tindakan ini tidak bisa dibatalkan.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setDocToDelete(null)}>
-                            Cancel
+                            Batal
                         </Button>
                         <Button variant="destructive" onClick={confirmDelete}>
-                            Delete
+                            Hapus
                         </Button>
                     </DialogFooter>
                 </DialogContent>

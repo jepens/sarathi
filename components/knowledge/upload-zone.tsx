@@ -55,9 +55,21 @@ export function UploadZone({ onUploadComplete }: UploadZoneProps = {}) {
                 .from('documents')
                 .upload(filePath, file)
 
-            if (uploadError) throw uploadError
+            if (uploadError) {
+                // The storage error's text is technical: log it, show a plain one.
+                // Size and file-name errors fail again on every retry, so say why.
+                console.error(uploadError)
+                const { status, statusCode } = uploadError as { status?: number; statusCode?: string }
+                throw new Error(
+                    status === 413 || statusCode === '413'
+                        ? 'File terlalu besar (maksimal 50 MB).'
+                        : /invalid key/i.test(uploadError.message)
+                            ? 'Nama file berisi karakter yang tidak didukung. Ganti nama file lalu unggah lagi.'
+                            : 'Gagal mengunggah file. Silakan coba lagi.'
+                )
+            }
 
-            toast.loading("Memproses embedding AI…", { id: toastId })
+            toast.loading("Memproses dokumen…", { id: toastId })
 
             // An upload without a documents row is never listed, so nobody
             // could delete it later (tracker 3.9). /api/ingest removes it on
@@ -95,7 +107,7 @@ export function UploadZone({ onUploadComplete }: UploadZoneProps = {}) {
             }
 
             const data = await response.json()
-            toast.success(`Berhasil — ${data.chunks} potongan diproses.`, { id: toastId })
+            toast.success(`Berhasil — ${data.chunks} bagian diproses.`, { id: toastId })
 
             // Notify parent to refresh the document list
             onUploadComplete?.()
@@ -142,14 +154,14 @@ export function UploadZone({ onUploadComplete }: UploadZoneProps = {}) {
                 </div>
                 <div className="space-y-1">
                     <h3 className="font-semibold text-lg">
-                        {isUploading ? "Processing..." : "Upload Knowledge"}
+                        {isUploading ? "Memproses…" : "Tarik & lepas file di sini"}
                     </h3>
                     <p className="text-sm text-muted-foreground">
-                        Drag & drop PDF, TXT, or MD files here
+                        PDF, TXT, atau MD
                     </p>
                 </div>
                 <Button variant="outline" disabled={isUploading}>
-                    Select Files
+                    Pilih File
                 </Button>
                 <input
                     type="file"

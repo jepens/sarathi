@@ -446,19 +446,16 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
 
             if (!response.ok) {
                 // Server returns { error, code?, fbtrace_id? } for Meta API
-                // failures (e.g. past 24h window → code 131047). Show the
-                // actual reason so admin knows what to do (resend later,
-                // wait for customer reply, etc.) rather than a generic
-                // "Failed to send message".
+                // failures (e.g. past 24h window → code 131047). The reason
+                // and code go to the console only; the admin gets a plain
+                // message (the toast below).
                 const payload = (await response
                     .json()
                     .catch(() => ({} as { error?: string }))) as {
                     error?: string;
                     code?: number;
                 };
-                const reason = payload.error
-                    || `Failed to send (HTTP ${response.status})`;
-                throw new Error(reason);
+                throw new Error(payload.error || `HTTP ${response.status}`);
             }
 
             setNewMessage('');
@@ -471,12 +468,9 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
 
         } catch (error) {
             console.error('Error sending message:', error);
-            const msg = error instanceof Error
-                ? error.message
-                : 'Failed to send message';
-            // Long Meta error descriptions wrap nicely in sonner's default
-            // toast; keep it open longer so the admin can read it.
-            toast.error(msg, { duration: 10_000 });
+            toast.error('Gagal mengirim pesan. Coba lagi; kalau tetap gagal, hubungi tim Sarathi.', {
+                duration: 10_000,
+            });
         } finally {
             setSending(false);
         }
@@ -540,7 +534,7 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
         // would be rejected by Meta (131047) — block it here so the Enter key
         // agrees with the already-disabled Send button.
         if (isWindowExpired(lastInboundAt)) {
-            toast.error('Window 24 jam sudah habis — gunakan template message untuk mengirim lampiran.');
+            toast.error('Sudah lebih dari 24 jam sejak pesan terakhir pelanggan, jadi lampiran tidak bisa dikirim. Kirim pesan template.');
             return;
         }
         setUploadingMedia(true);
@@ -553,7 +547,16 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
             const res = await fetch('/api/chat/send-media', { method: 'POST', body: fd });
             if (!res.ok) {
                 const payload = (await res.json().catch(() => ({}))) as { error?: string };
-                throw new Error(payload.error || `Gagal kirim (HTTP ${res.status})`);
+                console.error('Error sending media:', payload.error || `HTTP ${res.status}`);
+                // A 4xx reason is plain Indonesian for the user (file too big,
+                // unsupported type); a 5xx one carries Meta / server detail.
+                toast.error(
+                    res.status < 500 && payload.error
+                        ? payload.error
+                        : 'Gagal mengirim file. Coba lagi; kalau tetap gagal, hubungi tim Sarathi.',
+                    { duration: 10_000 },
+                );
+                return;
             }
             setPendingFile(null);
             setNewMessage('');
@@ -561,7 +564,8 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
             setReplyingTo(null);
             await fetchChat();
         } catch (e) {
-            toast.error(e instanceof Error ? e.message : 'Gagal mengirim file', { duration: 10_000 });
+            console.error('Error sending media:', e);
+            toast.error('Gagal mengirim file. Coba lagi; kalau tetap gagal, hubungi tim Sarathi.', { duration: 10_000 });
         } finally {
             setUploadingMedia(false);
         }
@@ -1113,16 +1117,10 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                                                 <div className="flex items-start gap-1">
                                                     <AlertCircle className="h-3 w-3 mt-0.5 flex-shrink-0" />
                                                     <div>
-                                                        <div className="font-medium">
-                                                            {msg.error_title ?? 'Gagal terkirim'}
-                                                            {msg.error_code ? ` (Kode ${msg.error_code})` : ''}
-                                                        </div>
-                                                        {msg.error_detail && (
-                                                            <div className="opacity-80">{msg.error_detail}</div>
-                                                        )}
+                                                        <div className="font-medium">Gagal terkirim</div>
                                                         {msg.error_code === 131047 && (
                                                             <div className="mt-1 italic opacity-90">
-                                                                Tip: Customer harus kirim pesan dulu, ATAU pakai template message yang sudah di-approve di Meta Business Manager.
+                                                                Tips: tunggu pelanggan membalas, atau kirim pesan template.
                                                             </div>
                                                         )}
                                                     </div>
@@ -1167,7 +1165,7 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                             )}
                             {quickReplies.length === 0 ? (
                                 <div className="px-3 py-3 text-sm text-[var(--wa-text-muted)]">
-                                    Belum ada balasan cepat. Tambah di <strong>Settings → Balasan Cepat</strong>.
+                                    Belum ada balasan cepat. Tambah di <strong>Pengaturan → Balasan Cepat</strong>.
                                 </div>
                             ) : (
                                 <QuickReplyMenu
@@ -1196,7 +1194,7 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                     <div className="flex items-center gap-2 rounded-md border border-amber-300 bg-amber-100 px-2.5 py-1.5 text-[12px] text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
                         <Clock className="h-3.5 w-3.5 shrink-0" />
                         <span>
-                            Lebih dari 24 jam sejak pesan terakhir customer — balasan biasa akan ditolak Meta. Gunakan <strong>template message</strong>.
+                            Sudah lebih dari 24 jam sejak pesan terakhir pelanggan, jadi balasan biasa tidak bisa dikirim. Kirim <strong>pesan template</strong>.
                         </span>
                     </div>
                 )}
@@ -1252,8 +1250,8 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                         size="icon"
                         variant="ghost"
                         onClick={() => setTemplateDialogOpen(true)}
-                        title="Kirim template message (re-engage di luar 24-jam window)"
-                        aria-label="Send template message"
+                        title="Kirim pesan template (untuk pelanggan yang pesan terakhirnya lewat 24 jam)"
+                        aria-label="Kirim pesan template"
                         className={cn(
                             "h-12 w-12 rounded-lg shrink-0",
                             windowExpired
@@ -1327,8 +1325,8 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                                 pendingFile
                                     ? 'Tambah caption (opsional)…'
                                     : windowExpired
-                                        ? 'Window 24 jam habis — kirim template message'
-                                        : 'Type a message'
+                                        ? 'Lewat 24 jam — kirim pesan template'
+                                        : 'Ketik pesan'
                             }
                             disabled={sending || uploadingMedia || (windowExpired && !pendingFile)}
                             className="bg-[var(--wa-search)] border-none focus-visible:ring-0 rounded-lg py-6 text-[var(--wa-text)] disabled:opacity-60"
