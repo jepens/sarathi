@@ -13,6 +13,8 @@
     "scripts/lib/legacy-kb.mjs",
     "scripts/tenant-provision.mjs",
     "scripts/lib/tenant-provision.mjs",
+    "scripts/org-features.mjs",
+    "scripts/lib/org-features.mjs",
     "lib/settings/org-features-config.mjs"
   ]
 }

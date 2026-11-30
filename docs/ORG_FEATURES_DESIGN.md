@@ -92,20 +92,21 @@ Ukuran: S = paling lama setengah hari, M = 1–2 hari. Setiap merge perlu Anda d
    - Scope: `meeting:write:meeting:admin` dan `meeting:delete:meeting:admin`.
    - Klik Activate.
    - Catat Account ID, Client ID, dan email user Zoom yang menjadi host.
-2. **Anda:** salin Client Secret langsung dari halaman Zoom ke `--phase=zoom-secret` (prompt tersembunyi). Jangan kirim secret lewat chat atau email.
-3. **Tim:**
-   - `--phase=set --feature=zoom` dengan account_id, client_id dan host_user;
+2. **Tim:** `--phase=set --feature=zoom` dengan account_id, client_id dan host_user (tanpa Client Secret). Baris zoom harus ada sebelum secret bisa disimpan.
+3. **Anda:** salin Client Secret langsung dari halaman Zoom ke `--phase=zoom-secret` (prompt tersembunyi). Jangan kirim secret lewat chat atau email.
+4. **Tim:**
+   - `--phase=set --feature=zoom --enable`: secret hanya diberikan selama zoom ON. Ini aman selama meetings mati, sebab AI belum mem-booking apa pun;
    - lalu `--phase=zoom-test --confirm`, yang membuat dan menghapus satu meeting uji. Ini juga membuktikan apakah API jalan di paket Free.
-4. **Template `meeting_notify`** di WhatsApp Manager IJK:
+5. **Template `meeting_notify`** di WhatsApp Manager IJK:
    - kategori UTILITY, bahasa `id`, 4 variabel body seperti milik Sailendra, dengan contoh nilai;
    - body tidak boleh diawali atau diakhiri variabel;
    - review paling lama 24 jam. Meta bisa menggolongkannya MARKETING, dan itu tetap bisa dipakai.
-5. **Tim:** set pengaturan meeting:
+6. **Tim:** set pengaturan meeting:
    - `sales_emails`;
    - `notify_wa`: nomor WA sales, bukan nomor bisnis IJK;
    - `duration_min`: 40 bila paket Zoom Free.
-6. **Tanya IJK sekarang soal aturan meeting.** Saat ini aturannya: hari kerja, 10.00–22.00 WIB, maksimal 4 per hari, jeda 15 menit, sampai 30 hari ke depan. Kalau IJK butuh aturan lain, itu pekerjaan kode (2.6).
-7. **Uji asap di hari H:**
+7. **Tanya IJK sekarang soal aturan meeting.** Saat ini aturannya: hari kerja, 10.00–22.00 WIB, maksimal 4 per hari, jeda 15 menit, sampai 30 hari ke depan. Kalau IJK butuh aturan lain, itu pekerjaan kode (2.6).
+8. **Uji asap di hari H:**
    - HP tim meminta meeting ke nomor IJK;
    - cek link Zoom di chat, undangan di email sales (Gmail dan Outlook), dan WA ke sales;
    - lalu batalkan meeting uji.
@@ -228,7 +229,7 @@ Urutannya: email, proposal, Zoom, meeting, digest, lalu follow-up AI.
 - **14–18 Des**
   - Claude: PR-9, PR-6, PR-7, PR-8.
   - Anda: Flow dan template Brief Acara; `tenant-provision` IJK; persona dan basis pengetahuan IJK.
-  - Tim: isi pengaturan IJK tanpa `--enable`; jalankan zoom-secret, zoom-test dan email-test.
+  - Tim: isi pengaturan IJK tanpa `--enable`, kecuali zoom (harus ON untuk zoom-test; aman selama meetings mati). Urutan zoom: `set`, zoom-secret (Anda), `--enable`, zoom-test (lihat 3.3); lalu email-test.
 - **21–23 Des**
   - Claude: PR-10 dan cadangan waktu untuk perbaikan.
   - Anda:
