@@ -1,6 +1,6 @@
 # Runbook: onboarding tenant
 
-Langkah tim Sarathi untuk menyiapkan tenant baru. Bagian 1 (tugas 3.1) membuat akun pemilik dan org-nya. Bagian WhatsApp (aplikasi Meta, nomor, webhook, offboarding) menyusul di tugas 2.9.
+Langkah tim Sarathi untuk menyiapkan tenant baru. Bagian 1 (tugas 3.1) membuat akun pemilik dan org-nya. Bagian 2 (tugas 2.9) menghubungkan nomor WhatsApp klien: aplikasi Meta, nomor, webhook, uji kirim, rotasi, offboarding dan gladi.
 
 ## 1. Akun & org (3.1)
 
@@ -55,8 +55,7 @@ Langkah tim Sarathi untuk menyiapkan tenant baru. Bagian 1 (tugas 3.1) membuat a
    - Klik "Buat password", lalu buat password minimal 8 karakter yang berisi huruf dan angka.
    - Link-nya hanya bisa dipakai sekali dan akan kedaluwarsa.
 5. **Jalankan dry-run lagi** (tanpa `--confirm`): baris Owner harus berbunyi `accepted`, diikuti `Nothing to do`.
-6. **Baru setelah itu ke WhatsApp**: `wa-provision --phase=app --org=<org id> ...` (bagian WhatsApp, tugas 2.9).
-7. **Setelah kiriman verifikasi WhatsApp lulus** (teks, media, template, media masuk), nyalakan **Require App Secret** di aplikasi Meta klien (App Settings → Advanced → Security). Hanya kalau D33 sudah live: migrasi 0075 sudah diterapkan dan build yang mengirim `appsecret_proof` sudah dideploy (`docs/WHATSAPP_SETUP.md`). Sejak D33 live (saklar menyala atau tidak), setiap kali app secret di-reset di Meta, langsung simpan yang baru ke Vault (`wa-provision --phase=rotate --kind=app_secret`); selama Vault masih memegang secret lama, kiriman ikut gagal.
+6. **Baru setelah itu ke WhatsApp**: bagian 2, dengan org id dari langkah 3.
 
 Kode keluar skrip:
 - 0 = dry-run, selesai, atau tidak ada yang perlu dikerjakan;
@@ -83,6 +82,133 @@ Kode keluar skrip:
 
 ### Bersih-bersih tenant uji (manual)
 Skrip tidak punya mode hapus.
-1. Kalau WhatsApp sudah disiapkan: `wa-provision --phase=offboard --org=<org id> --confirm`.
+1. Kalau WhatsApp sudah disiapkan: `wa-provision --phase=offboard --org=<org id>`, dry-run lalu `--confirm` (bagian 2, Offboarding langkah 2). Tanpa ini langkah 3 ditolak, karena baris aplikasi dan nomor menahan org-nya.
 2. Hapus user auth pemiliknya di Authentication → Users.
 3. Hapus baris org yang sudah kosong (Table Editor → `organizations`). Foreign key NO ACTION/RESTRICT menolak kalau org masih menyimpan data; bereskan data itu dulu.
+
+## 2. WhatsApp (2.9)
+
+Tiap klien punya aplikasi Meta sendiri di portofolio bisnisnya (D6). `scripts/wa-provision.mjs` menyimpan app secret dan token System User aplikasi itu di Supabase Vault, lalu membuat URL webhook khusus untuk aplikasi itu. Detail teknisnya ada di `docs/WHATSAPP_SETUP.md`.
+
+- Secret (app secret, token System User) hanya diketik pemilik ke input tersembunyi skrip. Secret tidak pernah lewat argumen, file, env, chat, atau Claude.
+- `--phase=app` dan `--phase=rotate` menolak jalan tanpa terminal interaktif, termasuk saat dry-run, jadi pemilik menjalankannya sendiri. Fase lain dijalankan Claude: dry-run dulu, lalu `--confirm` setelah pemilik setuju (D17).
+- Tanpa `--confirm`, fase yang menulis (`app`, `number`, `subscribe`, `rotate`, `offboard`) hanya dry-run. `status` dan `verify` hanya membaca.
+
+### Prasyarat di sisi klien
+Mulai sejak awal: tinjauan Meta bisa makan beberapa hari.
+1. **Dokumen**: perjanjian, DPA, dan kuasa tertulis untuk anggota tim yang disebut namanya (D6, tracker 3.8).
+2. **Portofolio bisnis Meta milik klien** (verifikasi bisnis disarankan), dengan metode pembayaran di WABA. Meta menagih klien langsung.
+3. **Akses tim**: klien menambahkan anggota tim ke portofolionya, dengan akses ke aplikasi dan WABA. Pakai akun pribadi dengan 2FA, jangan pernah password bersama.
+4. **Nomor**: tidak aktif di aplikasi WhatsApp atau WhatsApp Business (tanpa coexistence). Tim membuat atau menautkan WABA, menambah dan memverifikasi nomor, mengajukan nama tampilan dan menyetel PIN 2FA. PIN disimpan klien (Sarathi tidak menyimpannya) dan tidak dikirim lewat chat. Nomor yang belum terdaftar di Cloud API terlihat dari gagalnya uji teks di langkah 8.
+5. **Aplikasi** tipe **Business** dengan produk **WhatsApp**, dibuat tim di portofolio klien.
+   - Setel aplikasi ke mode **Live**. Syaratnya URL kebijakan privasi (tracker 3.8), ikon dan kategori. Di mode Development, sebagian webhook tidak dikirim Meta.
+   - Versi API default aplikasi: v25.0, sama dengan kode.
+6. **System User** admin di portofolio klien:
+   - tetapkan aplikasi dan WABA kepadanya;
+   - buat token yang tidak kedaluwarsa dengan izin `whatsapp_business_messaging` dan `whatsapp_business_management`.
+7. **Template**: minimal satu template yang sudah disetujui di WhatsApp Manager klien, untuk uji kirim. Template Sailendra tidak bisa dipakai di WABA klien.
+
+### Prasyarat di sisi tim
+1. Org klien sudah ada dan baris Owner-nya `accepted` (bagian 1, langkah 5). Catat org id-nya.
+2. `.env.local` operator dari prasyarat 11 bagian 1, ditambah `NEXT_PUBLIC_APP_URL` = origin https produksi. Skrip mengambil host Callback URL dari situ; untuk tenant ke-2, itu domain netral (D28).
+3. Untuk klien nyata: gerbang tenant ke-2 sudah lulus, antara lain domain netral (2.11, D28), rotasi 0.2 (D31; ditunda lewat D35, tetap syarat), gladi (lihat **Gladi**), dan cek gerbang 2.9: 0067 live, uji kontrak dua org hijau, fitur khusus Sailendra mati untuk tenant.
+
+### Menghubungkan nomor
+1. **Kumpulkan ID**. Ini bukan secret, jadi boleh di baris perintah.
+   - Meta app id: **App settings → Basic**.
+   - **Phone Number ID** dan **WABA id**: **WhatsApp → API Setup**.
+2. **Claude mengecek status** (hanya baca):
+   ```
+   node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> --phase=status --org=<org id>
+   ```
+   Hasil yang benar: `This org has no WhatsApp app yet.`
+3. **Pemilik menyimpan aplikasinya**, sendiri di terminal interaktif (misalnya PowerShell): dry-run, lalu `--confirm`.
+   ```
+   node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> --phase=app --org=<org id> --meta-app-id=<digits>
+   node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> --phase=app --org=<org id> --meta-app-id=<digits> --confirm
+   ```
+   - Skrip meminta app secret (**App settings → Basic**) dan token System User lewat input tersembunyi.
+   - Lalu skrip mencetak `Webhook callback URL: ...` dan `Verify token, shown ONCE, ...`.
+   - Biarkan terminal itu terbuka sampai langkah 5 selesai. Verify token tidak disalin ke chat.
+4. **Claude menambah nomornya**: dry-run, lalu pemilik menyetujui (atau menjalankan sendiri) perintah yang sama dengan `--confirm`.
+   ```
+   node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> --phase=number --org=<org id> --phone-number-id=<digits> --waba-id=<digits> --display-phone="<nomor tampil>"
+   ```
+   Hasil yang benar: `Added number <uuid>. Next: --phase=verify.`
+5. **Pemilik mengisi webhook di Meta**: App Dashboard klien → **WhatsApp → Configuration** → **Edit** di Webhook.
+   - Isi **Callback URL** dan **Verify Token** dari langkah 3, lalu klik **Verify and Save**.
+   - Subscribe field `messages` (wajib), dan `user_id_update` kalau sudah muncul di daftar. Field lain belum diproses Sarathi.
+6. **Claude menghubungkan aplikasi ke WABA**: dry-run, lalu `--confirm` setelah pemilik setuju.
+   ```
+   node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> --phase=subscribe --org=<org id>
+   ```
+   Hasil yang benar: `Subscribed. Check with --phase=verify.`
+7. **Claude memverifikasi** (hanya baca):
+   ```
+   node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> --phase=verify --org=<org id>
+   ```
+   Hasil yang benar: empat baris `OK`, lalu `All checks passed.`
+8. **Uji kirim bersama klien**.
+   - Klien membuka **Settings → WhatsApp**: "Dikelola tim Sarathi" dengan status **Terhubung**.
+   - Tim bukan anggota org klien (D9), jadi klien yang login ke dashboard-nya. HP tim berperan sebagai pelanggan.
+   - Minta klien mengisi **Profil Bisnis** dan **Knowledge Base** dulu, karena AI bisa langsung membalas.
+   - Mulai dengan teks dari HP tim ke nomor klien, karena teks dan media keluar hanya bisa dikirim dalam 24 jam setelah pesan pelanggan. Pesan itu harus muncul di **WhatsApp Inbox** klien, bukan di inbox Sailendra. Balasan AI datang dari nomor klien, dan status terkirim/dibaca muncul di pesan keluar.
+
+   Lalu uji keempat jalur ini:
+   - **Teks**: klien membalas chat itu dari dashboard.
+   - **Media**: klien mengirim satu gambar atau dokumen.
+   - **Template**: klien mengirim template dari prasyarat klien 7.
+   - **Media masuk**: kirim satu gambar dari HP tim, lalu pastikan gambarnya tampil di dashboard klien.
+
+   Kalau ada yang gagal, catat jalurnya dan pesan galatnya, lalu lihat Troubleshooting di `docs/WHATSAPP_SETUP.md` dan email alarm ops. Setelah keempatnya lulus, Claude mengecek log dan alarm.
+9. **Require App Secret** (opsional, keputusan pemilik): setelah keempat uji kirim lulus, saklar ini boleh dinyalakan di aplikasi Meta klien (App Settings → Advanced → Security). D33 live sejak 2026-11-30 (0075 + build dengan `appsecret_proof`).
+
+Kode keluar `wa-provision`:
+- 0 = selesai, dry-run, atau semua cek lulus;
+- 1 = cek gagal atau skrip berhenti (pesannya menjelaskan penyebabnya);
+- 2 = salah argumen atau pengaman aktif (tidak ada yang dikerjakan).
+
+### Fitur khusus Sailendra (D8, D26)
+Untuk org selain Sailendra, fitur-fitur ini sudah mati di kode tanpa langkah apa pun:
+- proposal (dan FNA);
+- alat meeting AI (Zoom, undangan email, WhatsApp ke sales);
+- digest pagi.
+
+AI tenant menawarkan tindak lanjut lewat kontak hand-off, bukan meeting online. Jangan janjikan fitur-fitur ini ke klien. Proposal/FNA dan Zoom tetap khusus Sailendra; digest dan booking meeting (dengan "link menyusul") baru dibuka per tenant di Fase 4 (D8).
+
+### Rotasi
+Ikuti "Rotating a Secret" di `docs/WHATSAPP_SETUP.md`. `--phase=rotate` selalu dijalankan pemilik sendiri.
+- Sejak D33 live, setiap kali app secret di-reset di Meta, simpan yang baru ke Vault saat itu juga (`--phase=rotate --kind=app_secret`). Selama Vault masih memegang secret lama, kiriman ikut gagal, baik saklar Require App Secret menyala maupun tidak.
+- Untuk mengganti token tanpa jeda, dibutuhkan System User kedua.
+
+### Offboarding (klien berhenti)
+1. **Hapus Callback URL Sarathi** di aplikasi Meta klien (**WhatsApp → Configuration**) selagi tim masih punya akses. Kalau akses tim sudah tidak ada, klien yang menghapusnya.
+2. **Claude menjalankan dry-run**, lalu pemilik menyetujui perintah yang sama dengan `--confirm`:
+   ```
+   node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> --phase=offboard --org=<org id>
+   ```
+   Skrip menghapus baris nomor dan aplikasi beserta secret-nya di Vault. Hasil yang benar: `Offboarded.` Aplikasi Meta, WABA, nomor dan template tetap milik klien.
+3. **Keluarkan anggota tim** dari portofolio klien. Sarankan klien juga menghapus System User yang dibuat untuk Sarathi.
+4. **Ekspor data klien** belum tersedia (tracker 5.3). Data chat tetap ada, dan akun pemilik klien tetap bisa login (belum ada penonaktifan; 5.3).
+
+Untuk tenant uji, ikuti **Bersih-bersih tenant uji** di bagian 1.
+
+### Gladi
+Sebelum klien nyata pertama, jalankan bagian 1 dan 2 dari awal sampai akhir dengan tenant uji, lalu bersihkan.
+- Gladi di produksi (`--expect-ref` produksi), karena Meta butuh Callback URL publik. Aplikasi uji boleh tetap di mode Development; kalau pesan masuk tidak muncul di inbox, cek mode aplikasi dulu.
+- Pakai aplikasi Meta terpisah (tipe Business, produk WhatsApp) di portofolio uji milik tim, dengan nomor uji gratis dari Meta (**WhatsApp → API Setup**).
+- Nomor uji hanya bisa mengirim ke nomor penerima yang didaftarkan di layar itu, jadi daftarkan HP tim di sana.
+- Prasyarat klien 1–4 diganti oleh portofolio uji tim dan nomor uji tersebut. Prasyarat 6 (System User) dan 7 (template dari WABA uji, misalnya `hello_world` yang sudah tersedia di sana) tetap berlaku.
+- Skrip dan kode tidak membedakan nomor uji dari nomor asli, jadi langkahnya sama dan tidak perlu perubahan kode.
+- Aplikasinya harus berbeda dari aplikasi Sailendra, karena skrip menolak satu aplikasi Meta untuk dua org (`Meta app <id> already belongs to org <uuid>`).
+- WABA-nya juga harus terpisah. Meta mengirim webhook per WABA ke setiap aplikasi yang berlangganan, jadi nomor kedua di WABA Sailendra ("Sailendra Organizer") sudah sampai ke webhook Sailendra sebagai "nomor lain" (`WHATSAPP_OTHER_NUMBER_EVENTS`) dan tidak bisa dipakai tenant uji. Ditemukan saat gladi 2026-11-30.
+- Cek terbuka 2.7: apakah GET media dengan `phone_number_id` berhasil untuk media yang dikirim pelanggan ke nomor uji (hasilnya dicatat di tracker 2.7).
+- Setelah selesai, jalankan **Bersih-bersih tenant uji** (bagian 1). Aplikasi uji di Meta boleh dihapus.
+
+### Kalau ada masalah (WhatsApp)
+- **`--phase=app asks for secrets: run it yourself in an interactive terminal, ...`** (atau `--phase=rotate ...`): perintah itu jalan lewat Claude atau pipe. Pemilik menjalankannya sendiri.
+- **`this org already has an app: use --phase=rotate to change its secrets`**: aplikasinya sudah tersimpan. Ganti secret lewat **Rotasi**.
+- **`Meta app <id> already belongs to org <uuid>`**: satu aplikasi Meta hanya untuk satu org.
+- **Verify and Save gagal**: Callback URL harus memuat webhook key org. `--phase=status` menampilkannya di baris `webhook path: ...`. Kalau verify token hilang, pemilik menjalankan `--phase=rotate --kind=verify_token --confirm`, lalu memasukkan token baru di Meta.
+- **Ada baris `FAIL` di verify**: pesannya menunjuk perbaikannya, yaitu `--phase=subscribe`, `--phase=rotate --kind=app_secret`, atau `waba_id`/`phone_number_id` yang salah. Kalau `number does not answer` tanpa petunjuk (mis. `code=190`, token tidak valid, atau izin/aset System User kurang): cek prasyarat klien 6, lalu pemilik menjalankan `--phase=rotate --kind=access_token`.
+- **Phone Number ID atau WABA id salah**: tidak ada fase untuk mengubahnya. Jalankan offboarding langkah 2, lalu ulangi dari langkah 3 di "Menghubungkan nomor". Webhook key dan verify token-nya baru, jadi Callback URL di Meta ikut diganti.
