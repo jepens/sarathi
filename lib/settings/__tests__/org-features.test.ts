@@ -23,7 +23,9 @@ import {
     getOrgFeatures,
     listOrgsWithFeature,
     resetOrgFeaturesCache,
+    resolveMeetings,
     resolveSender,
+    resolveZoom,
 } from '@/lib/settings/org-features';
 
 type Row = { org_id: string; feature: string; enabled: boolean; config: unknown };
@@ -38,6 +40,8 @@ const SEED: Row[] = ['email', 'proposals', 'meetings', 'zoom', 'digest'].map((fe
 let fake: FakeSupabase;
 let rows: Row[];
 let readError: unknown;
+// What org_feature_secret (Vault) answers.
+let secretResult: { data?: unknown; error?: unknown } | Error;
 
 const eqValue = (filters: Array<[string, string, unknown]>, col: string) => filters.find(([op, c]) => op === 'eq' && c === col)?.[2];
 
@@ -64,7 +68,14 @@ beforeEach(() => {
     resetOrgFeaturesCache();
     rows = [...SEED];
     readError = null;
-    fake = makeFakeSupabase({ resolve });
+    secretResult = { data: null, error: null };
+    fake = makeFakeSupabase({
+        resolve,
+        rpc: () => {
+            if (secretResult instanceof Error) throw secretResult;
+            return secretResult;
+        },
+    });
     h.svc = fake.client;
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -246,5 +257,166 @@ describe('resolveSender (the env part transitional, KEA-7)', () => {
     it('another org with email on and an empty config gets no sender, even with the env set', async () => {
         rows = [{ org_id: OTHER_ORG, feature: 'email', enabled: true, config: {} }];
         await expect(resolveSender(OTHER_ORG)).resolves.toBeNull();
+    });
+});
+
+describe('resolveZoom (the env part transitional, KEA-7)', () => {
+    const TENANT_ZOOM = { account_id: 'acct-contoh', client_id: 'cid-contoh', host_user: 'host@contoh.test' };
+    const secretReads = () => fake.rpcCalls.filter((c) => c.name === 'org_feature_secret');
+
+    beforeEach(() => {
+        vi.stubEnv('ZOOM_ACCOUNT_ID', 'acct-palsu');
+        vi.stubEnv('ZOOM_CLIENT_ID', 'cid-palsu');
+        vi.stubEnv('ZOOM_CLIENT_SECRET', 'secret-palsu');
+        vi.stubEnv('ZOOM_HOST_USER', '');
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('zoom off: null, without reading Vault, even for the default org with the env set', async () => {
+        rows = rows.map((r) => (r.feature === 'zoom' ? { ...r, enabled: false } : r));
+        await expect(resolveZoom(DEFAULT_ORG)).resolves.toBeNull();
+        rows = [{ org_id: OTHER_ORG, feature: 'zoom', enabled: false, config: TENANT_ZOOM }];
+        await expect(resolveZoom(OTHER_ORG)).resolves.toBeNull();
+        expect(secretReads()).toEqual([]);
+    });
+
+    it("the org's own config with its Vault secret", async () => {
+        rows = [{ org_id: OTHER_ORG, feature: 'zoom', enabled: true, config: TENANT_ZOOM }];
+        secretResult = { data: 'rahasia-contoh', error: null };
+        await expect(resolveZoom(OTHER_ORG)).resolves.toEqual({
+            accountId: 'acct-contoh',
+            clientId: 'cid-contoh',
+            clientSecret: 'rahasia-contoh',
+            hostUser: 'host@contoh.test',
+            source: 'org',
+        });
+        expect(secretReads()).toEqual([{ name: 'org_feature_secret', args: { p_org: OTHER_ORG, p_feature: 'zoom' } }]);
+    });
+
+    it('another org without its secret, or with an incomplete config, gets null even with the ZOOM_* env set', async () => {
+        rows = [{ org_id: OTHER_ORG, feature: 'zoom', enabled: true, config: TENANT_ZOOM }];
+        await expect(resolveZoom(OTHER_ORG)).resolves.toBeNull();
+        secretResult = { data: '', error: null };
+        await expect(resolveZoom(OTHER_ORG)).resolves.toBeNull();
+
+        resetOrgFeaturesCache();
+        fake.rpcCalls.length = 0;
+        rows = [{ org_id: OTHER_ORG, feature: 'zoom', enabled: true, config: { account_id: 'acct-contoh', client_id: 'cid-contoh' } }];
+        secretResult = { data: 'rahasia-contoh', error: null };
+        await expect(resolveZoom(OTHER_ORG)).resolves.toBeNull();
+        expect(secretReads()).toEqual([]);
+    });
+
+    it("the default org without its own config: the ZOOM_* env as before, host 'me' when unset", async () => {
+        await expect(resolveZoom(DEFAULT_ORG)).resolves.toEqual({
+            accountId: 'acct-palsu',
+            clientId: 'cid-palsu',
+            clientSecret: 'secret-palsu',
+            hostUser: 'me',
+            source: 'env',
+        });
+        expect(secretReads()).toEqual([]);
+        vi.stubEnv('ZOOM_HOST_USER', 'host@default.test');
+        await expect(resolveZoom(DEFAULT_ORG)).resolves.toMatchObject({ hostUser: 'host@default.test', source: 'env' });
+        vi.stubEnv('ZOOM_CLIENT_SECRET', ' ');
+        await expect(resolveZoom(DEFAULT_ORG)).resolves.toBeNull();
+    });
+
+    it('the default org with its own config and secret no longer uses the env', async () => {
+        rows = rows.map((r) => (r.feature === 'zoom' ? { ...r, config: TENANT_ZOOM } : r));
+        secretResult = { data: 'rahasia-contoh', error: null };
+        await expect(resolveZoom(DEFAULT_ORG)).resolves.toMatchObject({ accountId: 'acct-contoh', source: 'org' });
+    });
+
+    it('a failed secret read is logged and answers null, never the env', async () => {
+        rows = rows.map((r) => (r.feature === 'zoom' ? { ...r, config: TENANT_ZOOM } : r));
+        secretResult = { data: null, error: { code: '42501', message: 'permission denied' } };
+        await expect(resolveZoom(DEFAULT_ORG)).resolves.toBeNull();
+        secretResult = new Error('network down');
+        await expect(resolveZoom(DEFAULT_ORG)).resolves.toBeNull();
+        expect(console.error).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('resolveMeetings (the env part transitional, KEA-7)', () => {
+    const DEFAULTS = { durationMin: 40, salesEmails: [], notifyWa: [], notifyTemplate: 'meeting_notify', notifyLang: 'id' };
+
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("another org's own settings", async () => {
+        rows = [
+            {
+                org_id: OTHER_ORG,
+                feature: 'meetings',
+                enabled: true,
+                config: {
+                    duration_min: 60,
+                    sales_emails: ['sales@contoh.test'],
+                    notify_wa: ['620000000001'],
+                    notify_template: 'rapat_baru',
+                    notify_lang: 'en_US',
+                },
+            },
+        ];
+        await expect(resolveMeetings(OTHER_ORG)).resolves.toEqual({
+            durationMin: 60,
+            salesEmails: ['sales@contoh.test'],
+            notifyWa: ['620000000001'],
+            notifyTemplate: 'rapat_baru',
+            notifyLang: 'en_US',
+        });
+    });
+
+    it('another org with an empty config gets the defaults, never the env', async () => {
+        vi.stubEnv('MEETING_DURATION_MIN', '60');
+        vi.stubEnv('SALES_NOTIFY_EMAIL', 'sales@default.test');
+        vi.stubEnv('MEETING_NOTIFY_WHATSAPP', '620000000009');
+        vi.stubEnv('MEETING_NOTIFY_TEMPLATE', 'env_template');
+        vi.stubEnv('MEETING_NOTIFY_LANG', 'en');
+        rows = [{ org_id: OTHER_ORG, feature: 'meetings', enabled: true, config: {} }];
+        await expect(resolveMeetings(OTHER_ORG)).resolves.toEqual(DEFAULTS);
+        // Nor the old hard-coded sales address.
+        vi.stubEnv('SALES_NOTIFY_EMAIL', '');
+        await expect(resolveMeetings(OTHER_ORG)).resolves.toEqual(DEFAULTS);
+    });
+
+    it('the default org gets the env values exactly as read before', async () => {
+        vi.stubEnv('MEETING_DURATION_MIN', '60');
+        vi.stubEnv('SALES_NOTIFY_EMAIL', 'sales@default.test');
+        vi.stubEnv('MEETING_NOTIFY_WHATSAPP', '+62 812-0000-0001, 620000000002');
+        vi.stubEnv('MEETING_NOTIFY_TEMPLATE', ' rapat_env ');
+        vi.stubEnv('MEETING_NOTIFY_LANG', '');
+        await expect(resolveMeetings(DEFAULT_ORG)).resolves.toEqual({
+            durationMin: 60,
+            salesEmails: ['sales@default.test'],
+            notifyWa: ['6281200000001', '620000000002'],
+            notifyTemplate: 'rapat_env',
+            notifyLang: 'id',
+        });
+    });
+
+    it('the default org with the env unset: 40 minutes and the old sales address, as before', async () => {
+        for (const key of ['MEETING_DURATION_MIN', 'SALES_NOTIFY_EMAIL', 'MEETING_NOTIFY_WHATSAPP', 'MEETING_NOTIFY_TEMPLATE', 'MEETING_NOTIFY_LANG']) {
+            vi.stubEnv(key, '');
+        }
+        await expect(resolveMeetings(DEFAULT_ORG)).resolves.toEqual({ ...DEFAULTS, salesEmails: ['sales@sailendra.co.id'] });
+        // Out of range (10..240) or not a number: 40, as before.
+        for (const value of ['5', '300', 'empat puluh']) {
+            vi.stubEnv('MEETING_DURATION_MIN', value);
+            expect((await resolveMeetings(DEFAULT_ORG)).durationMin).toBe(40);
+        }
+    });
+
+    it("the default org's own config wins field by field", async () => {
+        vi.stubEnv('MEETING_DURATION_MIN', '60');
+        vi.stubEnv('SALES_NOTIFY_EMAIL', 'sales@default.test');
+        rows = rows.map((r) => (r.feature === 'meetings' ? { ...r, config: { sales_emails: [] } } : r));
+        await expect(resolveMeetings(DEFAULT_ORG)).resolves.toMatchObject({ durationMin: 60, salesEmails: [] });
+    });
+
+    it('the default org with meetings off does not use the env either', async () => {
+        vi.stubEnv('SALES_NOTIFY_EMAIL', 'sales@default.test');
+        rows = rows.map((r) => (r.feature === 'meetings' ? { ...r, enabled: false } : r));
+        await expect(resolveMeetings(DEFAULT_ORG)).resolves.toEqual(DEFAULTS);
     });
 });

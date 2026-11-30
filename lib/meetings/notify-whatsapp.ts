@@ -9,10 +9,11 @@ import { MEETING_TZ } from './rules';
 // 24-hour customer-service window, so a free-form text would be rejected by
 // Meta (error 131047). This mirrors how the follow-up digest reaches the owner.
 //
-// Env-gated: without MEETING_NOTIFY_WHATSAPP it returns { sent:false } and the
-// booking still succeeds. Non-fatal — a send failure never fails the booking.
-// Sent from the booking org's own number (Fase 2 task 2.2b): an org without
-// one sends nothing (today every org but the default one).
+// The recipients, template and language are the org's meeting settings
+// (resolveMeetings in lib/settings/org-features.ts): without recipients it
+// returns { sent:false } and the booking still succeeds. Non-fatal — a send
+// failure never fails the booking. Sent from the booking org's own number
+// (Fase 2 task 2.2b): an org without one sends nothing.
 //
 // The template must have 4 BODY variables:
 //   {{1}} customer (name + company)  {{2}} date/time WIB  {{3}} topic  {{4}} link
@@ -25,6 +26,12 @@ export interface MeetingWaNotifyInput {
     joinUrl: string | null; // null / 'pending-link' → "menyusul"
 }
 
+export interface MeetingWaNotifySettings {
+    recipients: string[]; // normalized numbers, country code first
+    templateName: string;
+    language: string;
+}
+
 export interface MeetingWaNotifyResult {
     sent: boolean; // true if at least one recipient was sent to
     recipients: string[]; // normalized numbers we attempted
@@ -32,7 +39,8 @@ export interface MeetingWaNotifyResult {
     failures?: { to: string; reason: string }[];
 }
 
-// Parse the comma/semicolon-separated MEETING_NOTIFY_WHATSAPP into normalized,
+// Parse the comma/semicolon-separated MEETING_NOTIFY_WHATSAPP (the default
+// org's env until PR-12, read by resolveMeetings) into normalized,
 // de-duped numbers. Within a token, non-digits are stripped so
 // "+62 812-8195-8110" → "6281281958110". A token that contains LETTERS
 // (e.g. "0812 ext 123") is rejected wholesale rather than gluing its digits
@@ -77,10 +85,10 @@ export function buildMeetingWaVariables(input: MeetingWaNotifyInput): string[] {
 export async function notifySalesWhatsApp(
     orgId: string,
     input: MeetingWaNotifyInput,
+    { recipients, templateName, language }: MeetingWaNotifySettings,
 ): Promise<MeetingWaNotifyResult> {
-    const recipients = parseNotifyRecipients(process.env.MEETING_NOTIFY_WHATSAPP);
     if (recipients.length === 0) {
-        return { sent: false, skippedReason: 'MEETING_NOTIFY_WHATSAPP not set', recipients: [] };
+        return { sent: false, skippedReason: 'no sales WhatsApp recipients configured', recipients: [] };
     }
 
     let creds: WaCreds;
@@ -94,8 +102,6 @@ export async function notifySalesWhatsApp(
         return { sent: false, skippedReason: 'WhatsApp credentials could not be read', recipients };
     }
 
-    const templateName = process.env.MEETING_NOTIFY_TEMPLATE?.trim() || 'meeting_notify';
-    const language = process.env.MEETING_NOTIFY_LANG?.trim() || 'id';
     const variables = buildMeetingWaVariables(input);
 
     const failures: { to: string; reason: string }[] = [];

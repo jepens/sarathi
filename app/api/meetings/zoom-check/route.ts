@@ -1,19 +1,21 @@
 import { NextResponse } from 'next/server';
 import { accessDeniedResponse, requireFeature } from '@/lib/settings/org-context';
-import { envFallbackAllowed } from '@/lib/settings/org-features';
+import { envFallbackAllowed, resolveZoom } from '@/lib/settings/org-features';
 
 // Admin diagnostic for the Zoom Server-to-Server OAuth integration that the
 // schedule_meeting tool uses to auto-provision a join link. When a booking
 // stays 'pending-link', this endpoint tells you WHY without opening container
-// logs: which ZOOM_* vars are present, whether an access token can be minted,
-// and (with ?create=1) whether a meeting can actually be created for
-// ZOOM_HOST_USER. Gated on the org's zoom feature (D40) before any Zoom call;
-// the Zoom account in env is the default org's (Sailendra's), so any other org
-// is answered "not configured" without touching it (KEA-7) until each org's
-// own account is read (PR-6). Treat as admin-only.
+// logs: whether the caller's org has a complete Zoom account (resolveZoom: the
+// org's zoom settings plus its Vault secret, or the ZOOM_* env for the default
+// org until PR-12), whether an access token can be minted, and (with
+// ?create=1) whether a meeting can actually be created for the host user.
+// Gated on the org's zoom feature (D40) before any Zoom call; an org without a
+// complete account is answered "not configured" without touching Zoom (KEA-7).
+// Treat as admin-only.
 //
 // SECRET SAFETY: never returns secret VALUES — only presence booleans, the
-// account id's last 4, the (non-secret) host user, and capped error snippets.
+// account id's last 4, the (non-secret) host user, where the account came from
+// (org settings or env), and capped error snippets.
 // The token fetch is done DIRECTLY here (not via lib/zoom's cached
 // getAccessToken) so a stale cached token can't mask broken/rotated creds and
 // this probe can't poison the real booking path's cache.
@@ -56,45 +58,54 @@ export async function GET(request: Request) {
     const gate = await requireFeature('zoom');
     if (!gate.ok) return accessDeniedResponse(gate);
 
-    if (!(await envFallbackAllowed(gate.orgId, 'zoom'))) {
+    const zoom = await resolveZoom(gate.orgId);
+    if (!zoom) {
+        // The default org still books with the ZOOM_* env (until PR-12): say
+        // which var is missing (presence only, never a value), as before.
+        if (await envFallbackAllowed(gate.orgId, 'zoom')) {
+            const has = (k: string) => (process.env[k] ?? '').trim() !== '';
+            return NextResponse.json({
+                config: {
+                    source: 'env',
+                    ZOOM_ACCOUNT_ID: { present: has('ZOOM_ACCOUNT_ID') },
+                    ZOOM_CLIENT_ID: { present: has('ZOOM_CLIENT_ID') },
+                    ZOOM_CLIENT_SECRET: { present: has('ZOOM_CLIENT_SECRET') },
+                    ZOOM_HOST_USER: { present: has('ZOOM_HOST_USER') },
+                    configComplete: false,
+                },
+                token: { attempted: false },
+                createMeeting: { attempted: false },
+                diagnosis:
+                    'ZOOM_* vars belum lengkap di service ini, jadi booking tetap pending-link (link menyusul). Isi ZOOM_ACCOUNT_ID/CLIENT_ID/CLIENT_SECRET di Easypanel lalu redeploy/restart, atau lengkapi pengaturan Zoom organisasi + secret di Vault.',
+                checkedAt: new Date().toISOString(),
+            });
+        }
         return NextResponse.json({
             config: { configComplete: false },
             token: { attempted: false },
             createMeeting: { attempted: false },
-            diagnosis: 'Akun Zoom organisasi ini belum dikonfigurasi, jadi booking tetap pending-link (link menyusul).',
+            diagnosis:
+                'Pengaturan Zoom organisasi ini belum lengkap (account_id, client_id, host_user, dan secret di Vault), jadi booking tetap pending-link (link menyusul).',
             checkedAt: new Date().toISOString(),
         });
     }
 
     const doCreate = new URL(request.url).searchParams.get('create') === '1';
 
-    // Trim so a stray space/newline pasted in EasyPanel fails loudly at the
-    // token step instead of silently looking "configured".
-    const acct = (process.env.ZOOM_ACCOUNT_ID ?? '').trim();
-    const cid = (process.env.ZOOM_CLIENT_ID ?? '').trim();
-    const sec = (process.env.ZOOM_CLIENT_SECRET ?? '').trim();
-    const host = (process.env.ZOOM_HOST_USER || 'me').trim();
+    const { accountId: acct, clientId: cid, clientSecret: sec, hostUser: host } = zoom;
 
+    // The presence flags are always true here: resolveZoom only returns a
+    // complete account.
     const config = {
-        ZOOM_ACCOUNT_ID: { present: !!acct, last4: acct ? acct.slice(-4) : null },
-        ZOOM_CLIENT_ID: { present: !!cid },
-        ZOOM_CLIENT_SECRET: { present: !!sec },
-        ZOOM_HOST_USER: { present: !!process.env.ZOOM_HOST_USER, value: host },
-        configComplete: !!(acct && cid && sec),
+        source: zoom.source,
+        accountId: { present: true, last4: acct.slice(-4) },
+        clientId: { present: true },
+        clientSecret: { present: true },
+        hostUser: host,
+        configComplete: true,
     };
 
     const checkedAt = new Date().toISOString();
-
-    if (!config.configComplete) {
-        return NextResponse.json({
-            config,
-            token: { attempted: false },
-            createMeeting: { attempted: false },
-            diagnosis:
-                'ZOOM_* vars belum lengkap di service ini → getZoomConfig() null → booking diam-diam tetap pending-link. Isi ZOOM_ACCOUNT_ID/CLIENT_ID/CLIENT_SECRET di EasyPanel lalu redeploy/restart.',
-            checkedAt,
-        });
-    }
 
     // --- Live token fetch (direct; bypasses the module cache) ---
     const token: TokenResult = {
@@ -202,12 +213,12 @@ export async function GET(request: Request) {
 function deriveHint(token: TokenResult, createMeeting: CreateResult, doCreate: boolean): string {
     if (!token.ok) {
         if (token.httpStatus === 401 || token.errorCode === 'invalid_client') {
-            return 'Token 401 invalid_client → ZOOM_CLIENT_ID / ZOOM_CLIENT_SECRET salah atau ada spasi/kutip. Salin ulang dari App Credentials.';
+            return 'Token 401 invalid_client → client_id / client secret salah atau ada spasi/kutip. Salin ulang dari App Credentials.';
         }
         if (token.errorCode === 'invalid_grant' || token.errorCode === 'unsupported_grant_type') {
-            return 'Token ditolak → app bukan tipe Server-to-Server OAuth / belum Activated, atau ZOOM_ACCOUNT_ID salah.';
+            return 'Token ditolak → app bukan tipe Server-to-Server OAuth / belum Activated, atau account_id salah.';
         }
-        return `Token gagal (HTTP ${token.httpStatus}) → periksa ZOOM_ACCOUNT_ID / CLIENT_ID / CLIENT_SECRET.`;
+        return `Token gagal (HTTP ${token.httpStatus}) → periksa account_id / client_id / client secret.`;
     }
     if (createMeeting.attempted) {
         if (createMeeting.ok) {
@@ -217,9 +228,9 @@ function deriveHint(token: TokenResult, createMeeting: CreateResult, doCreate: b
             return 'Create ditolak 4711 → scope meeting:write:admin belum ada. Tambah scope di app Zoom lalu Re-activate.';
         }
         if (createMeeting.errorCode === 1001 || createMeeting.errorCode === 1120) {
-            return 'Create ditolak 1001/1120 → ZOOM_HOST_USER bukan user valid di akun ini. Set "me" atau email user berlisensi.';
+            return 'Create ditolak 1001/1120 → host user bukan user valid di akun ini. Isi email user berlisensi.';
         }
-        return `Create gagal (HTTP ${createMeeting.httpStatus}, code ${createMeeting.errorCode ?? '?'}) → cek scope meeting:write:admin & ZOOM_HOST_USER.`;
+        return `Create gagal (HTTP ${createMeeting.httpStatus}, code ${createMeeting.errorCode ?? '?'}) → cek scope meeting:write:admin & host user.`;
     }
     return doCreate
         ? 'Token OK tapi create tidak dijalankan (token akses tidak diperoleh).'

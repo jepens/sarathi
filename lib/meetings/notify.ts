@@ -1,9 +1,12 @@
+import type { BusinessProfile } from '@/lib/settings/business-profile';
 import { buildMeetingIcs } from './ics';
 import { MEETING_TZ } from './rules';
 
-// Email the meeting details + a calendar invite (.ics) to the sales lead and the
-// customer via Resend. Env-gated like the proposal mailer: without RESEND_API_KEY
-// / SAILENDRA_FROM_EMAIL it returns { sent:false } and the booking still succeeds.
+// Email the meeting details + a calendar invite (.ics) to the org's sales team
+// and the customer via Resend, as the org: its sender (resolveSender), its
+// sales emails (resolveMeetings) and its Business Profile name and website.
+// The caller skips the invite when the org has no sender; without
+// RESEND_API_KEY it returns { sent:false } and the booking still succeeds.
 
 export interface MeetingNotifyInput {
     uid: string;
@@ -14,6 +17,12 @@ export interface MeetingNotifyInput {
     meetingPassword?: string | null;
     notes?: string | null;
     customer: { name?: string | null; email?: string | null };
+}
+
+export interface MeetingInviteOrg {
+    sender: { from: string; replyTo?: string };
+    salesEmails: string[];
+    profile: Pick<BusinessProfile, 'businessName' | 'website'>;
 }
 
 export interface MeetingNotifyResult {
@@ -28,30 +37,27 @@ function isEmail(x: string | null | undefined): x is string {
     return !!x && EMAIL_RE.test(x.trim());
 }
 
-// SAILENDRA_FROM_EMAIL may be "Nindra <nindra@sailendra.co.id>" — pull the bare
-// address out for the iCalendar ORGANIZER field.
+// A sender may be "Name <address@domain>": pull the bare address out for the
+// iCalendar ORGANIZER field.
 function bareEmail(from: string): string {
     const m = from.match(/<([^>]+)>/);
     return (m ? m[1] : from).trim();
 }
 
-export async function sendMeetingInvite(input: MeetingNotifyInput): Promise<MeetingNotifyResult> {
+export async function sendMeetingInvite(
+    input: MeetingNotifyInput,
+    org: MeetingInviteOrg,
+): Promise<MeetingNotifyResult> {
     const resendKey = process.env.RESEND_API_KEY;
-    const fromAddress = process.env.SAILENDRA_FROM_EMAIL;
-    const salesEmail = process.env.SALES_NOTIFY_EMAIL || 'sales@sailendra.co.id';
-
-    if (!resendKey || !fromAddress) {
-        return {
-            sent: false,
-            skippedReason: !resendKey ? 'RESEND_API_KEY not set' : 'SAILENDRA_FROM_EMAIL not set',
-            recipients: [],
-        };
+    if (!resendKey) {
+        return { sent: false, skippedReason: 'RESEND_API_KEY not set', recipients: [] };
     }
 
     // De-duplicate; only include the customer when their email is valid.
+    const salesEmails = org.salesEmails.filter(isEmail);
     const recipients = Array.from(
         new Set(
-            [salesEmail, input.customer.email]
+            [...salesEmails, input.customer.email]
                 .filter(isEmail)
                 .map((e) => e.trim().toLowerCase()),
         ),
@@ -67,7 +73,8 @@ export async function sendMeetingInvite(input: MeetingNotifyInput): Promise<Meet
             timeStyle: 'short',
         }).format(input.start) + ' WIB';
 
-    const organizerEmail = bareEmail(fromAddress);
+    const businessName = org.profile.businessName;
+    const organizerEmail = bareEmail(org.sender.replyTo ?? org.sender.from);
     const ics = buildMeetingIcs({
         uid: input.uid,
         title: input.title,
@@ -75,9 +82,9 @@ export async function sendMeetingInvite(input: MeetingNotifyInput): Promise<Meet
         start: input.start,
         durationMin: input.durationMin,
         location: input.joinUrl,
-        organizer: { name: 'Sailendra Organizer', email: organizerEmail },
+        organizer: { name: businessName, email: organizerEmail },
         attendees: [
-            { name: 'Sales Sailendra', email: salesEmail },
+            ...salesEmails.map((email) => ({ name: `Tim ${businessName}`, email })),
             ...(isEmail(input.customer.email)
                 ? [{ name: input.customer.name ?? 'Customer', email: input.customer.email }]
                 : []),
@@ -93,10 +100,11 @@ export async function sendMeetingInvite(input: MeetingNotifyInput): Promise<Meet
             : undefined;
 
         const { error } = await resend.emails.send({
-            from: fromAddress,
+            from: org.sender.from,
+            ...(org.sender.replyTo ? { replyTo: org.sender.replyTo } : {}),
             to: recipients,
             subject: `Meeting terjadwal: ${input.title} — ${whenLabel}`,
-            html: buildEmailHtml(input, whenLabel),
+            html: buildEmailHtml(input, whenLabel, org.profile),
             attachments,
         });
         if (error) {
@@ -121,7 +129,7 @@ function buildPlainDescription(input: MeetingNotifyInput, whenLabel: string): st
         .join('\n');
 }
 
-function buildEmailHtml(input: MeetingNotifyInput, whenLabel: string): string {
+function buildEmailHtml(input: MeetingNotifyInput, whenLabel: string, profile: MeetingInviteOrg['profile']): string {
     const rows: string[] = [
         `<p><strong>Waktu:</strong> ${escapeHtml(whenLabel)} (${input.durationMin} menit)</p>`,
         `<p><strong>Link meeting:</strong> <a href="${escapeAttr(input.joinUrl)}">${escapeHtml(input.joinUrl)}</a></p>`,
@@ -132,6 +140,9 @@ function buildEmailHtml(input: MeetingNotifyInput, whenLabel: string): string {
     if (input.notes) {
         rows.push(`<p><strong>Catatan:</strong> ${escapeHtml(input.notes)}</p>`);
     }
+    // The org's name, plus its website without the scheme or a trailing slash.
+    const website = profile.website.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+    const footer = escapeHtml(profile.businessName) + (website ? ` · ${escapeHtml(website)}` : '');
 
     return `<!DOCTYPE html>
 <html><body style="font-family:-apple-system,Segoe UI,sans-serif;color:#0f172a;max-width:560px;margin:0 auto;padding:24px;">
@@ -140,7 +151,7 @@ function buildEmailHtml(input: MeetingNotifyInput, whenLabel: string): string {
   <h2 style="font-size:18px;margin:8px 0;">${escapeHtml(input.title)}</h2>
   ${rows.join('\n  ')}
   <p style="margin-top:16px;">Undangan kalender terlampir (file .ics) — klik untuk menambahkannya ke Google/Outlook/Apple Calendar.</p>
-  <p style="margin-top:24px;color:#64748b;font-size:13px;">Sailendra Organizer · sailendra.co.id</p>
+  <p style="margin-top:24px;color:#64748b;font-size:13px;">${footer}</p>
 </body></html>`;
 }
 

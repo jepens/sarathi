@@ -8,14 +8,22 @@ let fake: FakeSupabase;
 vi.mock('@/lib/supabase/service', () => ({
     createServiceOrServerClient: vi.fn(async () => fake.client),
 }));
-vi.mock('@/lib/zoom/client', () => ({
-    getZoomConfig: vi.fn(() => null),
-    createZoomMeeting: vi.fn(),
-}));
+vi.mock('@/lib/zoom/client', () => ({ createZoomMeeting: vi.fn() }));
 vi.mock('@/lib/meetings/notify', () => ({ sendMeetingInvite: vi.fn() }));
 vi.mock('@/lib/meetings/notify-whatsapp', () => ({ notifySalesWhatsApp: vi.fn(async () => ({ sent: false })) }));
-// The default org's env integrations (KEA-7 isolation: org-features-isolation.test.ts).
-vi.mock('@/lib/settings/org-features', () => ({ envFallbackAllowed: vi.fn(async () => true) }));
+// The org's meeting settings, Zoom account and sender (per org, with KEA-7
+// isolation: lib/settings/__tests__/org-features-isolation.test.ts).
+vi.mock('@/lib/settings/org-features', () => ({
+    resolveMeetings: vi.fn(async () => ({
+        durationMin: 40,
+        salesEmails: [],
+        notifyWa: [],
+        notifyTemplate: 'meeting_notify',
+        notifyLang: 'id',
+    })),
+    resolveZoom: vi.fn(async () => null),
+    resolveSender: vi.fn(async () => null),
+}));
 
 import {
     checkAvailability,
@@ -70,9 +78,30 @@ describe('catalog tools are org-scoped (KUA-3)', () => {
     });
 });
 
+describe('schedule_meeting tool description follows the zoom feature', () => {
+    const description = (zoom: boolean) => {
+        const tool = buildTools(profile, { zoom }).find((t) => t.type === 'function' && t.function.name === 'schedule_meeting');
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return (tool as any).function.description as string;
+    };
+
+    it("zoom on (the default org): today's text, byte for byte", () => {
+        expect(description(true)).toBe(
+            'Book an online consultation meeting with the human sales lead (MJ). Call this AFTER you have confirmed a specific date/time with the customer. Meetings run ONLY on weekdays (Senin–Jumat) during business hours 10:00–22:00 WIB — Sabtu & Minggu are closed, so never propose a weekend. On success the tool reserves the slot, auto-creates a Zoom link, and emails a calendar invite. HOW TO REPLY based on the result JSON: if "join_url" is present, SHARE THAT LINK DIRECTLY in your WhatsApp reply together with the date/time — this is the primary way the customer receives it (do not just say "check your email"); when "customer_emailed" is also true, add that a calendar invite was sent to their email too. If "link_status" is "pending" (no join_url), tell the customer the team will send the link shortly. If it returns ok:false (a weekend, outside business hours, the requested time clashes with another meeting, or that day is already full), apologise and offer another WORKING-DAY time. A customer may hold only ONE upcoming meeting: if the result has "customer_limit": true, do NOT try to book another time — remind the customer of their existing meeting and say the team can reschedule it. On success also call update_lead_stage with stage="scheduled".'
+        );
+    });
+
+    it('zoom off: no Zoom link is promised, the team sends the link later', () => {
+        const text = description(false);
+        expect(text).not.toContain('Zoom');
+        expect(text).toContain('On success the tool reserves the slot, and the team sends the meeting link later.');
+        expect(text).not.toContain('emails a calendar invite');
+    });
+});
+
 describe('update_lead_stage tool schema + executor (KEA-12)', () => {
     it('the tool enum only offers the AI-settable stages', () => {
-        const tool = buildTools(profile).find((t) => t.type === 'function' && t.function.name === 'update_lead_stage');
+        const tool = buildTools(profile, { zoom: true }).find((t) => t.type === 'function' && t.function.name === 'update_lead_stage');
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const params = (tool as any).function.parameters;
         expect(params.properties.stage.enum).toEqual(['new', 'qualifying', 'quoted', 'scheduled']);
@@ -174,7 +203,7 @@ describe('one active meeting per customer (KEA-12)', () => {
 
     it('refuses a slot beyond the booking horizon in both tools, before touching the DB', async () => {
         setup(() => ({ data: null, error: null }));
-        const booked = JSON.parse(await scheduleMeeting(ORG_A, PHONE, SLOT_TOO_FAR, null));
+        const booked = JSON.parse(await scheduleMeeting(ORG_A, PHONE, SLOT_TOO_FAR, null, profile));
         expect(booked.ok).toBe(false);
         expect(booked.error).toContain('30 hari');
         const avail = JSON.parse(await checkMeetingAvailability(ORG_A, SLOT_TOO_FAR, PHONE));
@@ -195,7 +224,7 @@ describe('one active meeting per customer (KEA-12)', () => {
                 error: null,
             }),
         );
-        const out = JSON.parse(await scheduleMeeting(ORG_A, PHONE, SLOT, null));
+        const out = JSON.parse(await scheduleMeeting(ORG_A, PHONE, SLOT, null, profile));
         expect(out.ok).toBe(false);
         expect(out.customer_limit).toBe(true);
         expect(out.error).toMatch(/14[.:]00 WIB/);
@@ -236,7 +265,7 @@ describe('one active meeting per customer (KEA-12)', () => {
                     : { data: [{ lead_stage: 'scheduled' }], error: null },
             () => ({ data: { meeting_id: 'm3', created: true, full: false, conflict: false, customer_limit: false }, error: null }),
         );
-        const out = JSON.parse(await scheduleMeeting(ORG_A, PHONE, SLOT, null));
+        const out = JSON.parse(await scheduleMeeting(ORG_A, PHONE, SLOT, null, profile));
         expect(out.ok).toBe(true);
         expect(out.stage).toBe('scheduled');
         const chatUpdates = fake.calls.filter((c) => c.op === 'update' && c.table === 'whatsapp_chats');
@@ -255,7 +284,7 @@ describe('one active meeting per customer (KEA-12)', () => {
                     : { data: [], error: null },
             () => ({ data: { meeting_id: 'm4', created: true, full: false, conflict: false, customer_limit: false }, error: null }),
         );
-        const out = JSON.parse(await scheduleMeeting(ORG_A, PHONE, SLOT, null));
+        const out = JSON.parse(await scheduleMeeting(ORG_A, PHONE, SLOT, null, profile));
         expect(out.ok).toBe(true);
         expect(out.stage).toBeNull();
     });
@@ -265,7 +294,7 @@ describe('one active meeting per customer (KEA-12)', () => {
             (c) => (c.op === 'select' ? { data: { contact_name: 'Budi', company: 'PT Maju', lead_stage: 'booked', notes: null }, error: null } : { data: null, error: null }),
             () => ({ data: { meeting_id: 'm2', created: true, full: false, conflict: false, customer_limit: false }, error: null }),
         );
-        const out = JSON.parse(await scheduleMeeting(ORG_A, PHONE, SLOT, null));
+        const out = JSON.parse(await scheduleMeeting(ORG_A, PHONE, SLOT, null, profile));
         expect(out.ok).toBe(true);
         expect(out.stage).toBe('booked');
         const upd = fake.calls.find((c) => c.op === 'update' && c.table === 'whatsapp_chats')!;

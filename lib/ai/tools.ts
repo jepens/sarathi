@@ -12,10 +12,10 @@ import {
     MAX_MEETINGS_PER_DAY,
     MEETING_BUFFER_MIN,
 } from '@/lib/meetings/rules';
-import { getZoomConfig, createZoomMeeting } from '@/lib/zoom/client';
+import { createZoomMeeting } from '@/lib/zoom/client';
 import { sendMeetingInvite } from '@/lib/meetings/notify';
 import { notifySalesWhatsApp } from '@/lib/meetings/notify-whatsapp';
-import { envFallbackAllowed } from '@/lib/settings/org-features';
+import { resolveMeetings, resolveSender, resolveZoom } from '@/lib/settings/org-features';
 import {
     AI_SETTABLE_LEAD_STAGES,
     appendLabelledNote,
@@ -56,8 +56,12 @@ const NOT_HUMAN_STAGE_FILTER = `lead_stage.is.null,lead_stage.not.in.(${HUMAN_ON
 // from the org's business profile, so a tenant's bot references its own
 // hand-off contact / company email / assistant name — never Sailendra's. The
 // parameter SCHEMAS are identical for every tenant (strict mode only constrains
-// `parameters`, not `description`).
-export function buildTools(p: BusinessProfile): ChatCompletionTool[] {
+// `parameters`, not `description`). `zoom` is the org's zoom feature: without
+// it a booking gets no link of its own, so the tool promises none.
+export function buildTools(p: BusinessProfile, opts: { zoom: boolean }): ChatCompletionTool[] {
+    const meetingOnSuccess = opts.zoom
+        ? 'On success the tool reserves the slot, auto-creates a Zoom link, and emails a calendar invite.'
+        : 'On success the tool reserves the slot, and the team sends the meeting link later.';
     return [
     {
         type: 'function',
@@ -275,7 +279,7 @@ export function buildTools(p: BusinessProfile): ChatCompletionTool[] {
         function: {
             name: 'schedule_meeting',
             description:
-                `Book an online consultation meeting with the human sales lead (${p.handoffName}). Call this AFTER you have confirmed a specific date/time with the customer. Meetings run ONLY on weekdays (Senin–Jumat) during business hours 10:00–22:00 WIB — Sabtu & Minggu are closed, so never propose a weekend. On success the tool reserves the slot, auto-creates a Zoom link, and emails a calendar invite. HOW TO REPLY based on the result JSON: if "join_url" is present, SHARE THAT LINK DIRECTLY in your WhatsApp reply together with the date/time — this is the primary way the customer receives it (do not just say "check your email"); when "customer_emailed" is also true, add that a calendar invite was sent to their email too. If "link_status" is "pending" (no join_url), tell the customer the team will send the link shortly. If it returns ok:false (a weekend, outside business hours, the requested time clashes with another meeting, or that day is already full), apologise and offer another WORKING-DAY time. A customer may hold only ONE upcoming meeting: if the result has "customer_limit": true, do NOT try to book another time — remind the customer of their existing meeting and say the team can reschedule it. On success also call update_lead_stage with stage="scheduled".`,
+                `Book an online consultation meeting with the human sales lead (${p.handoffName}). Call this AFTER you have confirmed a specific date/time with the customer. Meetings run ONLY on weekdays (Senin–Jumat) during business hours 10:00–22:00 WIB — Sabtu & Minggu are closed, so never propose a weekend. ${meetingOnSuccess} HOW TO REPLY based on the result JSON: if "join_url" is present, SHARE THAT LINK DIRECTLY in your WhatsApp reply together with the date/time — this is the primary way the customer receives it (do not just say "check your email"); when "customer_emailed" is also true, add that a calendar invite was sent to their email too. If "link_status" is "pending" (no join_url), tell the customer the team will send the link shortly. If it returns ok:false (a weekend, outside business hours, the requested time clashes with another meeting, or that day is already full), apologise and offer another WORKING-DAY time. A customer may hold only ONE upcoming meeting: if the result has "customer_limit": true, do NOT try to book another time — remind the customer of their existing meeting and say the team can reschedule it. On success also call update_lead_stage with stage="scheduled".`,
             parameters: {
                 type: 'object',
                 properties: {
@@ -733,7 +737,7 @@ export async function checkMeetingAvailability(
         if (!dayCheck.ok) {
             return JSON.stringify({ available: false, reason: dayCheck.error });
         }
-        const durationMin = resolveMeetingDuration();
+        const durationMin = (await resolveMeetings(orgId)).durationMin;
         const windowCheck = validateMeetingWindow(meetingDate, durationMin);
         if (!windowCheck.ok) {
             return JSON.stringify({ available: false, reason: windowCheck.error });
@@ -816,7 +820,8 @@ export async function scheduleMeeting(
     orgId: string,
     phoneNumber: string,
     meetingAtIso: string,
-    notes: string | null
+    notes: string | null,
+    profile: BusinessProfile
 ): Promise<string> {
     try {
         const supabase = await createServiceOrServerClient();
@@ -838,7 +843,9 @@ export async function scheduleMeeting(
             });
         }
 
-        const durationMin = resolveMeetingDuration();
+        // The org's meeting length, invite recipients and sales WhatsApp.
+        const meetings = await resolveMeetings(orgId);
+        const durationMin = meetings.durationMin;
 
         // Booking horizon: no meetings further out than MAX_BOOKING_HORIZON_DAYS.
         const horizonCheck = validateMeetingHorizon(meetingDate);
@@ -956,13 +963,11 @@ export async function scheduleMeeting(
                     : null;
         }
 
-        // Auto-provision a Zoom link when none is stored yet and Zoom is
-        // configured; otherwise keep the 'pending-link' placeholder. A Zoom
-        // failure is non-fatal — the booking still succeeds as pending.
-        // The Zoom account, the invite sender and the sales recipients in env
-        // are the default org's (Sailendra's): only that org uses them, while
-        // the feature is on (KEA-7). Any other org books with "link menyusul"
-        // and notifies no one until it has its own settings (PR-6).
+        // Auto-provision a Zoom link when none is stored yet and the org has a
+        // Zoom account (resolveZoom: its own config and Vault secret; the env
+        // account is the default org's alone, KEA-7); otherwise keep the
+        // 'pending-link' placeholder. A Zoom failure is non-fatal — the booking
+        // still succeeds as pending.
         let joinUrl: string | null = priorLink;
         let meetingPassword: string | null = null;
         let justCreatedLink = false;
@@ -971,11 +976,10 @@ export async function scheduleMeeting(
         // container logs. null once a real link exists (fresh or self-healed).
         let zoomError: string | null = null;
         if (!joinUrl) {
-            if (!(await envFallbackAllowed(orgId, 'zoom'))) {
-                zoomError = 'Zoom not configured for this org — booking kept as pending-link.';
-            } else if (getZoomConfig()) {
+            const zoomConfig = await resolveZoom(orgId);
+            if (zoomConfig) {
                 try {
-                    const zoom = await createZoomMeeting({
+                    const zoom = await createZoomMeeting(zoomConfig, {
                         topic: title,
                         start: meetingDate,
                         durationMin,
@@ -990,10 +994,10 @@ export async function scheduleMeeting(
                     console.error('Zoom meeting creation failed, keeping pending-link:', zoomError);
                 }
             } else {
-                // getZoomConfig() null = a ZOOM_* env var is unset. This path is
-                // otherwise fully silent (no throw, no log), which is exactly why
-                // a mis-wired env goes unnoticed — so log it explicitly.
-                zoomError = 'Zoom not configured (ZOOM_* env vars missing) — booking kept as pending-link.';
+                // Zoom off, or its settings (or the default org's ZOOM_* env)
+                // incomplete. This path is otherwise fully silent (no throw), which
+                // is exactly why a mis-wired setup goes unnoticed — so log it.
+                zoomError = 'Zoom not configured for this org — booking kept as pending-link.';
                 console.warn(`schedule_meeting: ${zoomError} org=${orgId}`);
             }
         }
@@ -1016,25 +1020,33 @@ export async function scheduleMeeting(
         }
 
         // Email the invite (+ .ics) ONLY when we just created the link this run,
-        // so an idempotent hit that already had a link doesn't re-email. Track
-        // whether the CUSTOMER specifically received it. Non-fatal — a mail
-        // failure never fails the booking.
+        // so an idempotent hit that already had a link doesn't re-email, and
+        // only when the org has an email sender (resolveSender). Track whether
+        // the CUSTOMER specifically received it. Non-fatal — a mail failure
+        // never fails the booking.
         let customerEmailed = false;
         let salesNotified = false;
-        if (justCreatedLink && joinUrl && (await envFallbackAllowed(orgId, 'email'))) {
+        if (justCreatedLink && joinUrl) {
             try {
-                const notify = await sendMeetingInvite({
-                    uid: `meeting-${meetingId}@sarathi`,
-                    title,
-                    start: meetingDate,
-                    durationMin,
-                    joinUrl,
-                    meetingPassword,
-                    notes,
-                    customer: { name: chat?.contact_name, email: chat?.email },
-                });
-                salesNotified = notify.sent;
+                const sender = await resolveSender(orgId);
+                const notify = sender
+                    ? await sendMeetingInvite(
+                          {
+                              uid: `meeting-${meetingId}@sarathi`,
+                              title,
+                              start: meetingDate,
+                              durationMin,
+                              joinUrl,
+                              meetingPassword,
+                              notes,
+                              customer: { name: chat?.contact_name, email: chat?.email },
+                          },
+                          { sender, salesEmails: meetings.salesEmails, profile },
+                      )
+                    : { sent: false, skippedReason: 'email sender not configured for this org', recipients: [] };
                 const custEmail = chat?.email?.trim().toLowerCase();
+                // Sales emails are optional per org: a customer-only invite is not a sales notice.
+                salesNotified = notify.sent && notify.recipients.some((r) => r !== custEmail);
                 customerEmailed = notify.sent && !!custEmail && notify.recipients.includes(custEmail);
                 if (!notify.sent && notify.skippedReason) {
                     console.warn('Meeting invite email skipped:', notify.skippedReason);
@@ -1044,22 +1056,26 @@ export async function scheduleMeeting(
             }
         }
 
-        // Notify the sales team on WhatsApp for every NEW booking (not idempotent
-        // repeats) of an org with its own WhatsApp number (Fase 2 task 2.2b: any
-        // other org's booking sends nothing), regardless of whether the Zoom link
-        // is ready yet — the template fills "menyusul" when it's still pending.
-        // Sent as an approved Meta template so it works outside the 24h window.
-        // Non-fatal, env-gated.
+        // Notify the org's sales numbers on WhatsApp for every NEW booking (not
+        // idempotent repeats), from the org's own WhatsApp number (Fase 2 task
+        // 2.2b), regardless of whether the Zoom link is ready yet — the template
+        // fills "menyusul" when it's still pending. Sent as an approved Meta
+        // template so it works outside the 24h window. Non-fatal; an org
+        // without sales numbers sends nothing.
         let salesWaNotified = false;
-        if (!alreadyBooked && (await envFallbackAllowed(orgId, 'meetings'))) {
+        if (!alreadyBooked) {
             try {
-                const wa = await notifySalesWhatsApp(orgId, {
-                    customerName,
-                    company: chat?.company,
-                    eventInterest: chat?.event_interest,
-                    start: meetingDate,
-                    joinUrl,
-                });
+                const wa = await notifySalesWhatsApp(
+                    orgId,
+                    {
+                        customerName,
+                        company: chat?.company,
+                        eventInterest: chat?.event_interest,
+                        start: meetingDate,
+                        joinUrl,
+                    },
+                    { recipients: meetings.notifyWa, templateName: meetings.notifyTemplate, language: meetings.notifyLang },
+                );
                 salesWaNotified = wa.sent;
                 if (!wa.sent && wa.skippedReason) {
                     console.warn('Sales WA notify skipped:', wa.skippedReason);
@@ -1123,14 +1139,6 @@ export async function scheduleMeeting(
         const msg = error instanceof Error ? error.message : 'Failed to schedule meeting';
         return JSON.stringify({ ok: false, error: msg });
     }
-}
-
-// Meeting length in minutes, from MEETING_DURATION_MIN. Defaults to 40 (the hard
-// cap on a free Zoom account); raise to 60 on Zoom Pro. Clamped to a sane range.
-function resolveMeetingDuration(): number {
-    const n = parseInt(process.env.MEETING_DURATION_MIN ?? '', 10);
-    if (Number.isFinite(n) && n >= 10 && n <= 240) return n;
-    return 40;
 }
 
 export async function handoffToHuman(

@@ -341,7 +341,7 @@ Fields are optional at schema level so the seeded `{}` validates. A resolver ret
 ## C. Server API: `lib/settings/org-features.ts` (server-only, service client)
 - **`getOrgFeatures(orgId)`**: one select, with a 60 s module `Map` cache (like the WhatsApp credentials cache). An invalid row means OFF. A read error keeps the last cached value (OFF when there is none) and is not cached, so a transient DB error does not silently switch the default org's features off (PR-3 review F1).
 - **`getOrgFeature(orgId, key)`**, and **`listOrgsWithFeature(key)`** (uncached, used by crons).
-- **Transitional resolvers, deleted in PR-12:** `resolveSender`, `resolveZoom` (adds `org_feature_secret`), `resolveMeetingNotify`, `resolveDigest`.
+- **Transitional resolvers, deleted in PR-12:** `resolveSender`, `resolveZoom` (adds `org_feature_secret`), `resolveMeetings`, `resolveDigest`.
 - **`requireFeature(key)`** goes in `lib/settings/org-context.ts`, next to `requireOrgContext`. It runs `requireOrgContext({strict:true})`, then the flag check, and answers 403 "Fitur ini belum aktif untuk organisasi Anda. Hubungi tim Sarathi."
 - Pages pass booleans as props. No client reads the table, and `CurrentOrgProvider` is unchanged.
 
@@ -382,7 +382,7 @@ Tests:
 
 **PR-6 (meetings and Zoom):**
 - `lib/zoom/client.ts`:
-  - `:19-30`: async `getZoomConfig(orgId)` (resolver plus Vault); no `'me'`;
+  - `:19-30`: `getZoomConfig` deleted; `createZoomMeeting(cfg, …)` takes the account from `resolveZoom(orgId)` (org config plus Vault, where `'me'` is rejected; the default org's env, `'me'` included, until PR-12);
   - `:41-68`: `cachedToken` becomes `Map<string,{token,expiresAt}>` keyed by `${accountId}:${clientId}`. **This blocks a second org's Zoom until fixed.**
 - `lib/ai/tools.ts`: `:968-992` uses Zoom or pending-link; `:1121-1127` duration from config.
 - `lib/meetings/notify.ts`:
