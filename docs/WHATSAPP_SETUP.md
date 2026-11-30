@@ -62,7 +62,7 @@ node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> -
      deliver the event (BSUID-change continuity is simply inactive — low risk).
 5. Subscribe the app to the WABA's webhooks: `--phase=subscribe --org=<org uuid>` (dry-run, then `--confirm`)
 
-Do **not** turn on "Require App Secret" in the app's advanced settings (owner decision D33): Sarathi does not send `appsecret_proof` yet, so every send would fail.
+"Require App Secret" (App Settings > Advanced > Security; owner decision D33): since migration 0075 and the build that reads it, every Graph API call Sarathi makes with the app's token carries an `appsecret_proof`, computed in the database from the app secret in Vault (the secret does not leave the database on the send path). Turn the switch on for an app **only** once 0075 is applied, that build is deployed and real sends from the app were verified (text, media, template, inbound media). Before that, every send would fail.
 
 ## Step 5: Verify
 
@@ -93,7 +93,7 @@ node scripts/test-whatsapp-local.mjs <webhook_key>
 node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> --phase=rotate --org=<org uuid> --kind=<app_secret|access_token|verify_token> --confirm
 ```
 
-- **App secret**: reset it in the App Dashboard first, then store the new one here at once. Webhooks signed with the new secret fail until then; Meta retries them.
+- **App secret**: reset it in the App Dashboard first, then store the new one here (`--kind=app_secret`) at once. Webhooks signed with the new secret fail until then; Meta retries them. Since 0075 and the build that reads it, sends fail too (not only the webhook checks) while Vault holds the old secret, whether "Require App Secret" is on or off: every call carries an `appsecret_proof` computed from it, and Meta rejects a wrong proof.
 - **Access token**: Meta revokes System User tokens per System User (`DELETE /<system-user-id>/access_tokens` invalidates all of them), so revoking the old token that way also kills a new token of the same System User. The single-token `oauth/revoke` call needs the app secret and tokens in a URL: do not use it. For no gap, generate the new token from a second System User that has the app and the WABA assigned, rotate, run `--phase=verify`, and only then revoke the first System User's tokens. With one System User: revoke first, then at once generate the new token, rotate and verify; sends fail with `whatsapp_token_invalid` in between.
 - **Verify token**: a new one is generated and shown once; enter it in the Meta webhook settings.
 

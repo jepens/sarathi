@@ -12,6 +12,8 @@ const KEY = 'A'.repeat(32);
 const APP_ID = 'cccccccc-0000-4000-8000-00000000000c';
 const INTEGRATION_ID = 'dddddddd-0000-4000-8000-00000000000d';
 const TOKEN = 'token-token-token-token';
+// appsecret_proof as wa_org_send_credentials returns it (0075); any fake text here.
+const PROOF = 'bukti-palsu-bukti-palsu';
 
 const h = vi.hoisted(() => ({
     serviceClient: null as unknown,
@@ -55,6 +57,7 @@ function numberRow(extra: Record<string, unknown> = {}) {
         access_token: TOKEN,
         status: 'active',
         app_status: 'active',
+        appsecret_proof: PROOF,
         ...extra,
     };
 }
@@ -69,7 +72,7 @@ afterEach(() => {
 });
 
 describe('getOrgWhatsAppCreds', () => {
-    it("maps the org's Vault row: its number, WABA, integration and token", async () => {
+    it("maps the org's Vault row: its number, WABA, integration, token and appsecret_proof", async () => {
         const fake = rpcClient({ data: [numberRow()] });
         await expect(getOrgWhatsAppCreds(OTHER_ORG, fake.client)).resolves.toEqual({
             orgId: OTHER_ORG,
@@ -78,6 +81,7 @@ describe('getOrgWhatsAppCreds', () => {
             wabaId: '200000000000003',
             accessToken: TOKEN,
             graphVersion: GRAPH_API_VERSION,
+            appSecretProof: PROOF,
         });
         expect(fake.calls).toEqual([{ name: 'wa_org_send_credentials', args: { p_org: OTHER_ORG } }]);
         expect(h.serviceRoleClient).not.toHaveBeenCalled();
@@ -234,7 +238,7 @@ describe('vaultWebhookApp', () => {
 });
 
 describe('vaultOrgCreds', () => {
-    it("maps the org's number and its app's token", async () => {
+    it("maps the org's number, its app's token and the token's appsecret_proof", async () => {
         const fake = rpcClient({ data: [numberRow()] });
         await expect(vaultOrgCreds(fake.client, OTHER_ORG)).resolves.toEqual({
             creds: {
@@ -244,6 +248,7 @@ describe('vaultOrgCreds', () => {
                 wabaId: '200000000000003',
                 accessToken: TOKEN,
                 graphVersion: GRAPH_API_VERSION,
+                appSecretProof: PROOF,
             },
             status: 'active',
             appStatus: 'active',
@@ -258,6 +263,18 @@ describe('vaultOrgCreds', () => {
         expect(read).toMatchObject({ status: 'paused', appStatus: 'suspended' });
         expect(read?.creds.accessToken).toBe('');
         expect(canSend(read!.creds)).toBe(false);
+    });
+
+    it('no proof (no app secret, or a database before 0075) is null: the org still sends, without it', async () => {
+        for (const extra of [{ appsecret_proof: null }, { appsecret_proof: '' }, { appsecret_proof: undefined }]) {
+            const read = await vaultOrgCreds(rpcClient({ data: [numberRow(extra)] }).client, OTHER_ORG);
+            expect(read?.creds.appSecretProof, JSON.stringify(extra)).toBeNull();
+            expect(canSend(read!.creds)).toBe(true);
+        }
+        const before0075: Record<string, unknown> = numberRow();
+        delete before0075.appsecret_proof;
+        const old = rpcClient({ data: [before0075] });
+        await expect(getOrgWhatsAppCreds(OTHER_ORG, old.client)).resolves.toMatchObject({ accessToken: TOKEN, appSecretProof: null });
     });
 
     it('an RPC error throws RpcError with the code only, never the message', async () => {

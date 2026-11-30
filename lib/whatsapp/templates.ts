@@ -60,7 +60,7 @@ function requireWaba(creds: WaCreds): string {
 export async function listApprovedTemplates(creds: WaCreds, limit = 100): Promise<WhatsAppTemplate[]> {
     const wabaId = requireWaba(creds);
 
-    const url = graphUrl(`${wabaId}/message_templates?status=APPROVED&limit=${limit}`, creds.graphVersion);
+    const url = graphUrl(`${wabaId}/message_templates?status=APPROVED&limit=${limit}`, creds.graphVersion, creds.appSecretProof);
     const response = await fetch(url, {
         headers: {
             Authorization: `Bearer ${creds.accessToken}`,
@@ -101,7 +101,7 @@ async function getTemplateDefinition(
 ): Promise<WhatsAppTemplate | null> {
     try {
         const wabaId = requireWaba(creds);
-        const url = graphUrl(`${wabaId}/message_templates?name=${encodeURIComponent(name)}&limit=25`, creds.graphVersion);
+        const url = graphUrl(`${wabaId}/message_templates?name=${encodeURIComponent(name)}&limit=25`, creds.graphVersion, creds.appSecretProof);
         const response = await fetch(url, {
             headers: { Authorization: `Bearer ${creds.accessToken}` },
             cache: 'no-store',
@@ -225,7 +225,7 @@ export async function sendTemplateMessage(creds: WaCreds, opts: SendTemplateOpti
         },
     };
 
-    const response = await fetch(graphUrl(`${creds.phoneNumberId}/messages`, creds.graphVersion), {
+    const response = await fetch(graphUrl(`${creds.phoneNumberId}/messages`, creds.graphVersion, creds.appSecretProof), {
         method: 'POST',
         headers: {
             Authorization: `Bearer ${creds.accessToken}`,

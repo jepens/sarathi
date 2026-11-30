@@ -74,7 +74,7 @@ export async function sendWhatsAppMessage(
 ): Promise<SendWhatsAppResult> {
     assertCanSend(creds);
 
-    const response = await fetch(graphUrl(`${creds.phoneNumberId}/messages`, creds.graphVersion), {
+    const response = await fetch(graphUrl(`${creds.phoneNumberId}/messages`, creds.graphVersion, creds.appSecretProof), {
         method: 'POST',
         headers: {
             'Authorization': `Bearer ${creds.accessToken}`,
@@ -182,7 +182,7 @@ export async function uploadWhatsAppMedia(
     form.append('type', mimeType);
     form.append('file', file, filename);
 
-    const response = await fetch(graphUrl(`${creds.phoneNumberId}/media`, creds.graphVersion), {
+    const response = await fetch(graphUrl(`${creds.phoneNumberId}/media`, creds.graphVersion, creds.appSecretProof), {
         method: 'POST',
         headers: { Authorization: `Bearer ${creds.accessToken}` },
         body: form,
@@ -223,7 +223,7 @@ export async function sendWhatsAppMedia(
         };
     }
 
-    const response = await fetch(graphUrl(`${creds.phoneNumberId}/messages`, creds.graphVersion), {
+    const response = await fetch(graphUrl(`${creds.phoneNumberId}/messages`, creds.graphVersion, creds.appSecretProof), {
         method: 'POST',
         headers: { Authorization: `Bearer ${creds.accessToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -273,7 +273,7 @@ export async function downloadWhatsAppMedia(creds: WaCreds, mediaId: string): Pr
     const accessToken = creds.accessToken;
 
     // Step 1 — resolve the media id to a temporary download URL.
-    const metaRes = await fetch(graphUrl(mediaId, creds.graphVersion), {
+    const metaRes = await fetch(graphUrl(mediaId, creds.graphVersion, creds.appSecretProof), {
         headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (!metaRes.ok) {

@@ -3,8 +3,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // Every WhatsApp Cloud API call goes to the one Graph API version of
 // lib/whatsapp/graph.ts (tracker 2.7, audit KUA-16), so raising the version
 // changes exactly one place, and uses only the credentials it was handed
-// (WaCreds, Fase 2 task 2.2b): their number, WABA, token and version. Fake
-// ids and tokens only.
+// (WaCreds, Fase 2 task 2.2b): their number, WABA, token and version, and
+// their appsecret_proof on every Graph call (owner decision D33), never on the
+// media lookaside URL. Fake ids, tokens and proofs only.
 
 import { GRAPH_API_VERSION, graphUrl } from '@/lib/whatsapp/graph';
 import {
@@ -36,9 +37,11 @@ function reply(url: string): Response {
     const json = (body: unknown) =>
         new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
     if (url === LOOKASIDE) return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
-    if (url.endsWith('/messages')) return json({ messages: [{ id: 'wamid.palsu' }] });
-    if (url.endsWith('/media')) return json({ id: 'media-palsu' });
-    if (url.includes('/message_templates')) return json({ data: [] });
+    // Routed on the path: a query string (appsecret_proof) does not change the answer.
+    const path = new URL(url).pathname;
+    if (path.endsWith('/messages')) return json({ messages: [{ id: 'wamid.palsu' }] });
+    if (path.endsWith('/media')) return json({ id: 'media-palsu' });
+    if (path.endsWith('/message_templates')) return json({ data: [] });
     return json({ url: LOOKASIDE, mime_type: 'image/jpeg' }); // GET /{media-id}
 }
 
@@ -167,6 +170,44 @@ describe('the credentials of each call', () => {
         await expect(listApprovedTemplates(noToken)).rejects.toThrow('not configured');
         await expect(listApprovedTemplates({ ...CREDS, wabaId: null })).rejects.toThrow('WhatsApp Business Account ID not configured');
         expect(urls).toEqual([]);
+    });
+});
+
+describe('appsecret_proof (D33)', () => {
+    it('graphUrl appends it, after an existing query string too, URL-encoded; without one the URL is unchanged', () => {
+        expect(graphUrl('pnid/messages', 'v25.0', 'bukti-palsu')).toBe(`${GRAPH}/pnid/messages?appsecret_proof=bukti-palsu`);
+        expect(graphUrl('waba/message_templates?status=APPROVED&limit=100', 'v25.0', 'bukti-palsu')).toBe(
+            `${GRAPH}/waba/message_templates?status=APPROVED&limit=100&appsecret_proof=bukti-palsu`,
+        );
+        expect(graphUrl('pnid/media', 'v25.0', 'a/b+c=d&e')).toBe(`${GRAPH}/pnid/media?appsecret_proof=a%2Fb%2Bc%3Dd%26e`);
+        for (const none of [null, undefined, '']) {
+            expect(graphUrl('pnid/messages', 'v25.0', none)).toBe(`${GRAPH}/pnid/messages`);
+        }
+    });
+
+    it('credentials with a proof: all 7 Graph calls carry it, the lookaside download does not', async () => {
+        const withProof = { ...CREDS, appSecretProof: 'bukti-palsu' };
+        await sendWhatsAppMessage(withProof, '628000000000', 'halo');
+        await uploadWhatsAppMedia(withProof, new Blob(['x']), 'a.jpg', 'image/jpeg');
+        await sendWhatsAppMedia(withProof, '628000000000', { kind: 'image', mediaId: 'media-palsu' });
+        await downloadWhatsAppMedia(withProof, 'media-palsu');
+        await listApprovedTemplates(withProof);
+        await sendTemplateMessage(withProof, { to: '628000000000', templateName: 'tpl_palsu', language: 'id' });
+        expect(urls).toEqual([
+            `${GRAPH}/pnid-palsu/messages?appsecret_proof=bukti-palsu`,
+            `${GRAPH}/pnid-palsu/media?appsecret_proof=bukti-palsu`,
+            `${GRAPH}/pnid-palsu/messages?appsecret_proof=bukti-palsu`,
+            `${GRAPH}/media-palsu?appsecret_proof=bukti-palsu`,
+            LOOKASIDE,
+            `${GRAPH}/waba-palsu/message_templates?status=APPROVED&limit=100&appsecret_proof=bukti-palsu`,
+            `${GRAPH}/waba-palsu/message_templates?name=tpl_palsu&limit=25&appsecret_proof=bukti-palsu`,
+            `${GRAPH}/pnid-palsu/messages?appsecret_proof=bukti-palsu`,
+        ]);
+        const graphCalls = urls.filter((u) => u.startsWith(`${GRAPH}/`));
+        expect(graphCalls).toHaveLength(7);
+        expect(graphCalls.map((u) => new URL(u).searchParams.getAll('appsecret_proof'))).toEqual(Array(7).fill(['bukti-palsu']));
+        expect(urls.filter((u) => u.includes('appsecret_proof'))).toEqual(graphCalls);
+        expect(auths.every((a) => a === 'Bearer token-palsu')).toBe(true);
     });
 });
 

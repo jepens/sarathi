@@ -56,6 +56,7 @@ Langkah tim Sarathi untuk menyiapkan tenant baru. Bagian 1 (tugas 3.1) membuat a
    - Link-nya hanya bisa dipakai sekali dan akan kedaluwarsa.
 5. **Jalankan dry-run lagi** (tanpa `--confirm`): baris Owner harus berbunyi `accepted`, diikuti `Nothing to do`.
 6. **Baru setelah itu ke WhatsApp**: `wa-provision --phase=app --org=<org id> ...` (bagian WhatsApp, tugas 2.9).
+7. **Setelah kiriman verifikasi WhatsApp lulus** (teks, media, template, media masuk), nyalakan **Require App Secret** di aplikasi Meta klien (App Settings → Advanced → Security). Hanya kalau D33 sudah live: migrasi 0075 sudah diterapkan dan build yang mengirim `appsecret_proof` sudah dideploy (`docs/WHATSAPP_SETUP.md`). Sejak D33 live (saklar menyala atau tidak), setiap kali app secret di-reset di Meta, langsung simpan yang baru ke Vault (`wa-provision --phase=rotate --kind=app_secret`); selama Vault masih memegang secret lama, kiriman ikut gagal.
 
 Kode keluar skrip:
 - 0 = dry-run, selesai, atau tidak ada yang perlu dikerjakan;

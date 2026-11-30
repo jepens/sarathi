@@ -25,7 +25,9 @@ import { vaultOrgCreds, vaultWebhookApp } from '@/lib/whatsapp/credentials';
 // supabase/fingerprint/expected-diff.txt while a migration waits for its
 // production apply (it describes what this branch's migrations create, which
 // is what the code is deployed against), else the line in production.txt;
-// neither is a failure, never a skip. Then it compares them with the names
+// neither is a failure, never a skip. A pending block that replaces a function
+// without changing its arguments has no fnexec lines (they did not change):
+// its grants are then production's. Then it compares them with the names
 // and types the code sends and validates. Runs in ci.yml on every PR.
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -129,7 +131,12 @@ function recorded(name: string, files = { expectedDiff: read('expected-diff.txt'
         .split(/\r?\n/)
         .filter((l) => l.startsWith('> '))
         .map((l) => l.slice(2));
-    const found = fromLines(pending, 'expected-diff.txt (pending)') ?? fromLines(files.production.split(/\r?\n/), 'production.txt');
+    const production = files.production.split(/\r?\n/);
+    const found = fromLines(pending, 'expected-diff.txt (pending)') ?? fromLines(production, 'production.txt');
+    if (found && found.source !== 'production.txt' && Object.keys(found.exec).length === 0) {
+        // The fn line changed but not the arguments (e.g. 0075): the grants are unchanged.
+        found.exec = fromLines(production, 'production.txt')?.exec ?? {};
+    }
     if (!found) {
         throw new Error(
             `fn public.${name}(...) is recorded neither in supabase/fingerprint/production.txt nor as a pending ` +
@@ -198,6 +205,7 @@ const SEND_CREDS_TYPES = {
     access_token: 'text',
     status: 'text',
     app_status: 'text',
+    appsecret_proof: 'text',
 };
 
 const STATUSES_PARAM_TYPES = { p_org: 'uuid', p_statuses: 'jsonb' };
@@ -263,7 +271,7 @@ describe('the recorded signatures of the four database functions (fingerprint)',
         expect(signature.config.split(';')).toContain('lock_timeout=3s');
     });
 
-    it('wa_webhook_app and wa_org_send_credentials (0073) take and return what the Vault readers send and read', () => {
+    it('wa_webhook_app (0073) and wa_org_send_credentials (0073, 0075) take and return what the Vault readers send and read', () => {
         const app = recorded('wa_webhook_app').signature;
         expect(app.args).toEqual([{ name: 'p_key', type: 'text' }]);
         expect(types(app.table)).toEqual(WEBHOOK_APP_TYPES);
@@ -298,6 +306,18 @@ describe('the recorded signatures of the four database functions (fingerprint)',
             { name: 'y', type: 'text[]' },
         ]);
         expect(recorded('contoh_fn', { expectedDiff: '', production: `${older}\n` }).source).toBe('production.txt');
+
+        // A pending fn line without fnexec lines (same arguments, so the grants did not change) keeps production's grants.
+        const grants = 'fnexec public.contoh_fn(p_a integer) anon=f\nfnexec public.contoh_fn(p_a integer) service_role=t\n';
+        const replaced = recorded('contoh_fn', { expectedDiff: `> ${line}\n< ${older}\n`, production: `${older}\n${grants}` });
+        expect(replaced.source).toBe('expected-diff.txt (pending)');
+        expect(replaced.exec).toEqual({ anon: false, service_role: true });
+        // Pending fnexec lines win over production's.
+        const regranted = recorded('contoh_fn', {
+            expectedDiff: `> ${line}\n> fnexec public.contoh_fn(p_a integer) anon=t\n`,
+            production: `${older}\n${grants}`,
+        });
+        expect(regranted.exec).toEqual({ anon: true });
     });
 });
 
@@ -423,6 +443,8 @@ describe('ingestInbound and applyStatuses speak exactly that contract', () => {
         // app_id is not needed: the number's app is its org's app (0073 foreign key).
         const needed = Object.keys(SEND_CREDS_TYPES).filter((c) => c !== 'app_id');
         expect(needed.filter((c) => !read.includes(`kolom-${c}`))).toEqual([]);
+        // The proof (0075, D33) is the one every Graph call carries.
+        expect(mapped?.creds.appSecretProof).toBe('kolom-appsecret_proof');
     });
 
     it('applyStatuses sends exactly STATUSES_PARAMS and reads exactly STATUSES_RESULT_KEYS', async () => {

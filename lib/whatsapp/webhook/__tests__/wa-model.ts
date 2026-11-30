@@ -330,7 +330,10 @@ export class WaModel {
     webhookApps = new Map<string, Row>([
         [KEY, { app_id: APP_ID, org_id: ORG, status: 'active', app_secret: SECRET, verify_token_sha256: '0'.repeat(64) }],
     ]);
-    /** wa_org_send_credentials' rows (0073), by org: integration_id, app_id, phone_number_id, waba_id, access_token, status, app_status. */
+    /**
+     * wa_org_send_credentials' rows (0073, 0075), by org: integration_id, app_id, phone_number_id, waba_id,
+     * access_token, status, app_status, appsecret_proof.
+     */
     sendCreds = new Map<string, Row>([
         [
             ORG,
@@ -342,6 +345,7 @@ export class WaModel {
                 access_token: TOKEN,
                 status: 'active',
                 app_status: 'active',
+                appsecret_proof: 'bukti-palsu',
             },
         ],
     ]);

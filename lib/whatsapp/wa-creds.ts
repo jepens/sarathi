@@ -14,6 +14,12 @@ export interface WaCreds {
     accessToken: string;
     /** The Graph API version of this number's calls (lib/whatsapp/graph.ts). */
     graphVersion: string;
+    /**
+     * appsecret_proof of accessToken (owner decision D33), computed in the
+     * database by wa_org_send_credentials (migration 0075). Every Graph call
+     * carries it; null or absent = sent without it.
+     */
+    appSecretProof?: string | null;
 }
 
 /**
