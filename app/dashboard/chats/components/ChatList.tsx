@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useCurrentOrgId } from '@/components/current-org-provider';
 import { useOrgRefetch } from '@/components/realtime/org-realtime-provider';
 import { Input } from '@/components/ui/input';
-import { Search, Clock, Store, X } from 'lucide-react';
+import { Search, Clock, Store, UserRound, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ContactTypeBadge } from '@/components/dashboard/ContactTypeBadge';
 import { LabelBadge } from '@/components/dashboard/LabelBadge';
@@ -20,6 +20,7 @@ interface Chat {
     last_message_at: string;
     last_inbound_at: string | null;
     unread_count: number;
+    ai_enabled: boolean;
 }
 
 const WINDOW_MS = 24 * 60 * 60 * 1000; // Meta 24-hour customer service window
@@ -282,6 +283,16 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                                             {chat.last_message}
                                         </p>
                                         <span className="flex shrink-0 items-center gap-1">
+                                            {chat.ai_enabled === false && (
+                                                <span
+                                                    title="AI dimatikan untuk chat ini — dibalas tim"
+                                                    aria-label="AI dimatikan untuk chat ini — dibalas tim"
+                                                    className="inline-flex items-center gap-1 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-300 px-1.5 py-0.5 text-[10px] font-medium leading-none dark:bg-zinc-500/15 dark:text-zinc-300 dark:border-zinc-500/30"
+                                                >
+                                                    <UserRound className="h-2.5 w-2.5" />
+                                                    <span className="md:sr-only xl:not-sr-only">Manual</span>
+                                                </span>
+                                            )}
                                             {isWindowExpired(chat.last_inbound_at) && (
                                                 <span
                                                     title="Sudah lebih dari 24 jam sejak pesan terakhir pelanggan, jadi balasan biasa tidak bisa dikirim. Kirim pesan template."

@@ -351,6 +351,9 @@ async function processConversation(jobs: QueueJob[], supabase: SupabaseClient): 
             }, { onConflict: 'org_id,phone_number' });
             if (chatErr) whatsappLogger.error(`Chat summary write failed after sending to ${phoneNumber} (NOT resending)`, chatErr);
 
+            // metadata.source marks the AI's own reply: operator sends, templates
+            // and the Flow confirmation are assistant rows without it, so the AI
+            // follow-ups can tell where the AI last answered.
             const { error: replyErr } = await supabase.from('whatsapp_messages').insert({
                 org_id: orgId,
                 phone_number: phoneNumber,
@@ -359,6 +362,7 @@ async function processConversation(jobs: QueueJob[], supabase: SupabaseClient): 
                 wa_message_id: sendResult.waMessageId,
                 status: 'sent',
                 status_updated_at: nowIso(),
+                metadata: { source: 'ai' },
             });
             if (replyErr) whatsappLogger.error(`Reply history write failed after sending to ${phoneNumber} (NOT resending)`, replyErr);
         } catch (histErr) {
