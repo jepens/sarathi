@@ -168,13 +168,21 @@ Kode keluar `wa-provision`:
 - 1 = cek gagal atau skrip berhenti (pesannya menjelaskan penyebabnya);
 - 2 = salah argumen atau pengaman aktif (tidak ada yang dikerjakan).
 
-### Fitur khusus Sailendra (D8, D26)
-Untuk org selain Sailendra, fitur-fitur ini sudah mati di kode tanpa langkah apa pun:
-- proposal (dan FNA);
-- alat meeting AI (Zoom, undangan email, WhatsApp ke sales);
-- digest pagi.
+### Fitur opsional (D40)
+Email pengirim, proposal/FNA, meeting, Zoom, digest pagi dan follow-up AI adalah fitur opsional per org (tabel `org_features`, migrasi 0076). Org baru tidak punya baris, jadi semuanya mati sampai tim menyalakannya. Selama meeting mati, AI tenant menawarkan tindak lanjut lewat kontak hand-off, bukan meeting online. Jangan janjikan fitur apa pun ke klien sebelum lulus uji asapnya. Langkah per fitur dan urutan menyalakannya: `docs/ORG_FEATURES_DESIGN.md` bagian 3 (skrip: lampiran G).
 
-AI tenant menawarkan tindak lanjut lewat kontak hand-off, bukan meeting online. Jangan janjikan fitur-fitur ini ke klien. Proposal/FNA dan Zoom tetap khusus Sailendra; digest dan booking meeting (dengan "link menyusul") baru dibuka per tenant di Fase 4 (D8).
+Tim memakai `scripts/org-features.mjs`. Claude menjalankan dry-run, lalu pemilik menyetujui perintah yang sama dengan `--confirm`:
+```
+node --env-file=.env.local scripts/org-features.mjs --expect-ref=<project ref> --phase=status [--org=<org id>]
+node --env-file=.env.local scripts/org-features.mjs --expect-ref=<project ref> --phase=set --org=<org id> --feature=<email|proposals|zoom|meetings|digest|ai_followups> --config=<file .json di luar repo> [--enable|--disable] [--note="<catatan>"]
+```
+- **`set`** mengganti config seluruhnya dengan isi file. File disimpan di luar repo karena berisi email dan nomor; skrip menolak file di dalam repo git mana pun. Isinya divalidasi dengan skema yang sama dengan aplikasi. Dry-run menampilkan nilai lama → baru (email dan nomor disamarkan); config yang tidak valid hanya ditampilkan nama kolomnya, tanpa nilai. Tanpa `--config`, config lama dipakai (cukup `--enable` atau `--disable`). Perubahan berlaku paling lama 60 detik.
+- **Proposal** belum bisa dinyalakan untuk tenant sampai PR-5, karena email dan PDF proposal masih beridentitas Sailendra; skrip menolaknya. Config-nya boleh disimpan dalam keadaan mati.
+- **`--phase=zoom-secret`** dijalankan pemilik sendiri di terminal interaktif: salin Client Secret dari halaman Zoom ke prompt tersembunyi. Skrip menolak jalan lewat pipe, CI atau agen AI. Baris zoom harus sudah ada: simpan config zoom dengan `set` dulu (tanpa secret).
+- **`--phase=zoom-test --confirm`** membuat satu meeting uji 5 menit ke depan lalu langsung menghapusnya, dan hanya mencetak OK serta id meeting. Zoom harus sudah ON (`--enable`), karena secret hanya diberikan selama fiturnya menyala. Itu aman selama meeting masih mati, sebab AI belum mem-booking apa pun.
+- **`--phase=email-test --to=<inbox tim> --confirm`** mengirim satu email dari pengirim org itu dengan reply-to-nya. Org tanpa config email yang valid ditolak; env Sailendra tidak pernah dipakai di sini.
+- **`--phase=offboard`** menghapus semua baris org itu beserta secret Zoom-nya (lihat **Offboarding**). Org default ditolak.
+- Kode keluarnya sama dengan `wa-provision`.
 
 ### Rotasi
 Ikuti "Rotating a Secret" di `docs/WHATSAPP_SETUP.md`. `--phase=rotate` selalu dijalankan pemilik sendiri.
@@ -188,6 +196,7 @@ Ikuti "Rotating a Secret" di `docs/WHATSAPP_SETUP.md`. `--phase=rotate` selalu d
    node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> --phase=offboard --org=<org id>
    ```
    Skrip menghapus baris nomor dan aplikasi beserta secret-nya di Vault. Hasil yang benar: `Offboarded.` Aplikasi Meta, WABA, nomor dan template tetap milik klien.
+   Bila org punya fitur opsional, jalankan juga `scripts/org-features.mjs --phase=offboard --org=<org id>` dengan cara yang sama (lihat **Fitur opsional (D40)**).
 3. **Keluarkan anggota tim** dari portofolio klien. Sarankan klien juga menghapus System User yang dibuat untuk Sarathi.
 4. **Ekspor data klien** belum tersedia (tracker 5.3). Data chat tetap ada, dan akun pemilik klien tetap bisa login (belum ada penonaktifan; 5.3).
 
