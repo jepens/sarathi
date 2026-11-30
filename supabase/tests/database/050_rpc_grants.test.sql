@@ -2,7 +2,7 @@
 -- vector-search functions stay inside the caller's org (tracker 1.2, audit
 -- KUA-13 / KEA-5 / KEA-25).
 begin;
-select plan(66);
+select plan(72);
 
 select tests.create_two_orgs();
 
@@ -71,7 +71,12 @@ from unnest(array['public.bump_unread(uuid, text)',
                   'public.wa_rotate_secret(uuid, text, text)',
                   'public.wa_webhook_app(text)',
                   'public.wa_org_send_credentials(uuid)',
-                  'public.wa_offboard_org(uuid)']) f,
+                  'public.wa_offboard_org(uuid)',
+                  -- per-org feature switches and the Zoom secret in Vault
+                  -- (0076; behaviour in 240_org_features)
+                  'public.org_feature_set_secret(uuid, text, text)',
+                  'public.org_feature_secret(uuid, text)',
+                  'public.org_features_offboard(uuid)']) f,
      unnest(array['anon', 'authenticated']) r;
 
 -- ---------------------------------------------------------------------------

@@ -6,14 +6,15 @@
 -- nothing outside org B; anon holds no table privilege at all (0063), so every
 -- statement is refused before RLS. message_queue and rate_limits are
 -- service-role only through RLS; whatsapp_integrations and whatsapp_apps,
--- which hold tenant WhatsApp numbers and Vault ids, grant a member no table
--- privilege at all (0069, 0073), so every statement is refused before RLS as
--- for anon. organizations /
+-- which hold tenant WhatsApp numbers and Vault ids, and org_features (the
+-- team's feature switches, 0076), grant a member no table privilege at all
+-- (0069, 0073, 0076), so every statement is refused before RLS as for anon.
+-- organizations /
 -- organization_members are read-only for members (no self-service membership
 -- or role escalation).
 -- chat_labels and push_subscriptions have their own files (extra rules).
 begin;
-select plan(332);
+select plan(342);
 
 select tests.create_two_orgs();
 
@@ -160,6 +161,11 @@ select * from tests.check_no_privilege('whatsapp_integrations',
 select * from tests.check_no_privilege('whatsapp_apps',
     'org_id, meta_app_id', $$ tests.org_a(), '90000000009' $$,
     $$ status = 'suspended' $$, 'a member of org A');
+-- org_features (0076): a member can neither read nor switch on a feature,
+-- not even for its own org (the seeded default-org rows exist).
+select * from tests.check_no_privilege('org_features',
+    'org_id, feature, enabled', $$ tests.org_a(), 'zoom', true $$,
+    $$ enabled = true $$, 'a member of org A');
 
 -- organizations: read own org only; no client-side writes at all.
 select results_eq(
@@ -228,6 +234,9 @@ select * from tests.check_no_privilege('whatsapp_integrations',
 select * from tests.check_no_privilege('whatsapp_apps',
     'org_id, meta_app_id', $$ tests.org_b(), '90000000008' $$,
     $$ status = 'suspended' $$, 'a member of org B');
+select * from tests.check_no_privilege('org_features',
+    'org_id, feature, enabled', $$ tests.org_b(), 'zoom', true $$,
+    $$ enabled = true $$, 'a member of org B');
 
 -- ---------------------------------------------------------------------------
 -- 3. anon: no privilege on any app table (0063), every statement refused with

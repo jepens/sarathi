@@ -41,7 +41,9 @@ token live in Supabase Vault, served by the `wa_*` RPCs; catalog and RPCs in
 (0070, `200`), `org_usage_counters` and `org_quota_overrides` (0071, `210`),
 `whatsapp_inbound_work` (0072: the webhook's durable follow-up work, whose
 payload can hold a Flow's answers; catalog, both orgs' members and anon
-pinned in `220_wa_inbound_ingest.test.sql`). `message_queue` and
+pinned in `220_wa_inbound_ingest.test.sql`), `org_features` (0076: per-org
+feature switches and config, the Zoom secret in Vault, served by the
+`org_feature*` RPCs; `240_org_features.test.sql`). `message_queue` and
 `rate_limits` carry the same deny policy but still grant `authenticated` its
 table privileges (RLS refuses every row, `010`).
 
@@ -79,8 +81,8 @@ org), and `whatsapp_apps_meta_app_id_key` / `whatsapp_apps_webhook_key_key`
 
 **Vault secrets are never read by hand in production.** Verification of 0073
 and later reads non-secret columns only: never `vault.decrypted_secrets`,
-`wa_webhook_app` or `wa_org_send_credentials` through the MCP `execute_sql`
-tool (their output would land in a chat transcript).
+`wa_webhook_app`, `wa_org_send_credentials` or `org_feature_secret` through
+the MCP `execute_sql` tool (their output would land in a chat transcript).
 
 ## Run the stack and the tests locally
 
@@ -524,10 +526,14 @@ line to `production.txt`.
   (`<` only in production, `>` only in the replay), each with a reason:
   permanent ones, or *pending* lines of a migration not yet applied to
   production (see above). Entries that no longer differ fail as stale. It
-  currently holds no pending block: the replay matches production exactly
-  (re-checked 2026-11-30 after applying 0075 and the contract 0074: the
-  quick drift query on production gives 807 lines, md5
-  `bfb8729df53be1042ecd1b2b553c4949`, the same as production.txt).
+  currently holds one pending block: the expand 0076 (D40: the 32 `>` lines
+  of the new table `org_features` and its three service-role functions;
+  applied with the owner's approval, D1, before PR-3 is deployed). The block
+  is deleted when production.txt is refreshed after its apply. Apart from it
+  the replay matches production exactly (re-checked 2026-11-30 after
+  applying 0075 and the contract 0074: the quick drift query on production
+  gives 807 lines, md5 `bfb8729df53be1042ecd1b2b553c4949`, the same as
+  production.txt).
 - Not fingerprinted: sequence privileges, column-level privileges, MAINTAIN,
   foreign-table privileges and default privileges (`pg_default_acl`); the
   `relpriv` lines cover only `arwdDxt` on tables and views. Whenever
