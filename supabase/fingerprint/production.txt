@@ -404,11 +404,10 @@ fn public.set_updated_at() returns=trigger lang=plpgsql volatile=v secdef=f conf
 fn public.sync_vendor_from_contact() returns=trigger lang=plpgsql volatile=v secdef=t config=search_path="" owner=postgres body_md5=b32ebe06cbd605aa4506229b99041075
 fn public.update_app_settings_updated_at() returns=trigger lang=plpgsql volatile=v secdef=f config=search_path=public owner=postgres body_md5=8d0d99f0f246f51e6e468e02e03e428b
 fn public.update_updated_at_column() returns=trigger lang=plpgsql volatile=v secdef=f config=search_path=public owner=postgres body_md5=8d0d99f0f246f51e6e468e02e03e428b
-fn public.verify_webhook_token(input_token text) returns=boolean lang=plpgsql volatile=v secdef=t config=search_path=public owner=postgres body_md5=005b92d092eca6b499b70cad6952f3ef
 fn public.wa_apply_statuses(p_org uuid, p_statuses jsonb) returns=TABLE(applied integer, stale integer, unknown integer, unknown_ids text[], bsuid_filled integer, bsuid_conflicts integer) lang=plpgsql volatile=v secdef=f config=search_path="";lock_timeout=3s owner=postgres body_md5=33d3e219bc96157d3bd57f58fcede231
 fn public.wa_ingest_inbound(p_org uuid, p_from text, p_bsuid text, p_wamid text, p_wa_ts timestamp with time zone, p_content text, p_preview text, p_verified_phone text, p_reply_to_wamid text, p_media_type text, p_media_mime text, p_media_filename text, p_metadata jsonb, p_unread boolean, p_rate_scope text, p_rate_max integer, p_ai_eligible boolean, p_queue_text text, p_inbound_limit integer, p_work_kind text, p_work_payload jsonb) returns=TABLE(outcome text, contact_key text, message_id uuid, chat_created boolean, summary_applied boolean, contact_name text, ai_enabled boolean, queue_outcome text, quota_limit integer, quota_first_refusal boolean, quota_error text, rate_first boolean, rate_error text, bsuid_conflict boolean, work_id uuid, work_state text) lang=plpgsql volatile=v secdef=f config=search_path="";lock_timeout=3s owner=postgres body_md5=26065a5be85f43737ed91dc631c2362f
 fn public.wa_offboard_org(p_org uuid) returns=void lang=plpgsql volatile=v secdef=t config=search_path="" owner=postgres body_md5=2f1540c8b830676f5da8356310e1c548
-fn public.wa_org_send_credentials(p_org uuid) returns=TABLE(integration_id uuid, app_id uuid, phone_number_id text, waba_id text, access_token text, status text, app_status text) lang=sql volatile=s secdef=t config=search_path="" owner=postgres body_md5=c96ec11e0b2967a15f7872f32b5859ea
+fn public.wa_org_send_credentials(p_org uuid) returns=TABLE(integration_id uuid, app_id uuid, phone_number_id text, waba_id text, access_token text, status text, app_status text, appsecret_proof text) lang=sql volatile=s secdef=t config=search_path="" owner=postgres body_md5=518de5d851f4a716a8e9da334d511d24
 fn public.wa_provision_app(p_org uuid, p_meta_app_id text, p_app_secret text, p_access_token text, p_verify_token text) returns=TABLE(app_id uuid, webhook_key text) lang=plpgsql volatile=v secdef=t config=search_path="" owner=postgres body_md5=0d3c249c498f020b0f49928aa57326b3
 fn public.wa_provision_number(p_app uuid, p_phone_number_id text, p_waba_id text, p_display_phone text) returns=uuid lang=plpgsql volatile=v secdef=t config=search_path="" owner=postgres body_md5=26a21312695a1f213072b8d7515d7575
 fn public.wa_rotate_secret(p_app uuid, p_kind text, p_secret text) returns=void lang=plpgsql volatile=v secdef=t config=search_path="" owner=postgres body_md5=e0cf35ece47535f47c9a032302bb8434
@@ -506,9 +505,6 @@ fnexec public.update_app_settings_updated_at() service_role=t
 fnexec public.update_updated_at_column() anon=t
 fnexec public.update_updated_at_column() authenticated=t
 fnexec public.update_updated_at_column() service_role=t
-fnexec public.verify_webhook_token(input_token text) anon=f
-fnexec public.verify_webhook_token(input_token text) authenticated=f
-fnexec public.verify_webhook_token(input_token text) service_role=t
 fnexec public.wa_apply_statuses(p_org uuid, p_statuses jsonb) anon=f
 fnexec public.wa_apply_statuses(p_org uuid, p_statuses jsonb) authenticated=f
 fnexec public.wa_apply_statuses(p_org uuid, p_statuses jsonb) service_role=t
