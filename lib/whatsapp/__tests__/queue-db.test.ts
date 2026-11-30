@@ -177,6 +177,24 @@ describe('processQueue — V1 burst coalescing', () => {
         expect(completed[0].filters).toContainEqual(['in', 'id', ['j1', 'j2', 'j3']]);
     });
 
+    it("stores the reply as an assistant row marked metadata.source = 'ai'", async () => {
+        const fake = clientFor({ jobs: [job('j1', 'halo', '2026-06-20T10:00:00.000Z')] });
+        await processQueue(fake.client);
+        const inserts = fake.calls.filter((c) => c.table === 'whatsapp_messages' && c.op === 'insert');
+        expect(inserts.map((c) => c.payload)).toEqual([
+            {
+                org_id: ORG,
+                phone_number: PHONE,
+                role: 'assistant',
+                content: 'AI reply',
+                wa_message_id: 'wamid.out',
+                status: 'sent',
+                status_updated_at: expect.any(String),
+                metadata: { source: 'ai' },
+            },
+        ]);
+    });
+
     it('keeps two different conversations separate (one reply each)', async () => {
         const jobs = [
             { ...job('a1', 'hai', '2026-06-20T10:00:00.000Z'), phone_number: '628AAA' },

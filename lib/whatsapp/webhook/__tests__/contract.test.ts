@@ -216,7 +216,8 @@ describe('contract harness (synthesis section 8, items 10-20)', () => {
         await settle();
         expect(h.db.rpcCalls('claim_queue_jobs')).toHaveLength(2);
         expect(replies()).toHaveLength(1);
-        expect(h.db.messages.filter((m) => m.role === 'assistant').map((m) => m.wa_message_id)).toEqual(['wamid.keluar-1']);
+        // The AI's reply carries the marker the AI follow-ups anchor on.
+        expect(h.db.messages.filter((m) => m.role === 'assistant').map((m) => [m.wa_message_id, m.metadata])).toEqual([['wamid.keluar-1', { source: 'ai' }]]);
     });
 
     it('11. 2 entries x 2 changes x 2 messages: Meta-time order across the batch, one status call per change, a dropped change in the middle, one org read, one drain, the user_id_update first', async () => {
