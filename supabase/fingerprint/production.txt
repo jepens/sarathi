@@ -88,6 +88,13 @@ col public.orders.status type=text notnull=f default='pending'::text identity=- 
 col public.orders.total_amount type=numeric notnull=f default=0 identity=- generated=-
 col public.orders.updated_at type=timestamp with time zone notnull=f default=now() identity=- generated=-
 col public.orders.venue type=text notnull=f default=- identity=- generated=-
+col public.org_features.config type=jsonb notnull=t default='{}'::jsonb identity=- generated=-
+col public.org_features.enabled type=boolean notnull=t default=false identity=- generated=-
+col public.org_features.feature type=text notnull=t default=- identity=- generated=-
+col public.org_features.note type=text notnull=t default=''::text identity=- generated=-
+col public.org_features.org_id type=uuid notnull=t default=- identity=- generated=-
+col public.org_features.secret_id type=uuid notnull=f default=- identity=- generated=-
+col public.org_features.updated_at type=timestamp with time zone notnull=t default=now() identity=- generated=-
 col public.org_quota_overrides.ai_replies_per_day type=integer notnull=f default=- identity=- generated=-
 col public.org_quota_overrides.inbound_per_minute type=integer notnull=f default=- identity=- generated=-
 col public.org_quota_overrides.note type=text notnull=t default=''::text identity=- generated=-
@@ -292,6 +299,12 @@ con public.ops_events ops_events_pkey PRIMARY KEY (id)
 con public.orders orders_org_customer_phone_fkey FOREIGN KEY (org_id, customer_phone) REFERENCES whatsapp_chats(org_id, phone_number)
 con public.orders orders_org_id_fkey FOREIGN KEY (org_id) REFERENCES organizations(id)
 con public.orders orders_pkey PRIMARY KEY (id)
+con public.org_features org_features_config_check CHECK (((jsonb_typeof(config) = 'object'::text) AND (pg_column_size(config) <= 16384)))
+con public.org_features org_features_feature_check CHECK ((feature = ANY (ARRAY['email'::text, 'proposals'::text, 'meetings'::text, 'zoom'::text, 'digest'::text, 'ai_followups'::text])))
+con public.org_features org_features_note_check CHECK ((char_length(note) <= 500))
+con public.org_features org_features_org_id_fkey FOREIGN KEY (org_id) REFERENCES organizations(id) ON DELETE RESTRICT
+con public.org_features org_features_pkey PRIMARY KEY (org_id, feature)
+con public.org_features org_features_secret_check CHECK (((secret_id IS NULL) OR (feature = 'zoom'::text)))
 con public.org_quota_overrides org_quota_overrides_ai_check CHECK ((ai_replies_per_day > 0))
 con public.org_quota_overrides org_quota_overrides_inbound_check CHECK ((inbound_per_minute > 0))
 con public.org_quota_overrides org_quota_overrides_note_check CHECK ((char_length(note) <= 500))
@@ -395,6 +408,9 @@ fn public.mark_ops_alerts_sent(p_stamp timestamp with time zone, p_cutoff timest
 fn public.match_documents(query_embedding vector, match_threshold double precision, match_count integer, filter_org_id uuid) returns=TABLE(id uuid, content text, metadata jsonb, similarity double precision) lang=plpgsql volatile=v secdef=f config=search_path=public, extensions owner=postgres body_md5=e6b8121f246611c4b4ea2327176e2239
 fn public.match_products(query_embedding vector, match_threshold double precision, match_count integer, filter_org_id uuid) returns=TABLE(id uuid, name text, description text, price numeric, stock integer, metadata jsonb, similarity double precision) lang=plpgsql volatile=v secdef=f config=search_path=public, extensions owner=postgres body_md5=18b748b4bbb39612ada111b85dd24f8a
 fn public.ops_events_summary(p_since timestamp with time zone) returns=TABLE(kind text, org_id uuid, events bigint, unsent bigint) lang=sql volatile=s secdef=f config=search_path="" owner=postgres body_md5=8b4097e0d98bcaf36c123c66ac744f5c
+fn public.org_feature_secret(p_org uuid, p_feature text) returns=text lang=sql volatile=s secdef=t config=search_path="" owner=postgres body_md5=8ca97369f6f8c6b914ac266467e498f4
+fn public.org_feature_set_secret(p_org uuid, p_feature text, p_secret text) returns=void lang=plpgsql volatile=v secdef=t config=search_path="" owner=postgres body_md5=0a45ba6d0faabf1de6eb2367f8418807
+fn public.org_features_offboard(p_org uuid) returns=void lang=plpgsql volatile=v secdef=t config=search_path="" owner=postgres body_md5=428ab6ec202e3554e1c43833c1b6d6a8
 fn public.record_ops_event(p_kind text, p_org uuid, p_detail text, p_count integer) returns=void lang=sql volatile=v secdef=f config=search_path="" owner=postgres body_md5=f9ac86643bf5158c0c1b428c81ad2027
 fn public.register_push_subscription(p_org uuid, p_endpoint text, p_p256dh text, p_auth text, p_user_agent text) returns=void lang=plpgsql volatile=v secdef=t config=search_path="" owner=postgres body_md5=fe3633363525bfd60a040159363f1ce7
 fn public.release_ops_alerts(p_stamp timestamp with time zone) returns=integer lang=sql volatile=v secdef=f config=search_path="" owner=postgres body_md5=4caaa4cb8e321b3d7dfbc19efda58f3f
@@ -478,6 +494,15 @@ fnexec public.match_products(query_embedding vector, match_threshold double prec
 fnexec public.ops_events_summary(p_since timestamp with time zone) anon=f
 fnexec public.ops_events_summary(p_since timestamp with time zone) authenticated=f
 fnexec public.ops_events_summary(p_since timestamp with time zone) service_role=t
+fnexec public.org_feature_secret(p_org uuid, p_feature text) anon=f
+fnexec public.org_feature_secret(p_org uuid, p_feature text) authenticated=f
+fnexec public.org_feature_secret(p_org uuid, p_feature text) service_role=t
+fnexec public.org_feature_set_secret(p_org uuid, p_feature text, p_secret text) anon=f
+fnexec public.org_feature_set_secret(p_org uuid, p_feature text, p_secret text) authenticated=f
+fnexec public.org_feature_set_secret(p_org uuid, p_feature text, p_secret text) service_role=t
+fnexec public.org_features_offboard(p_org uuid) anon=f
+fnexec public.org_features_offboard(p_org uuid) authenticated=f
+fnexec public.org_features_offboard(p_org uuid) service_role=t
 fnexec public.record_ops_event(p_kind text, p_org uuid, p_detail text, p_count integer) anon=f
 fnexec public.record_ops_event(p_kind text, p_org uuid, p_detail text, p_count integer) authenticated=f
 fnexec public.record_ops_event(p_kind text, p_org uuid, p_detail text, p_count integer) service_role=t
@@ -562,6 +587,7 @@ idx public.orders CREATE INDEX idx_orders_event_date ON public.orders USING btre
 idx public.orders CREATE INDEX idx_orders_org_customer_phone ON public.orders USING btree (org_id, customer_phone)
 idx public.orders CREATE INDEX orders_org_id_idx ON public.orders USING btree (org_id)
 idx public.orders CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)
+idx public.org_features CREATE UNIQUE INDEX org_features_pkey ON public.org_features USING btree (org_id, feature)
 idx public.org_quota_overrides CREATE UNIQUE INDEX org_quota_overrides_pkey ON public.org_quota_overrides USING btree (org_id)
 idx public.org_usage_counters CREATE INDEX org_usage_counters_metric_window_idx ON public.org_usage_counters USING btree (metric, window_start)
 idx public.org_usage_counters CREATE UNIQUE INDEX org_usage_counters_pkey ON public.org_usage_counters USING btree (org_id, metric, window_start)
@@ -637,6 +663,7 @@ pol public.message_queue "service_role only" PERMISSIVE cmd=ALL roles=anon,authe
 pol public.ops_alert_state "service_role only" PERMISSIVE cmd=ALL roles=anon,authenticated using=false check=false
 pol public.ops_events "service_role only" PERMISSIVE cmd=ALL roles=anon,authenticated using=false check=false
 pol public.orders "org members full access" PERMISSIVE cmd=ALL roles=authenticated using=private.is_org_member(org_id) check=private.is_org_member(org_id)
+pol public.org_features "service_role only" PERMISSIVE cmd=ALL roles=anon,authenticated using=false check=false
 pol public.org_quota_overrides "service_role only" PERMISSIVE cmd=ALL roles=anon,authenticated using=false check=false
 pol public.org_usage_counters "service_role only" PERMISSIVE cmd=ALL roles=anon,authenticated using=false check=false
 pol public.organization_members "read own memberships" PERMISSIVE cmd=SELECT roles=authenticated using=(user_id = ( SELECT auth.uid() AS uid)) check=-
@@ -669,6 +696,7 @@ rel public.ops_alert_state_id_seq kind=S owner=postgres rls=f force_rls=f
 rel public.ops_events kind=r owner=postgres rls=t force_rls=f
 rel public.ops_events_id_seq kind=S owner=postgres rls=f force_rls=f
 rel public.orders kind=r owner=postgres rls=t force_rls=f
+rel public.org_features kind=r owner=postgres rls=t force_rls=f
 rel public.org_quota_overrides kind=r owner=postgres rls=t force_rls=f
 rel public.org_usage_counters kind=r owner=postgres rls=t force_rls=f
 rel public.organization_members kind=r owner=postgres rls=t force_rls=f
@@ -716,6 +744,9 @@ relpriv public.ops_events service_role=rawdDxt
 relpriv public.orders anon=
 relpriv public.orders authenticated=rawdDxt
 relpriv public.orders service_role=rawdDxt
+relpriv public.org_features anon=
+relpriv public.org_features authenticated=
+relpriv public.org_features service_role=rawdDxt
 relpriv public.org_quota_overrides anon=
 relpriv public.org_quota_overrides authenticated=
 relpriv public.org_quota_overrides service_role=rawdDxt
@@ -788,6 +819,7 @@ trg public.labels CREATE TRIGGER trg_org_broadcast_upd AFTER UPDATE ON public.la
 trg public.orders CREATE TRIGGER trg_org_broadcast_del AFTER DELETE ON public.orders REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION private.broadcast_org_changes()
 trg public.orders CREATE TRIGGER trg_org_broadcast_ins AFTER INSERT ON public.orders REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION private.broadcast_org_changes()
 trg public.orders CREATE TRIGGER trg_org_broadcast_upd AFTER UPDATE ON public.orders REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION private.broadcast_org_changes()
+trg public.org_features CREATE TRIGGER trg_org_features_updated_at BEFORE UPDATE ON public.org_features FOR EACH ROW EXECUTE FUNCTION set_updated_at()
 trg public.org_quota_overrides CREATE TRIGGER trg_org_quota_overrides_updated_at BEFORE UPDATE ON public.org_quota_overrides FOR EACH ROW EXECUTE FUNCTION set_updated_at()
 trg public.platform_settings CREATE TRIGGER trg_platform_settings_updated_at BEFORE UPDATE ON public.platform_settings FOR EACH ROW EXECUTE FUNCTION set_updated_at()
 trg public.system_message CREATE TRIGGER trigger_single_active_system_message BEFORE INSERT OR UPDATE ON public.system_message FOR EACH ROW WHEN ((new.is_active = true)) EXECUTE FUNCTION ensure_single_active_system_message()

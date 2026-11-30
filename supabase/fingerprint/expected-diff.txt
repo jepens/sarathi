@@ -14,38 +14,3 @@
 #    migration is applied to production with apply_migration, refresh
 #    production.txt and delete these lines in the same commit.
 #
-
-# pending production apply: 0076_org_features
-# EXPAND (D40, optional features per org): applied only with the owner's approval (D1); nothing reads org_features until PR-3, which must not be deployed before the apply; delete this block when production.txt is refreshed after 0076.
-> col public.org_features.config type=jsonb notnull=t default='{}'::jsonb identity=- generated=-
-> col public.org_features.enabled type=boolean notnull=t default=false identity=- generated=-
-> col public.org_features.feature type=text notnull=t default=- identity=- generated=-
-> col public.org_features.note type=text notnull=t default=''::text identity=- generated=-
-> col public.org_features.org_id type=uuid notnull=t default=- identity=- generated=-
-> col public.org_features.secret_id type=uuid notnull=f default=- identity=- generated=-
-> col public.org_features.updated_at type=timestamp with time zone notnull=t default=now() identity=- generated=-
-> con public.org_features org_features_config_check CHECK (((jsonb_typeof(config) = 'object'::text) AND (pg_column_size(config) <= 16384)))
-> con public.org_features org_features_feature_check CHECK ((feature = ANY (ARRAY['email'::text, 'proposals'::text, 'meetings'::text, 'zoom'::text, 'digest'::text, 'ai_followups'::text])))
-> con public.org_features org_features_note_check CHECK ((char_length(note) <= 500))
-> con public.org_features org_features_org_id_fkey FOREIGN KEY (org_id) REFERENCES organizations(id) ON DELETE RESTRICT
-> con public.org_features org_features_pkey PRIMARY KEY (org_id, feature)
-> con public.org_features org_features_secret_check CHECK (((secret_id IS NULL) OR (feature = 'zoom'::text)))
-> fn public.org_feature_secret(p_org uuid, p_feature text) returns=text lang=sql volatile=s secdef=t config=search_path="" owner=postgres body_md5=8ca97369f6f8c6b914ac266467e498f4
-> fn public.org_feature_set_secret(p_org uuid, p_feature text, p_secret text) returns=void lang=plpgsql volatile=v secdef=t config=search_path="" owner=postgres body_md5=0a45ba6d0faabf1de6eb2367f8418807
-> fn public.org_features_offboard(p_org uuid) returns=void lang=plpgsql volatile=v secdef=t config=search_path="" owner=postgres body_md5=428ab6ec202e3554e1c43833c1b6d6a8
-> fnexec public.org_feature_secret(p_org uuid, p_feature text) anon=f
-> fnexec public.org_feature_secret(p_org uuid, p_feature text) authenticated=f
-> fnexec public.org_feature_secret(p_org uuid, p_feature text) service_role=t
-> fnexec public.org_feature_set_secret(p_org uuid, p_feature text, p_secret text) anon=f
-> fnexec public.org_feature_set_secret(p_org uuid, p_feature text, p_secret text) authenticated=f
-> fnexec public.org_feature_set_secret(p_org uuid, p_feature text, p_secret text) service_role=t
-> fnexec public.org_features_offboard(p_org uuid) anon=f
-> fnexec public.org_features_offboard(p_org uuid) authenticated=f
-> fnexec public.org_features_offboard(p_org uuid) service_role=t
-> idx public.org_features CREATE UNIQUE INDEX org_features_pkey ON public.org_features USING btree (org_id, feature)
-> pol public.org_features "service_role only" PERMISSIVE cmd=ALL roles=anon,authenticated using=false check=false
-> rel public.org_features kind=r owner=postgres rls=t force_rls=f
-> relpriv public.org_features anon=
-> relpriv public.org_features authenticated=
-> relpriv public.org_features service_role=rawdDxt
-> trg public.org_features CREATE TRIGGER trg_org_features_updated_at BEFORE UPDATE ON public.org_features FOR EACH ROW EXECUTE FUNCTION set_updated_at()

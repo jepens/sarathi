@@ -526,14 +526,10 @@ line to `production.txt`.
   (`<` only in production, `>` only in the replay), each with a reason:
   permanent ones, or *pending* lines of a migration not yet applied to
   production (see above). Entries that no longer differ fail as stale. It
-  currently holds one pending block: the expand 0076 (D40: the 32 `>` lines
-  of the new table `org_features` and its three service-role functions;
-  applied with the owner's approval, D1, before PR-3 is deployed). The block
-  is deleted when production.txt is refreshed after its apply. Apart from it
-  the replay matches production exactly (re-checked 2026-11-30 after
-  applying 0075 and the contract 0074: the quick drift query on production
-  gives 807 lines, md5 `bfb8729df53be1042ecd1b2b553c4949`, the same as
-  production.txt).
+  currently holds no pending block: the replay matches production exactly
+  (re-checked 2026-11-30 after applying the expand 0076: the quick drift
+  query on production gives 839 lines, md5
+  `442c6b54b4d7c2c726c56557f16f6bf6`, the same as production.txt).
 - Not fingerprinted: sequence privileges, column-level privileges, MAINTAIN,
   foreign-table privileges and default privileges (`pg_default_acl`); the
   `relpriv` lines cover only `arwdDxt` on tables and views. Whenever
