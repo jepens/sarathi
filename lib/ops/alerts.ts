@@ -48,6 +48,7 @@ export const OPS_KIND_LABELS: Record<string, string> = {
     quota_ai_daily_warning: 'Kuota balasan AI harian sudah terpakai 80%',
     quota_ai_daily_exceeded: 'Kuota balasan AI harian habis: AI berhenti membalas sampai 00.00 WIB',
     quota_check_failed: 'Pemeriksaan kuota gagal: kuota tidak ditegakkan, AI tetap membalas',
+    feature_config_invalid: 'Pengaturan fitur org tidak valid: fitur itu dianggap mati (periksa dengan scripts/org-features.mjs --phase=status)',
 };
 
 /** One claimed (kind, org) group, as claim_ops_alerts returns it. */

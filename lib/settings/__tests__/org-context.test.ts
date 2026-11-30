@@ -7,9 +7,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 //   - no session → 401 before any data query; no membership → 403; a failed
 //     membership lookup → 500 (never silently "no org");
 //   - members get { supabase, userId, orgId, role } from organization_members;
-//   - requireEnvIntegration builds on it, keeps the default-org rule and
-//     verifies the session STRICTLY with auth.getUser() (Auth round trip), so
-//     a revoked session cannot trigger external side effects;
+//   - requireFeature builds on it, verifies the session STRICTLY with
+//     auth.getUser() (Auth round trip), so a revoked session cannot trigger
+//     external side effects, then checks the member's org's switch (D40);
 //   - an Auth outage / retryable error answers 503, never 401 (no /login
 //     redirect loop, no "you are signed out" for a transient failure).
 
@@ -25,8 +25,9 @@ const state = vi.hoisted(() => ({
     membership: null as { org_id: string; role: string } | null,
     membershipError: null as unknown,
     tables: [] as string[],
-    serviceTables: [] as string[],
-    defaultOrg: '5a11e024-0001-4000-8000-000000000001',
+    // org id → the features switched on for it (org_features, mocked below).
+    enabled: {} as Record<string, string[]>,
+    featureReads: [] as string[],
 }));
 
 function chain(terminal: () => Promise<unknown>) {
@@ -71,25 +72,22 @@ const userClient = {
 };
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn(async () => userClient) }));
-vi.mock('@/lib/supabase/service', () => ({
-    createServiceOrServerClient: vi.fn(async () => ({
-        from: (table: string) => {
-            state.serviceTables.push(table);
-            return chain(async () => ({ data: { value: state.defaultOrg }, error: null }));
-        },
-    })),
+vi.mock('@/lib/settings/org-features', () => ({
+    getOrgFeature: vi.fn(async (orgId: string, key: string) => {
+        state.featureReads.push(`${orgId}:${key}`);
+        return { enabled: (state.enabled[orgId] ?? []).includes(key), config: {} };
+    }),
 }));
 
 import { AuthApiError, AuthRetryableFetchError, AuthSessionMissingError, AuthUnknownError } from '@supabase/supabase-js';
 import {
     accessDeniedResponse,
-    isDefaultOrg,
-    requireEnvIntegration,
+    requireFeature,
     requireOrgContext,
     requireUserContext,
 } from '@/lib/settings/org-context';
 import {
-    INTEGRATION_NOT_CONFIGURED_MESSAGE,
+    FEATURE_NOT_ENABLED_MESSAGE,
     NO_ORG_MESSAGE,
     NOT_SIGNED_IN_MESSAGE,
     ORG_LOOKUP_FAILED_MESSAGE,
@@ -103,8 +101,9 @@ beforeEach(() => {
     state.membership = null;
     state.membershipError = null;
     state.tables = [];
-    state.serviceTables = [];
-    state.defaultOrg = DEFAULT_ORG;
+    // The default org's seeded rows (migration 0076).
+    state.enabled = { [DEFAULT_ORG]: ['email', 'proposals', 'meetings', 'zoom', 'digest'] };
+    state.featureReads = [];
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
@@ -202,42 +201,56 @@ describe('requireOrgContext({ strict: true })', () => {
     });
 });
 
-describe('requireEnvIntegration', () => {
-    it('checks the session strictly — a revoked session cannot reach the integration', async () => {
+describe('requireFeature', () => {
+    it('checks the session strictly — a revoked session cannot reach the feature', async () => {
         state.membership = { org_id: DEFAULT_ORG, role: 'owner' };
         state.serverUser = 'revoked';
-        await expect(requireEnvIntegration('zoom')).resolves.toMatchObject({ ok: false, status: 401 });
+        await expect(requireFeature('zoom')).resolves.toMatchObject({ ok: false, status: 401 });
         expect(userClient.auth.getUser).toHaveBeenCalledTimes(1);
         expect(userClient.auth.getClaims).not.toHaveBeenCalled();
         expect(state.tables).toEqual([]);
-        expect(state.serviceTables).toEqual([]);
+        expect(state.featureReads).toEqual([]);
     });
 
-    it('lets default-org members through (no Sailendra regression)', async () => {
+    it("lets the default org's members through with its seeded rows (no Sailendra regression)", async () => {
         state.membership = { org_id: DEFAULT_ORG, role: 'owner' };
-        await expect(requireEnvIntegration('email')).resolves.toMatchObject({
-            ok: true,
-            orgId: DEFAULT_ORG,
-            userId: 'user-1',
-            supabase: userClient,
-        });
+        for (const key of ['proposals', 'zoom'] as const) {
+            await expect(requireFeature(key)).resolves.toMatchObject({
+                ok: true,
+                orgId: DEFAULT_ORG,
+                userId: 'user-1',
+                supabase: userClient,
+            });
+        }
+        expect(state.featureReads).toEqual([`${DEFAULT_ORG}:proposals`, `${DEFAULT_ORG}:zoom`]);
     });
 
-    it('refuses another tenant with the integration message', async () => {
+    it('refuses an org without the feature with the 403 message', async () => {
         state.membership = { org_id: PILOT_ORG, role: 'owner' };
-        await expect(requireEnvIntegration('proposals')).resolves.toEqual({
+        await expect(requireFeature('proposals')).resolves.toEqual({
             ok: false,
             status: 403,
-            error: INTEGRATION_NOT_CONFIGURED_MESSAGE.proposals,
+            error: FEATURE_NOT_ENABLED_MESSAGE,
         });
+        expect(state.featureReads).toEqual([`${PILOT_ORG}:proposals`]);
     });
 
-    it('never resolves the default org for a caller without a session or org', async () => {
+    it("decides by the member's own org's switch, not by the default org (D40)", async () => {
+        state.membership = { org_id: PILOT_ORG, role: 'owner' };
+        state.enabled[PILOT_ORG] = ['proposals'];
+        await expect(requireFeature('proposals')).resolves.toMatchObject({ ok: true, orgId: PILOT_ORG });
+        await expect(requireFeature('zoom')).resolves.toMatchObject({ ok: false, status: 403 });
+        state.enabled[DEFAULT_ORG] = [];
+        state.membership = { org_id: DEFAULT_ORG, role: 'owner' };
+        await expect(requireFeature('proposals')).resolves.toMatchObject({ ok: false, status: 403 });
+    });
+
+    it('never reads a switch for a caller without a session or org', async () => {
         state.serverUser = 'none';
-        await expect(requireEnvIntegration('zoom')).resolves.toMatchObject({ status: 401 });
+        await expect(requireFeature('zoom')).resolves.toMatchObject({ status: 401 });
         state.serverUser = 'user';
-        await expect(requireEnvIntegration('zoom')).resolves.toMatchObject({ status: 403 });
-        expect(state.serviceTables).toEqual([]);
+        await expect(requireFeature('zoom')).resolves.toMatchObject({ status: 403 });
+        expect(state.featureReads).toEqual([]);
     });
 });
 
@@ -259,14 +272,6 @@ describe('requireUserContext', () => {
     it('answers 503 when the session cannot be verified right now', async () => {
         state.session = 'retryable';
         await expect(requireUserContext()).resolves.toMatchObject({ ok: false, status: 503 });
-    });
-});
-
-describe('isDefaultOrg', () => {
-    it('compares against the default org from platform settings', async () => {
-        await expect(isDefaultOrg(DEFAULT_ORG)).resolves.toBe(true);
-        await expect(isDefaultOrg(PILOT_ORG)).resolves.toBe(false);
-        await expect(isDefaultOrg(null)).resolves.toBe(false);
     });
 });
 

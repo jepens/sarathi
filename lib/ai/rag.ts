@@ -3,7 +3,7 @@ import OpenAI from 'openai';
 import { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
 import { getActiveSystemMessage } from './system-message';
 import { getBusinessProfile } from '@/lib/settings/business-profile';
-import { getDefaultOrgId } from '@/lib/settings/org-context';
+import { getOrgFeatures, type OrgFeature } from '@/lib/settings/org-features';
 import { redactForLog, redactPII } from '@/lib/utils/logger';
 import {
     buildTools,
@@ -78,6 +78,60 @@ export interface OrderData {
     // if supplied. Optional so the create_order tool doesn't need to pass it.
     total_amount?: number;
 }
+
+// Wraps one numbered prompt item at 80 columns: "  " before the first line,
+// five spaces before the next ones (the layout of the instructions below).
+function promptItem(text: string): string {
+    const lines: string[] = [];
+    let line = ' ';
+    for (const word of text.split(/ +/)) {
+        if (line.trim() && line.length + 1 + word.length > 80) {
+            lines.push(line);
+            line = '    ';
+        }
+        line += ` ${word}`;
+    }
+    lines.push(line);
+    return lines.join('\n');
+}
+
+// The proposal promise when proposals.ai_promise is null: no time promise.
+const NEUTRAL_PROPOSAL_PROMISE =
+    'Siap kak, proposal akan kami siapkan dan kirimkan ke email kakak setelah direview tim ya.';
+
+// What the AI tells a customer who asks for a proposal (owner decision D40,
+// K4): the org's own sentence while its proposals feature is on, a neutral
+// one without a time promise when that sentence is null, and with the feature
+// off only that the team follows up (no email, no time, no document).
+function proposalPolicy(proposals: OrgFeature<'proposals'>): string {
+    if (!proposals.enabled) {
+        return `PROPOSAL POLICY (IMPORTANT):
+You do NOT have a tool to send proposals or quotations. When a customer asks
+for or would benefit from a formal proposal:
+  1. Make sure event details (interest, peserta, lokasi, tanggal) are captured.
+${promptItem('2. Tell the customer: "Siap kak, tim kami akan menindaklanjuti penawarannya ya." — adjust the wording to your style.')}
+  3. Do NOT promise a document, an email or a delivery time.
+`;
+    }
+    const promise = proposals.config?.ai_promise ?? NEUTRAL_PROPOSAL_PROMISE;
+    return `PROPOSAL POLICY (IMPORTANT):
+You do NOT have a tool to send proposals. Proposals are reviewed and sent by
+the human admin team from the dashboard — never autonomously by you. When a
+customer asks for or would benefit from a formal proposal:
+  1. Make sure their email is captured via save_lead_info (ask if needed).
+  2. Make sure event details (interest, peserta, lokasi, tanggal) are captured.
+${promptItem(`3. Tell the customer: "${promise}" — adjust the wording to your style.`)}
+  4. Do NOT promise an attachment in the next message. The proposal goes
+     through admin review before it lands in their inbox.
+`;
+}
+
+// A meeting tool the model calls while the org's meetings feature is off
+// (the tools are not offered then, so only a stray call gets here).
+const MEETINGS_OFF_RESULT = JSON.stringify({
+    ok: false,
+    error: 'Online meetings are not available for this business. Offer a follow-up by the team instead.',
+});
 
 // Helper to generate embedding
 async function generateEmbedding(text: string): Promise<number[]> {
@@ -314,11 +368,11 @@ export async function generateRAGResponse(
         // so each org's bot speaks as itself, never as Sailendra.
         const profile = await getBusinessProfile(supabase, orgId);
 
-        // Online meetings (Zoom room, invite email, sales WhatsApp) run on
-        // Sailendra's own accounts: the meeting tools and their instructions
-        // are for the default org only (owner decisions D8, D26; opened per
-        // tenant in Fase 4).
-        const meetingsEnabled = orgId === (await getDefaultOrgId(supabase));
+        // The org's optional features (owner decision D40): online meetings
+        // (the meeting tools and their instructions) and proposals (what the
+        // AI promises about them) follow the org's switches.
+        const features = await getOrgFeatures(orgId);
+        const meetingsEnabled = features.meetings.enabled;
 
         // Retrieval tuned for a small, curated knowledge base: a low threshold
         // + generous cap effectively injects the whole KB (no relevant chunk
@@ -479,18 +533,7 @@ ${meetingsEnabled ? `• check_meeting_availability — BEFORE proposing or conf
   Base, or (4) is frustrated. After this tool runs, ${profile.handoffPhone ? `share ${profile.handoffName}'s WhatsApp number ${profile.handoffPhone} in your reply` : `let the customer know ${profile.handoffName} will follow up`} and stop pushing the sale. Automatic replies are switched off
   for this chat after a handoff, so make that reply complete.
 
-PROPOSAL POLICY (IMPORTANT):
-You do NOT have a tool to send proposals. Proposals are reviewed and sent by
-the human admin team from the dashboard — never autonomously by you. When a
-customer asks for or would benefit from a formal proposal:
-  1. Make sure their email is captured via save_lead_info (ask if needed).
-  2. Make sure event details (interest, peserta, lokasi, tanggal) are captured.
-  3. Tell the customer: "Siap kak, proposal akan kami siapkan dan kirimkan ke
-     email kakak dalam 24 jam ya. Tim kami review dulu biar penawarannya pas
-     dengan kebutuhan acara." — adjust the wording to your style.
-  4. Do NOT promise an attachment in the next message. The proposal goes
-     through admin review before it lands in their inbox.
-`;
+${proposalPolicy(features.proposals)}`;
 
         const orderInstruction = `
 BOOKING CREATION (use the create_order tool):
@@ -516,7 +559,7 @@ WHEN CALLING create_order:
 • Every item MUST reference a real product_id (UUID) from the "PRODUK YANG TERSEDIA" context above, or from check_availability / list_products. Do not invent IDs.
 • Pass only product_id + qty per item. Do NOT include price or total_amount — the server recomputes them from the database.
 • delivery_info: use the event venue + date (e.g. "Sentul, 15 Maret 2026, 50 pax").
-• On success the tool returns { ok: true, order_id, total_amount, items }. Use that to confirm (e.g. "Booking #<id> berhasil dicatat, total Rp <total_amount>. Tim kami akan kirim proposal & invoice DP ke email kakak.").
+• On success the tool returns { ok: true, order_id, total_amount, items }. Use that to confirm (e.g. "Booking #<id> berhasil dicatat, total Rp <total_amount>. ${features.proposals.enabled ? 'Tim kami akan kirim proposal & invoice DP ke email kakak.' : 'Tim kami akan menindaklanjuti penawarannya.'}").
 • On failure the tool returns { ok: false, error }. Apologise and relay the error in Bahasa Indonesia.
 `;
 
@@ -671,7 +714,13 @@ ${wrapUntrustedContext(contextText)}
                     // Read-only + org-scoped — safe without a phoneNumber (also
                     // works in the web/test sandbox). Never writes anything. With
                     // a phoneNumber it also applies the 1-active-meeting rule.
-                    toolResult = await checkMeetingAvailability(orgId, functionArgs.meeting_at, phoneNumber);
+                    // Refused when the org's meetings feature is off.
+                    if (!meetingsEnabled) {
+                        toolResult = MEETINGS_OFF_RESULT;
+                        toolOk = false;
+                    } else {
+                        toolResult = await checkMeetingAvailability(orgId, functionArgs.meeting_at, phoneNumber);
+                    }
                 } else if (functionName === 'list_products') {
                     toolResult = await listProducts(orgId, functionArgs.limit);
                 } else if (functionName === 'save_lead_info') {
@@ -725,7 +774,11 @@ ${wrapUntrustedContext(contextText)}
                         }
                     }
                 } else if (functionName === 'schedule_meeting') {
-                    if (!phoneNumber) {
+                    if (!meetingsEnabled) {
+                        // Never books for an org whose meetings feature is off.
+                        toolResult = MEETINGS_OFF_RESULT;
+                        toolOk = false;
+                    } else if (!phoneNumber) {
                         toolResult = JSON.stringify({
                             ok: false,
                             error: 'No phone number in this session — cannot schedule meeting from web chat.',

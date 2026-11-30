@@ -42,7 +42,6 @@ const NUMBER_ROW = {
 
 const h = vi.hoisted(() => ({
     fake: null as unknown as FakeSupabase,
-    defaultOrg: vi.fn(),
     /** The next wa_ingest_inbound results (fields over a 'new' row), one per call. */
     ingestReplies: [] as Array<Record<string, unknown>>,
     /** wa_ingest_inbound fails with this (thrown), when set. */
@@ -60,7 +59,6 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn(() => h.fake.client) }));
-vi.mock('@/lib/settings/org-context', () => ({ getDefaultOrgIdStrict: h.defaultOrg }));
 vi.mock('@/lib/whatsapp/client', () => ({ downloadWhatsAppMedia: vi.fn(), sendWhatsAppMessage: vi.fn() }));
 vi.mock('@/lib/notifications/web-push', () => ({ sendPushToOrg: vi.fn(async () => {}) }));
 vi.mock('@/lib/whatsapp/queue-db', () => ({
@@ -229,7 +227,6 @@ beforeEach(() => {
             return { data: [], error: null };
         },
     });
-    h.defaultOrg.mockResolvedValue(ORG);
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://localhost:54321');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service-role-key');
 });
@@ -252,7 +249,6 @@ describe('webhook gate: the signature comes first', () => {
         // queued; the request without the header read nothing at all.
         expect(h.fake.calls).toEqual([]);
         expect(h.fake.rpcCalls.map((c) => c.name)).toEqual(['wa_webhook_app', 'record_ops_event', 'wa_webhook_app', 'record_ops_event']);
-        expect(h.defaultOrg).not.toHaveBeenCalled();
         expect(ingests()).toEqual([]);
         expect(h.logs.some((l) => String(l[0]).startsWith('Webhook received'))).toBe(false);
         const logged = JSON.stringify(h.logs);
@@ -343,7 +339,6 @@ describe('webhook gate: one-number routing', () => {
         expect(ingests()).toEqual([]);
         expect(touched('whatsapp_messages')).toEqual([]);
         expect(touched('whatsapp_chats')).toEqual([]);
-        expect(h.defaultOrg).not.toHaveBeenCalled();
         expect(opsKinds()).toEqual(['webhook_unrouted']); // a number reported before: daily only
         expect(opsEvents()[0].p_detail).toMatch(/^phone_number_id h[0-9a-f]{10}; dibuang$/);
         expect(JSON.stringify(h.logs)).not.toContain(OTHER);

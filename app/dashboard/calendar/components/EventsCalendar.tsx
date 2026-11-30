@@ -123,7 +123,7 @@ export function EventsCalendar() {
     }, []);
 
     const calendarEvents = useMemo(() => toCalendarEvents(apiEvents), [apiEvents]);
-    // Online meetings exist only for the default org (D26): no legend without one.
+    // Online meetings exist only for an org with the meetings feature (D40): no legend without one.
     const hasMeetings = apiEvents.some((e) => e.kind === 'meeting');
 
     if (loading) {

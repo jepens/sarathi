@@ -46,7 +46,7 @@ describe('persona presets (F10)', () => {
         }
     });
 
-    it('promise a meeting only to an org that can book one (D26)', () => {
+    it('promise a meeting only to an org that can book one (meetings feature, D40)', () => {
         for (const preset of Object.values(buildPersonaPresets(TENANT, { meetings: false }))) {
             expect(preset.content).not.toMatch(/meeting/i);
         }
@@ -74,7 +74,7 @@ describe('fallback persona (buildSystemMessage)', () => {
         }
     });
 
-    it('promises no meeting or calendar invite without the meeting tools (D26), and does by default', () => {
+    it('promises no meeting or calendar invite without the meeting tools (meetings feature off, D40), and does by default', () => {
         for (const persona of [buildSystemMessage(TENANT), buildSystemMessage(TENANT, { meetings: false })]) {
             expect(persona).not.toMatch(/online meeting|SCHEDULING|undangan kalender akan dikirim|untuk undangan kalender/i);
             expect(persona).toContain('Budi akan menindaklanjuti');
@@ -82,7 +82,7 @@ describe('fallback persona (buildSystemMessage)', () => {
         }
     });
 
-    it('keeps the meeting flow for the org that can book (the default org)', () => {
+    it('keeps the meeting flow for an org that can book (meetings feature on)', () => {
         const persona = buildSystemMessage(TENANT, { meetings: true });
         expect(persona).toContain('Menawarkan **online meeting** dengan tim sales');
         expect(persona).toContain('**SCHEDULING**');

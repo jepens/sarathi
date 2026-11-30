@@ -16,7 +16,7 @@ interface Message {
 }
 
 interface TestChatPreviewProps {
-    /** The org can book online meetings (default org only, D26). */
+    /** The org can book online meetings (its meetings feature is on, D40). */
     meetings: boolean;
 }
 

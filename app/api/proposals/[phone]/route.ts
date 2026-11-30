@@ -3,7 +3,7 @@ import { sendProposalEmail } from '@/lib/proposals/send';
 import { normalizeFnaSnapshot } from '@/lib/proposals/fna';
 import {
     accessDeniedResponse,
-    requireEnvIntegration,
+    requireFeature,
     requireOrgContext,
 } from '@/lib/settings/org-context';
 
@@ -54,9 +54,9 @@ export async function POST(
     request: Request,
     { params }: { params: Promise<{ phone: string }> }
 ) {
-    // The proposal email goes out through the env Resend account with
-    // Sailendra's sender + subject, so only default-org members may send.
-    const access = await requireEnvIntegration('email');
+    // Proposals are switched on per org (D40). An org without an email sender
+    // gets the row saved with skipped_reason (lib/proposals/send.ts).
+    const access = await requireFeature('proposals');
     if (!access.ok) return accessDeniedResponse(access);
 
     const { phone } = await params;

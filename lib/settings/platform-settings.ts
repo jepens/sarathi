@@ -49,6 +49,17 @@ export async function getPlatformSetting(
 }
 
 /**
+ * The default org (Sailendra) for the service-role paths. A platform setting
+ * read from platform_settings only (service role only — tenants cannot change
+ * it; app_settings is not consulted), so it can change without a deploy; the
+ * seed org constant (migration 0026) is the last resort when the row is
+ * missing. Pass a service-role client. Re-exported by org-context.ts.
+ */
+export async function getDefaultOrgId(client: SupabaseClient): Promise<string> {
+    return (await getPlatformSetting(client, 'default_org_id')) || SEED_ORG_ID;
+}
+
+/**
  * Like getPlatformSetting, but a read error throws instead of reading as "not
  * configured", for callers that must not fall back on an error (the webhook:
  * Fase 2 task 2.2a). Returns null only when the key really is not configured.

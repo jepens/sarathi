@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { buildSystemMessage } from '@/lib/ai/system-message';
 import { saveFirstPersona, SYNTHETIC_PERSONA_ID } from '@/lib/ai/persona-store';
 import { getBusinessProfile } from '@/lib/settings/business-profile';
-import { accessDeniedResponse, isDefaultOrg, requireOrgContext } from '@/lib/settings/org-context';
+import { accessDeniedResponse, requireOrgContext } from '@/lib/settings/org-context';
+import { getOrgFeature } from '@/lib/settings/org-features';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,10 +34,10 @@ export async function GET(request: Request) {
         if (error) {
             // If no active message found, return a default built from this org's
             // business profile (the same persona the AI falls back to; meetings
-            // only for the default org, D26).
+            // only while the org's meetings feature is on, D40).
             if (error.code === 'PGRST116') {
                 const content = buildSystemMessage(await getBusinessProfile(supabase, orgId), {
-                    meetings: await isDefaultOrg(orgId),
+                    meetings: (await getOrgFeature(orgId, 'meetings')).enabled,
                 });
                 return NextResponse.json({
                     id: SYNTHETIC_PERSONA_ID,

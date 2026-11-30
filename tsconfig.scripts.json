@@ -12,6 +12,7 @@
     "scripts/migrate-legacy-kb-objects.mjs",
     "scripts/lib/legacy-kb.mjs",
     "scripts/tenant-provision.mjs",
-    "scripts/lib/tenant-provision.mjs"
+    "scripts/lib/tenant-provision.mjs",
+    "lib/settings/org-features-config.mjs"
   ]
 }

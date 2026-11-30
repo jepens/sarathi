@@ -103,11 +103,14 @@ interface Lead {
 export function PipelineBoard({
     handoffName,
     businessName,
+    proposalsEnabled,
 }: {
     /** The org's hand-off contact (business profile). */
     handoffName: string;
     /** The org's business name (business profile), for the proposal intro. */
     businessName: string;
+    /** The org's proposals feature is on (D40): otherwise no proposal menu. */
+    proposalsEnabled: boolean;
 }) {
     const [leads, setLeads] = useState<Lead[]>([]);
     const [loading, setLoading] = useState(true);
@@ -435,6 +438,7 @@ export function PipelineBoard({
                                             onViewHistory={() => setHistoryLead(lead)}
                                             onHandoff={() => handoffToContact(lead.phone_number)}
                                             handoffName={handoffName}
+                                            proposalsEnabled={proposalsEnabled}
                                             onMoveStage={(stage) => moveLead(lead.phone_number, stage)}
                                             onEdit={() => setEditLead(lead)}
                                             onDelete={() => setDeleteLead(lead)}
@@ -459,7 +463,7 @@ export function PipelineBoard({
                 })}
             </div>
 
-            {proposalDialogLead && (
+            {proposalsEnabled && proposalDialogLead && (
                 <SendProposalDialog
                     key={proposalDialogLead.phone_number}
                     open={true}
@@ -482,7 +486,7 @@ export function PipelineBoard({
                 />
             )}
 
-            {historyLead && (
+            {proposalsEnabled && historyLead && (
                 <ProposalHistoryDialog
                     key={historyLead.phone_number}
                     open={true}
@@ -509,6 +513,7 @@ function LeadCard({
     onViewHistory,
     onHandoff,
     handoffName,
+    proposalsEnabled,
     onMoveStage,
     onEdit,
     onDelete,
@@ -522,6 +527,7 @@ function LeadCard({
     onViewHistory: () => void;
     onHandoff: () => void;
     handoffName: string;
+    proposalsEnabled: boolean;
     onMoveStage: (stage: StageId) => void;
     onEdit: () => void;
     onDelete: () => void;
@@ -562,14 +568,18 @@ function LeadCard({
                         align="end"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <DropdownMenuItem onClick={onSendProposal} disabled={!lead.email}>
-                            <Send className="mr-2 h-3.5 w-3.5" />
-                            Send Proposal{!lead.email && ' (no email)'}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={onViewHistory}>
-                            <History className="mr-2 h-3.5 w-3.5" />
-                            Riwayat proposal
-                        </DropdownMenuItem>
+                        {proposalsEnabled && (
+                            <>
+                                <DropdownMenuItem onClick={onSendProposal} disabled={!lead.email}>
+                                    <Send className="mr-2 h-3.5 w-3.5" />
+                                    Send Proposal{!lead.email && ' (no email)'}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={onViewHistory}>
+                                    <History className="mr-2 h-3.5 w-3.5" />
+                                    Riwayat proposal
+                                </DropdownMenuItem>
+                            </>
+                        )}
                         <DropdownMenuItem onClick={onEdit}>
                             <Pencil className="mr-2 h-3.5 w-3.5" />
                             Edit detail

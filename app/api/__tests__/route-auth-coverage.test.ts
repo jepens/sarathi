@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 // Structural guard (KUA-14): EVERY exported user-facing API route handler must
 // go through the central org context — requireOrgContext(),
-// requireEnvIntegration(), requireWhatsAppIntegration() (lib/whatsapp/
+// requireFeature(), requireWhatsAppIntegration() (lib/whatsapp/
 // integration.ts) or (session-only) requireUserContext() — before the body is
 // parsed, data is touched or an external call is made. A new handler
 // that forgets the gate (or moves it below other work) fails here.
@@ -25,12 +25,12 @@ import ts from 'typescript';
 //     `.then()` chain). Nested function literals are not executed there and
 //     are ignored.
 //
-// Handlers with EXTERNAL side effects through the env (default-org)
-// credentials, or through the org's WhatsApp credentials, must verify the
-// session with the Auth server (revocation, F1-B item 3): ENV_INTEGRATION pins
-// the exact gate per handler — including the server actions that do the same
-// — so switching one back to the plain requireOrgContext() cannot reopen the
-// gap silently.
+// Handlers with EXTERNAL side effects of an optional feature (proposals, Zoom;
+// D40), or through the org's WhatsApp credentials, must verify the session
+// with the Auth server (revocation, F1-B item 3): ENV_INTEGRATION pins the
+// exact gate per handler — including the server actions that do the same — so
+// switching one back to the plain requireOrgContext() cannot reopen the gap
+// silently.
 //
 // Routes with their OWN authentication are exempt:
 //   - webhook/whatsapp/[key] — Meta signature (X-Hub-Signature-256), with
@@ -42,7 +42,7 @@ import ts from 'typescript';
 const API_DIR = join(process.cwd(), 'app', 'api');
 const EXEMPT = new Set(['webhook/whatsapp/[key]/route.ts', 'queue/process/route.ts']);
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
-const GATES = new Set(['requireOrgContext', 'requireUserContext', 'requireEnvIntegration', 'requireWhatsAppIntegration']);
+const GATES = new Set(['requireOrgContext', 'requireUserContext', 'requireFeature', 'requireWhatsAppIntegration']);
 
 function routeFiles(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {
@@ -219,7 +219,7 @@ const parse = (rel: string) => parseFile(join(API_DIR, rel));
 
 const handlerCases = files.flatMap((rel) => findHandlers(parse(rel)).map((h) => ({ rel, name: h.name })));
 
-// Env-credential side effects → the exact gate each one must use. `file` is
+// External side effects → the exact gate each one must use. `file` is
 // relative to the repo root; `name` is the HTTP method or server-action export.
 // WhatsApp sends gate on requireWhatsAppIntegration() (strict session, then the
 // org's own credentials; Fase 2 task 2.2b).
@@ -243,35 +243,35 @@ const ENV_INTEGRATION: Record<
         args: WA,
     },
     'GET /api/chat/templates': { file: 'app/api/chat/templates/route.ts', name: 'GET', gate: 'requireWhatsAppIntegration', args: WA },
+    // Optional features, switched on per org (D40).
     'GET /api/meetings/zoom-check': {
         file: 'app/api/meetings/zoom-check/route.ts',
         name: 'GET',
-        gate: 'requireEnvIntegration',
+        gate: 'requireFeature',
         args: ["'zoom'"],
     },
-    'POST /api/proposals/[phone] (email)': {
+    'POST /api/proposals/[phone]': {
         file: 'app/api/proposals/[phone]/route.ts',
         name: 'POST',
-        gate: 'requireEnvIntegration',
-        args: ["'email'"],
+        gate: 'requireFeature',
+        args: ["'proposals'"],
     },
-    // Proposal documents carry Sailendra's identity: default org only (D8, D26).
     'POST /api/proposals/[phone]/upload': {
         file: 'app/api/proposals/[phone]/upload/route.ts',
         name: 'POST',
-        gate: 'requireEnvIntegration',
+        gate: 'requireFeature',
         args: ["'proposals'"],
     },
     'GET /api/proposals/[phone]/preview': {
         file: 'app/api/proposals/[phone]/preview/route.ts',
         name: 'GET',
-        gate: 'requireEnvIntegration',
+        gate: 'requireFeature',
         args: ["'proposals'"],
     },
     'POST /api/proposals/[phone]/fna-summary': {
         file: 'app/api/proposals/[phone]/fna-summary/route.ts',
         name: 'POST',
-        gate: 'requireEnvIntegration',
+        gate: 'requireFeature',
         args: ["'proposals'"],
     },
     // Sends customer WhatsApp (the org's own number) on paid / cancelled. The
@@ -306,7 +306,7 @@ describe('API route auth coverage', () => {
     });
 });
 
-describe('env-integration side effects use the strict gate', () => {
+describe('external side effects use the strict gate', () => {
     const cases = Object.entries(ENV_INTEGRATION).map(([label, c]) => ({ label, ...c }));
 
     it.each(cases)('$label → $gate', ({ file, name, gate, args, syncPrelude }) => {
@@ -317,10 +317,10 @@ describe('env-integration side effects use the strict gate', () => {
         expect({ gate: result.gate, args: result.args }).toEqual({ gate, args });
     });
 
-    it('every API route that uses requireEnvIntegration or requireWhatsAppIntegration is pinned above', () => {
+    it('every API route that uses requireFeature or requireWhatsAppIntegration is pinned above', () => {
         const pinned = new Set(cases.map((c) => c.file));
         const unpinned = files
-            .filter((rel) => /require(Env|WhatsApp)Integration\(/.test(parse(rel).text))
+            .filter((rel) => /require(Feature|WhatsAppIntegration)\(/.test(parse(rel).text))
             .map((rel) => `app/api/${rel}`)
             .filter((file) => !pinned.has(file));
         expect(unpinned).toEqual([]);
@@ -349,12 +349,12 @@ describe('route-auth-coverage self-check', () => {
         expect(
             check(`
                 export async function GET(req: Request) { await req.json(); const a = await requireOrgContext(); if (!a.ok) return a; }
-                export async function POST() { let x; try { const a = await requireEnvIntegration('zoom'); if (!a.ok) { return a; } } catch {} }
+                export async function POST() { let x; try { const a = await requireFeature('zoom'); if (!a.ok) { return a; } } catch {} }
                 export const DELETE = async () => { const fn = async () => { await other(); }; const a = await requireUserContext(); if (!a.ok) return a; };
             `)
         ).toEqual([
             ['GET', null],
-            ['POST', 'requireEnvIntegration'],
+            ['POST', 'requireFeature'],
             ['DELETE', 'requireUserContext'],
         ]);
     });

@@ -2,19 +2,19 @@ import { cache } from 'react';
 import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
-import { createServiceOrServerClient } from '@/lib/supabase/service';
 import { isSessionCheckUnavailable } from '@/lib/supabase/session-errors';
 import { fetchMembership } from '@/lib/settings/membership';
-import { getPlatformSetting, getPlatformSettingStrict, SEED_ORG_ID } from '@/lib/settings/platform-settings';
+import { getOrgFeature, type OrgFeatureKey } from '@/lib/settings/org-features';
 import {
-    decideEnvIntegrationAccess,
     decideOrgContext,
+    FEATURE_NOT_ENABLED_MESSAGE,
     NOT_SIGNED_IN_MESSAGE,
     SESSION_CHECK_FAILED_MESSAGE,
-    type EnvIntegration,
     type OrgAccessDenied,
     type OrgRole,
 } from '@/lib/settings/org-access';
+
+export { getDefaultOrgId } from '@/lib/settings/platform-settings';
 
 // Central request context (KEA-2, KUA-14).
 //
@@ -29,8 +29,8 @@ import {
 // Auth round-trip when the project uses asymmetric signing keys). Revocation
 // is then bounded by the JWT lifetime, and the membership query runs under the
 // same JWT, so RLS stays the data boundary. Routes with EXTERNAL side effects
-// (requireEnvIntegration) use requireOrgContext({ strict: true }) instead,
-// which asks the Auth server (auth.getUser()) so a revoked session is refused
+// (requireFeature) use requireOrgContext({ strict: true }) instead, which
+// asks the Auth server (auth.getUser()) so a revoked session is refused
 // immediately. A session that cannot be verified right now answers 503 — never
 // 401 — so an Auth outage is not mistaken for a sign-out.
 //
@@ -39,16 +39,17 @@ import {
 // cache does not dedupe inside Route Handlers or Server Actions (they are not a
 // render pass) — there, call requireOrgContext() once and pass the context on.
 //
-// Service-role paths without a user still use getDefaultOrgId(): the follow-up
-// digest, and the AI's meeting-tool gate (lib/ai/rag.ts, D26). The WhatsApp
-// webhook and the WhatsApp credential resolver (lib/whatsapp/credentials.ts)
-// no longer read the default org: each org's number comes from Vault (2.2d).
+// Optional features (owner decision D40): a route of a feature that is
+// switched per org (proposals, Zoom) gates on requireFeature(key), which is
+// requireOrgContext({ strict: true }) plus the org's switch in org_features
+// (lib/settings/org-features.ts). WhatsApp routes gate on
+// requireWhatsAppIntegration() (lib/whatsapp/integration.ts), which also
+// resolves the org's credentials.
 //
-// The default org (Sailendra) also owns every env-configured integration
-// (Zoom, Resend). Routes that use those credentials must gate on
-// requireEnvIntegration() so another tenant can never act as Sailendra;
-// WhatsApp routes gate on requireWhatsAppIntegration()
-// (lib/whatsapp/integration.ts), which also resolves the org's credentials.
+// getDefaultOrgId() (platform_settings) is left for the env-configured
+// integrations that still belong to the default org (Sailendra) until the
+// cleanup PR-12: the follow-up digest and envFallbackAllowed()
+// (lib/settings/org-features.ts).
 
 /** The signed-in member's context. `supabase` is the cookie-bound (RLS) client. */
 export interface OrgContext {
@@ -65,37 +66,6 @@ export type UserAccess =
     | OrgAccessDenied;
 
 export type { OrgAccessDenied };
-
-/**
- * The default org for service-role writes/reads. A platform setting read
- * from platform_settings only (service role only — tenants cannot change it;
- * app_settings is not consulted), so it can change without a deploy; the seed
- * org constant (migration 0026) is the last resort when the row is missing.
- * Pass a service-role client.
- */
-export async function getDefaultOrgId(client: SupabaseClient): Promise<string> {
-    return (await getPlatformSetting(client, 'default_org_id')) || SEED_ORG_ID;
-}
-
-/**
- * The default org for the WhatsApp webhook (Fase 2 task 2.2a): a read error
- * throws (the webhook answers non-200, so Meta retries) instead of falling back
- * to the seed org, so a database hiccup can never file a message under the
- * wrong org. Only a missing row (a fresh development database) uses the seed
- * org. Pass a service-role client.
- */
-export async function getDefaultOrgIdStrict(client: SupabaseClient): Promise<string> {
-    return (await getPlatformSettingStrict(client, 'default_org_id')) || SEED_ORG_ID;
-}
-
-/**
- * The default org id, resolved with the service-role client so the answer
- * doesn't depend on the caller's visibility of platform settings. Memoized per render.
- */
-const getDefaultOrgIdForRequest = cache(async (): Promise<string> => {
-    const svc = await createServiceOrServerClient();
-    return getDefaultOrgId(svc);
-});
 
 type VerifiedSession =
     | { supabase: SupabaseClient; userId: string; unavailable?: undefined }
@@ -160,7 +130,7 @@ export interface RequireOrgContextOptions {
     /**
      * Verify the session with the Auth server (auth.getUser()) instead of the
      * local JWT check, so a revoked session is refused before its JWT expires.
-     * Use for routes with external side effects (see requireEnvIntegration).
+     * Use for routes with external side effects (see requireFeature).
      */
     strict?: boolean;
 }
@@ -203,32 +173,19 @@ export async function requireUserContext(): Promise<UserAccess> {
 }
 
 /**
- * Gate for env-credential integrations: a member AND the member's org is the
- * default org. Call it BEFORE any external side effect. The session is checked
- * strictly (Auth-server round trip), so a signed-out / banned user cannot call
- * Zoom, email proposals or use the proposal features with a still-valid JWT.
- * (WhatsApp: requireWhatsAppIntegration, lib/whatsapp/integration.ts.)
+ * Gate for an optional feature (D40): a member (session checked strictly, an
+ * Auth-server round trip, so a signed-out or banned user cannot reach Zoom or
+ * the proposal features with a still-valid JWT) AND the member's org has the
+ * feature switched on in org_features. Answers 403 otherwise. Call it BEFORE
+ * any external side effect.
  */
-export async function requireEnvIntegration(integration: EnvIntegration): Promise<OrgAccess> {
+export async function requireFeature(key: OrgFeatureKey): Promise<OrgAccess> {
     const access = await requireOrgContext({ strict: true });
     if (!access.ok) return access;
-    const decision = decideEnvIntegrationAccess({
-        signedIn: true,
-        orgId: access.orgId,
-        defaultOrgId: await getDefaultOrgIdForRequest(),
-        integration,
-    });
-    if (!decision.ok) return decision;
+    if (!(await getOrgFeature(access.orgId, key)).enabled) {
+        return { ok: false, status: 403, error: FEATURE_NOT_ENABLED_MESSAGE };
+    }
     return access;
-}
-
-/**
- * True when `orgId` is the default org — the org that owns the env-configured
- * WhatsApp / Zoom / Resend credentials.
- */
-export async function isDefaultOrg(orgId: string | null | undefined): Promise<boolean> {
-    if (!orgId) return false;
-    return orgId === (await getDefaultOrgIdForRequest());
 }
 
 /** The JSON answer for a refused gate: `{ error }` with the gate's status. */

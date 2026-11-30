@@ -28,17 +28,10 @@ import {
 const h = vi.hoisted(() => ({
     db: null as unknown as WaModel,
     logs: [] as unknown[][],
-    orgReads: 0,
 }));
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn(() => h.db.client) }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }));
-vi.mock('@/lib/settings/org-context', () => ({
-    getDefaultOrgIdStrict: vi.fn(async () => {
-        h.orgReads += 1;
-        return 'aaaaaaaa-0000-4000-8000-00000000000a';
-    }),
-}));
 vi.mock('@/lib/whatsapp/client', () => ({ sendWhatsAppMessage: vi.fn(), downloadWhatsAppMedia: vi.fn() }));
 vi.mock('@/lib/notifications/web-push', () => ({ sendPushToOrg: vi.fn() }));
 vi.mock('@/lib/ai/rag', () => ({ generateRAGResponse: vi.fn() }));
@@ -125,7 +118,6 @@ beforeEach(() => {
     vi.clearAllMocks();
     h.db = new WaModel();
     h.logs = [];
-    h.orgReads = 0;
     seedApps();
     resetOpsEventThrottle();
     resetOtherNumberState();
@@ -153,7 +145,6 @@ describe('GET: the verification of a per-app URL', () => {
         expect(await res.text()).toBe(CHALLENGE);
         expect(res.headers.get('content-type')).toMatch(/^text\/plain/);
         expect(h.db.rpcCalls('wa_webhook_app')).toEqual([{ p_key: KEY_A }]);
-        expect(h.orgReads).toBe(0);
     });
 
     it.each([
@@ -319,7 +310,6 @@ describe("POST: the app's own number", () => {
         expect(h.db.rpcCalls('wa_org_send_credentials')).toEqual([{ p_org: OTHER_ORG }]);
         await settleBackground();
         expect(processQueue).toHaveBeenCalled();
-        expect(h.orgReads).toBe(0);
         expect(logLines().filter((l) => l.startsWith('Webhook received'))).toEqual([
             `Webhook received (app ${APP_B}): object=whatsapp_business_account entries=1 changes=1 fields=messages messages=1 statuses=0`,
         ]);
@@ -332,7 +322,6 @@ describe("POST: the app's own number", () => {
         expect(vi.mocked(downloadWhatsAppMedia).mock.calls).toEqual([
             [expect.objectContaining({ orgId: ORG, phoneNumberId: PNID, accessToken: TOKEN_A, wabaId: '200000000000001' }), 'media-palsu-1'],
         ]);
-        expect(h.orgReads).toBe(0);
     });
 
     it("a token Vault could not decrypt: the message is still stored, with one webhook_unconfigured in the Vault's words", async () => {
@@ -349,7 +338,6 @@ describe('POST: tenant isolation', () => {
         expect(h.db.ingests()).toEqual([]);
         expect(h.db.chats).toEqual([]);
         expect(kinds()).toEqual(['webhook_unrouted_new', 'webhook_unrouted']);
-        expect(h.orgReads).toBe(0);
     });
 
     it("in process mode another number's message is stored without AI in the signing app's own org", async () => {
@@ -375,6 +363,5 @@ describe('POST: tenant isolation', () => {
             [OTHER_ORG, 'delivered'],
         ]);
         expect([h.db.chat(A, ORG)?.bsuid, h.db.chat(A, OTHER_ORG)?.bsuid]).toEqual(['ID.lama', 'ID.baru']);
-        expect(h.orgReads).toBe(0);
     });
 });

@@ -1,11 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-// Route-level guard for KEA-2: every route/action that uses the env-configured
-// Zoom / Resend credentials, or Sailendra's proposal documents (D8, D26), must
-// run requireEnvIntegration() BEFORE its external call, and every WhatsApp route
-// requireWhatsAppIntegration() (Fase 2 task 2.2b), whose credentials it must
-// send with. If a refactor moves the gate below the Meta / Zoom / Resend call,
-// these tests fail:
+// Route-level guard for KEA-2: every route of an optional feature (proposals,
+// Zoom; owner decision D40) must run requireFeature() BEFORE its external call,
+// and every WhatsApp route requireWhatsAppIntegration() (Fase 2 task 2.2b),
+// whose credentials it must send with. If a refactor moves the gate below the
+// Meta / Zoom / Resend / Storage call, these tests fail:
 //   - denied: the route answers with the gate's status and the external client
 //     is never called;
 //   - allowed: the gate is invoked before the external client (call order), and
@@ -14,8 +13,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // the call we care about (no DB writes to stub).
 
 const h = vi.hoisted(() => ({
-    requireEnvIntegration: vi.fn(),
+    requireFeature: vi.fn(),
     requireWhatsAppIntegration: vi.fn(),
+    envFallbackAllowed: vi.fn(),
     sendWhatsAppMessage: vi.fn(),
     uploadWhatsAppMedia: vi.fn(),
     sendWhatsAppMedia: vi.fn(),
@@ -46,9 +46,12 @@ vi.mock('@/lib/settings/org-context', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@/lib/settings/org-context')>();
     return {
         accessDeniedResponse: actual.accessDeniedResponse,
-        requireEnvIntegration: h.requireEnvIntegration,
+        requireFeature: h.requireFeature,
     };
 });
+// The default org's env Zoom account (zoom-check); KEA-7 isolation is pinned
+// in lib/settings/__tests__/org-features-isolation.test.ts.
+vi.mock('@/lib/settings/org-features', () => ({ envFallbackAllowed: h.envFallbackAllowed }));
 vi.mock('@/lib/whatsapp/integration', () => ({ requireWhatsAppIntegration: h.requireWhatsAppIntegration }));
 vi.mock('@/lib/utils/logger', () => ({
     whatsappLogger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -83,7 +86,7 @@ import { POST as proposalFnaPOST } from '@/app/api/proposals/[phone]/fna-summary
 const DENIED = {
     ok: false as const,
     status: 403 as const,
-    error: 'Integrasi belum dikonfigurasi untuk organisasi ini.',
+    error: 'Fitur ini belum aktif untuk organisasi Anda. Hubungi tim Sarathi.',
 };
 const ALLOWED = {
     ok: true as const,
@@ -122,6 +125,7 @@ beforeEach(() => {
     ]) {
         fn.mockRejectedValue(new Error('stop'));
     }
+    h.envFallbackAllowed.mockResolvedValue(true);
     vi.stubEnv('ZOOM_ACCOUNT_ID', 'acct-1234');
     vi.stubEnv('ZOOM_CLIENT_ID', 'cid');
     vi.stubEnv('ZOOM_CLIENT_SECRET', 'secret');
@@ -231,10 +235,10 @@ const cases: Case[] = [
 ];
 
 describe.each(cases)('$name', ({ run, externals, whatsapp, prime }) => {
-    const gate = whatsapp ? h.requireWhatsAppIntegration : h.requireEnvIntegration;
-    const other = whatsapp ? h.requireEnvIntegration : h.requireWhatsAppIntegration;
+    const gate = whatsapp ? h.requireWhatsAppIntegration : h.requireFeature;
+    const other = whatsapp ? h.requireFeature : h.requireWhatsAppIntegration;
 
-    it('denied by the integration gate → no external call', async () => {
+    it('denied by the gate → no external call', async () => {
         gate.mockResolvedValue(DENIED);
 
         const res = await run();

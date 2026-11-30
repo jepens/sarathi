@@ -1,4 +1,4 @@
-import { accessDeniedResponse, requireEnvIntegration } from '@/lib/settings/org-context';
+import { accessDeniedResponse, requireFeature } from '@/lib/settings/org-context';
 import { NextResponse } from 'next/server';
 import { buildProposalPreview } from '@/lib/proposals/send';
 
@@ -19,8 +19,8 @@ export async function GET(
 ) {
     // Membership gate; buildProposalPreview reads through its own cookie-bound
     // (RLS) client, so it only ever sees this org's leads/proposals. Proposals
-    // are Sailendra-only (D8, D26): the default org's members only.
-    const access = await requireEnvIntegration('proposals');
+    // are switched on per org (D40).
+    const access = await requireFeature('proposals');
     if (!access.ok) return accessDeniedResponse(access);
 
     const { phone } = await params;

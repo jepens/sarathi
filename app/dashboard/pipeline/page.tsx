@@ -1,6 +1,7 @@
 import { PipelineBoard } from './components/PipelineBoard';
 import { GENERIC_BUSINESS_PROFILE, getBusinessProfile } from '@/lib/settings/business-profile';
 import { requireOrgContext } from '@/lib/settings/org-context';
+import { getOrgFeature } from '@/lib/settings/org-features';
 
 export default async function PipelinePage() {
     // The org's own hand-off contact and name label the hand-off action and
@@ -10,6 +11,8 @@ export default async function PipelinePage() {
     const profile = access.ok
         ? await getBusinessProfile(access.supabase, access.orgId)
         : { ...GENERIC_BUSINESS_PROFILE };
+    // The proposal menu shows only while the org's proposals feature is on (D40).
+    const proposals = access.ok ? (await getOrgFeature(access.orgId, 'proposals')).enabled : false;
     return (
         // Bounded viewport height (main has p-8 → 4rem vertical padding) so the
         // board's flex chain resolves: columns scroll vertically inside their own
@@ -23,7 +26,11 @@ export default async function PipelinePage() {
                 </p>
             </div>
             <div className="flex-1 min-h-0">
-                <PipelineBoard handoffName={profile.handoffName} businessName={profile.businessName} />
+                <PipelineBoard
+                    handoffName={profile.handoffName}
+                    businessName={profile.businessName}
+                    proposalsEnabled={proposals}
+                />
             </div>
         </div>
     );

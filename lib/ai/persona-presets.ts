@@ -20,9 +20,9 @@ export type PersonaPresetKey = 'default' | 'eo_corporate' | 'eo_celebration';
 
 export interface PersonaPresetOptions {
     /**
-     * The org can book online meetings (the AI meeting tools are offered to the
-     * default org only, D26). Without them the presets offer a follow-up
-     * discussion with the hand-off contact instead of a meeting.
+     * The org can book online meetings (the AI meeting tools are offered while
+     * the org's meetings feature is on, D40). Without them the presets offer a
+     * follow-up discussion with the hand-off contact instead of a meeting.
      */
     meetings: boolean;
 }
