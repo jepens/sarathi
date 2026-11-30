@@ -49,9 +49,12 @@ vi.mock('@/lib/settings/org-context', async (importOriginal) => {
         requireFeature: h.requireFeature,
     };
 });
-// The default org's env Zoom account (zoom-check); KEA-7 isolation is pinned
-// in lib/settings/__tests__/org-features-isolation.test.ts.
-vi.mock('@/lib/settings/org-features', () => ({ envFallbackAllowed: h.envFallbackAllowed }));
+// The default org's env Zoom account (zoom-check) and the upload's ref prefix;
+// KEA-7 isolation is pinned in lib/settings/__tests__/org-features-isolation.test.ts.
+vi.mock('@/lib/settings/org-features', () => ({
+    envFallbackAllowed: h.envFallbackAllowed,
+    getOrgFeature: async () => ({ enabled: true, config: {} }),
+}));
 vi.mock('@/lib/whatsapp/integration', () => ({ requireWhatsAppIntegration: h.requireWhatsAppIntegration }));
 vi.mock('@/lib/utils/logger', () => ({
     whatsappLogger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -213,7 +216,7 @@ const cases: Case[] = [
     },
     {
         name: 'POST /api/proposals/[phone]',
-        run: () => proposalPOST(jsonReq('http://localhost/api/proposals/628111', {}), phoneParams),
+        run: () => proposalPOST(jsonReq('http://localhost/api/proposals/628111', { proposal_id: 'p1' }), phoneParams),
         externals: [h.sendProposalEmail],
     },
     {
@@ -224,7 +227,7 @@ const cases: Case[] = [
     },
     {
         name: 'GET /api/proposals/[phone]/preview',
-        run: () => proposalPreviewGET(new Request('http://localhost/api/proposals/628111/preview'), phoneParams),
+        run: () => proposalPreviewGET(new Request('http://localhost/api/proposals/628111/preview?proposal_id=p1'), phoneParams),
         externals: [h.buildProposalPreview],
     },
     {

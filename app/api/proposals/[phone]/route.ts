@@ -44,9 +44,9 @@ export async function GET(
 
 // Admin-triggered proposal send. Body accepts:
 //   { proposal_id: string, intro_note?: string, fna_snapshot?: object }
-//   - proposal_id: the uploaded PDF (from /upload) to send. The dialog always
-//                  supplies this; the legacy template-render path still exists
-//                  in sendProposalEmail but is no longer reachable from the UI.
+//   - proposal_id: the uploaded PDF (from /upload) to send. Required (400
+//                  without it): the old built-in template (ProposalDocument)
+//                  carries the default org's identity, so it is never sent.
 //   - intro_note: personalised email opening.
 //   - fna_snapshot: client-needs summary frozen onto the proposals row and
 //                   synced back to the CRM record (see lib/proposals/fna.ts).
@@ -79,7 +79,13 @@ export async function POST(
             fnaSnapshot = normalizeFnaSnapshot(body.fna_snapshot);
         }
     } catch {
-        // Empty body is fine — defaults to fresh generated proposal.
+        // Empty body: no proposal_id, refused below.
+    }
+    if (!proposalId) {
+        return NextResponse.json(
+            { ok: false, error: 'proposal_id wajib: unggah PDF penawaran dulu.' },
+            { status: 400 }
+        );
     }
 
     const result = await sendProposalEmail({

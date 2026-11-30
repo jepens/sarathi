@@ -99,6 +99,8 @@ const resolve: Resolver = (call) => {
             return { data: rows.filter((r) => r.org_id === eqValue(call.filters, 'org_id')), error: null };
         case 'platform_settings':
             return { data: { value: DEFAULT_ORG }, error: null };
+        case 'business_profiles':
+            return { data: eqValue(call.filters, 'org_id') === DEFAULT_ORG ? { business_name: 'Sailendra Organizer' } : null, error: null };
         case 'whatsapp_chats':
             return call.op === 'select' ? { data: CHAT, error: null } : { data: [{ lead_stage: 'scheduled' }], error: null };
         case 'proposals':
