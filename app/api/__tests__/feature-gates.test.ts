@@ -15,7 +15,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const h = vi.hoisted(() => ({
     requireFeature: vi.fn(),
     requireWhatsAppIntegration: vi.fn(),
-    envFallbackAllowed: vi.fn(),
+    resolveZoom: vi.fn(),
     sendWhatsAppMessage: vi.fn(),
     uploadWhatsAppMedia: vi.fn(),
     sendWhatsAppMedia: vi.fn(),
@@ -49,10 +49,10 @@ vi.mock('@/lib/settings/org-context', async (importOriginal) => {
         requireFeature: h.requireFeature,
     };
 });
-// The default org's env Zoom account (zoom-check) and the upload's ref prefix;
-// KEA-7 isolation is pinned in lib/settings/__tests__/org-features-isolation.test.ts.
+// The org's Zoom account (zoom-check) and the upload's ref prefix; KEA-7
+// isolation is pinned in lib/settings/__tests__/org-features-isolation.test.ts.
 vi.mock('@/lib/settings/org-features', () => ({
-    envFallbackAllowed: h.envFallbackAllowed,
+    resolveZoom: h.resolveZoom,
     getOrgFeature: async () => ({ enabled: true, config: {} }),
 }));
 vi.mock('@/lib/whatsapp/integration', () => ({ requireWhatsAppIntegration: h.requireWhatsAppIntegration }));
@@ -128,15 +128,11 @@ beforeEach(() => {
     ]) {
         fn.mockRejectedValue(new Error('stop'));
     }
-    h.envFallbackAllowed.mockResolvedValue(true);
-    vi.stubEnv('ZOOM_ACCOUNT_ID', 'acct-1234');
-    vi.stubEnv('ZOOM_CLIENT_ID', 'cid');
-    vi.stubEnv('ZOOM_CLIENT_SECRET', 'secret');
+    h.resolveZoom.mockResolvedValue({ accountId: 'acct-1234', clientId: 'cid', clientSecret: 'secret', hostUser: 'me', source: 'env' });
 });
 
 afterEach(() => {
     vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
 });
 
 function jsonReq(url: string, body: unknown): Request {

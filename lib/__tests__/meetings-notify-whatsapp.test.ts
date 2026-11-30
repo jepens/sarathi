@@ -111,7 +111,9 @@ describe('buildMeetingWaVariables', () => {
 });
 
 // The booking org's own number (Fase 2 task 2.2b): an org without one sends
-// nothing, never from the default org's number. Fake numbers and ids only.
+// nothing, never from the default org's number. The recipients, template and
+// language are the org's meeting settings (resolveMeetings), never env. Fake
+// numbers and ids only.
 describe('notifySalesWhatsApp', () => {
     const ORG = 'aaaaaaaa-0000-4000-8000-00000000000a';
     const CREDS = {
@@ -123,19 +125,23 @@ describe('notifySalesWhatsApp', () => {
         graphVersion: 'v25.0',
     };
     const INPUT = { customerName: 'Budi Palsu', start: new Date('2026-11-02T03:00:00Z'), joinUrl: null };
+    const SETTINGS = { recipients: ['620000000001', '620000000002'], templateName: 'meeting_notify', language: 'id' };
 
     beforeEach(() => {
         vi.clearAllMocks();
         vi.mocked(getOrgWhatsAppCreds).mockResolvedValue(CREDS);
         vi.mocked(sendTemplateMessage).mockResolvedValue({ waMessageId: 'wamid.palsu', raw: {} });
-        vi.stubEnv('MEETING_NOTIFY_WHATSAPP', '620000000001, 620000000002');
+        // Env is never read: a value here must not reach Meta.
+        vi.stubEnv('MEETING_NOTIFY_WHATSAPP', '620000000099');
+        vi.stubEnv('MEETING_NOTIFY_TEMPLATE', 'env_template');
+        vi.stubEnv('MEETING_NOTIFY_LANG', 'en');
     });
     afterEach(() => {
         vi.unstubAllEnvs();
     });
 
     it("sends the template to every recipient with the booking org's credentials", async () => {
-        const res = await notifySalesWhatsApp(ORG, INPUT);
+        const res = await notifySalesWhatsApp(ORG, INPUT, SETTINGS);
         expect(res).toMatchObject({ sent: true, recipients: ['620000000001', '620000000002'] });
         expect(getOrgWhatsAppCreds).toHaveBeenCalledWith(ORG);
         expect(vi.mocked(sendTemplateMessage).mock.calls.map((c) => [c[0], c[1].to])).toEqual([
@@ -144,9 +150,19 @@ describe('notifySalesWhatsApp', () => {
         ]);
     });
 
+    it('uses the given recipients, template and language', async () => {
+        await notifySalesWhatsApp(ORG, INPUT, { recipients: ['620000000003'], templateName: 'sales_alert', language: 'en_US' });
+        expect(sendTemplateMessage).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(sendTemplateMessage).mock.calls[0][1]).toMatchObject({
+            to: '620000000003',
+            templateName: 'sales_alert',
+            language: 'en_US',
+        });
+    });
+
     it('an org without a number of its own sends nothing', async () => {
         vi.mocked(getOrgWhatsAppCreds).mockRejectedValue(new WhatsAppNotConfiguredError());
-        await expect(notifySalesWhatsApp(ORG, INPUT)).resolves.toEqual({
+        await expect(notifySalesWhatsApp(ORG, INPUT, SETTINGS)).resolves.toEqual({
             sent: false,
             skippedReason: 'WhatsApp not configured for this org',
             recipients: ['620000000001', '620000000002'],
@@ -158,7 +174,7 @@ describe('notifySalesWhatsApp', () => {
         vi.mocked(getOrgWhatsAppCreds).mockRejectedValue(new Error('platform setting default_org_id could not be read (HTTP 503)'));
         const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         try {
-            await expect(notifySalesWhatsApp(ORG, INPUT)).resolves.toMatchObject({
+            await expect(notifySalesWhatsApp(ORG, INPUT, SETTINGS)).resolves.toMatchObject({
                 sent: false,
                 skippedReason: 'WhatsApp credentials could not be read',
             });
@@ -168,9 +184,12 @@ describe('notifySalesWhatsApp', () => {
         expect(sendTemplateMessage).not.toHaveBeenCalled();
     });
 
-    it('without recipients nothing is resolved or sent', async () => {
-        vi.stubEnv('MEETING_NOTIFY_WHATSAPP', '');
-        await expect(notifySalesWhatsApp(ORG, INPUT)).resolves.toMatchObject({ sent: false, recipients: [] });
+    it('without recipients nothing is resolved or sent (env ignored)', async () => {
+        await expect(notifySalesWhatsApp(ORG, INPUT, { ...SETTINGS, recipients: [] })).resolves.toEqual({
+            sent: false,
+            skippedReason: 'no sales WhatsApp recipients configured',
+            recipients: [],
+        });
         expect(getOrgWhatsAppCreds).not.toHaveBeenCalled();
         expect(sendTemplateMessage).not.toHaveBeenCalled();
     });

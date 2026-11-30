@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { z } from 'zod';
+import { parseNotifyRecipients } from '@/lib/meetings/notify-whatsapp';
 import { recordOpsEvent } from '@/lib/ops/events';
 import {
     FEATURE_CONFIG_SCHEMAS,
@@ -9,6 +10,7 @@ import {
 } from '@/lib/settings/org-features-config.mjs';
 import { getDefaultOrgId } from '@/lib/settings/platform-settings';
 import { serviceRoleClient } from '@/lib/whatsapp/webhook/service-client';
+import type { ZoomConfig } from '@/lib/zoom/client';
 
 // The optional features of each org (org_features, migration 0076, owner
 // decision D40): a switch per org and feature, plus its non-secret config
@@ -161,11 +163,11 @@ export async function envFallbackAllowed(orgId: string, key: OrgFeatureKey): Pro
 }
 
 /**
- * The Resend sender of the org's emails (proposals), or null when it has none
- * and the email is skipped. Email off: null. The org's own `from` (with its
- * `reply_to`) comes first. Without it, transitionally, the default org falls
- * back to SAILENDRA_FROM_EMAIL with no reply-to, exactly as before (that env
- * part is deleted in PR-12); every other org gets null (KEA-7).
+ * The Resend sender of the org's emails (proposals, meeting invites), or null
+ * when it has none and the email is skipped. Email off: null. The org's own
+ * `from` (with its `reply_to`) comes first. Without it, transitionally, the
+ * default org falls back to SAILENDRA_FROM_EMAIL with no reply-to, exactly as
+ * before (that env part is deleted in PR-12); every other org gets null (KEA-7).
  */
 export async function resolveSender(orgId: string): Promise<{ from: string; replyTo?: string } | null> {
     const email = await getOrgFeature(orgId, 'email');
@@ -174,4 +176,88 @@ export async function resolveSender(orgId: string): Promise<{ from: string; repl
     const envFrom = process.env.SAILENDRA_FROM_EMAIL;
     if (envFrom && (await envFallbackAllowed(orgId, 'email'))) return { from: envFrom };
     return null;
+}
+
+/** A Zoom account the org books with, and where it came from (zoom-check reports it). */
+export type ResolvedZoom = ZoomConfig & { source: 'org' | 'env' };
+
+/**
+ * The Zoom account the org's bookings use, or null, which keeps the booking
+ * "pending-link". Zoom off: null. The org's own config (account_id, client_id,
+ * host_user) with its client secret from Vault (org_feature_secret, migration
+ * 0076: only while zoom is ON) comes first. Without it, transitionally, the
+ * default org falls back to the ZOOM_* env exactly as before, host 'me' when
+ * ZOOM_HOST_USER is unset (that env part is deleted in PR-12); every other org
+ * gets null (KEA-7). A failed secret read is logged and answers null: it never
+ * throws into the booking.
+ */
+export async function resolveZoom(orgId: string): Promise<ResolvedZoom | null> {
+    const zoom = await getOrgFeature(orgId, 'zoom');
+    if (!zoom.enabled) return null;
+    const cfg = zoom.config;
+    if (cfg?.account_id && cfg.client_id && cfg.host_user) {
+        const svc = serviceRoleClient();
+        if (!svc) return null;
+        try {
+            const { data, error } = await svc.rpc('org_feature_secret', { p_org: orgId, p_feature: 'zoom' });
+            if (error) {
+                console.error('Zoom secret could not be read', { orgId, code: error.code });
+                return null;
+            }
+            if (typeof data === 'string' && data.trim() !== '') {
+                return { accountId: cfg.account_id, clientId: cfg.client_id, clientSecret: data, hostUser: cfg.host_user, source: 'org' };
+            }
+        } catch (err) {
+            console.error('Zoom secret could not be read', { orgId, err });
+            return null;
+        }
+    }
+    if (!(await envFallbackAllowed(orgId, 'zoom'))) return null;
+    const accountId = (process.env.ZOOM_ACCOUNT_ID ?? '').trim();
+    const clientId = (process.env.ZOOM_CLIENT_ID ?? '').trim();
+    const clientSecret = (process.env.ZOOM_CLIENT_SECRET ?? '').trim();
+    if (!accountId || !clientId || !clientSecret) return null;
+    return { accountId, clientId, clientSecret, hostUser: (process.env.ZOOM_HOST_USER ?? '').trim() || 'me', source: 'env' };
+}
+
+export interface MeetingSettings {
+    durationMin: number;
+    /** Who gets the invite email besides the customer; [] = the customer only. */
+    salesEmails: string[];
+    /** The sales WhatsApp numbers told of each new booking; [] = nobody. */
+    notifyWa: string[];
+    notifyTemplate: string;
+    notifyLang: string;
+}
+
+/**
+ * The org's meeting settings. Each field is the org's config value; without
+ * one, transitionally, the default org (meetings ON) gets today's env value
+ * (that env part is deleted in PR-12), and every other org the default:
+ * 40 minutes, no sales email, no sales WhatsApp, template meeting_notify in
+ * language id (KEA-7).
+ */
+export async function resolveMeetings(orgId: string): Promise<MeetingSettings> {
+    const cfg = (await getOrgFeature(orgId, 'meetings')).config ?? {};
+    const env = (await envFallbackAllowed(orgId, 'meetings')) ? envMeetingSettings() : null;
+    return {
+        durationMin: cfg.duration_min ?? env?.durationMin ?? 40,
+        salesEmails: cfg.sales_emails ?? env?.salesEmails ?? [],
+        notifyWa: cfg.notify_wa ?? env?.notifyWa ?? [],
+        notifyTemplate: cfg.notify_template ?? env?.notifyTemplate ?? 'meeting_notify',
+        notifyLang: cfg.notify_lang ?? env?.notifyLang ?? 'id',
+    };
+}
+
+/** The default org's meeting settings from env, exactly as read before PR-6. */
+function envMeetingSettings(): MeetingSettings {
+    // MEETING_DURATION_MIN: 40 (the cap of a free Zoom account) unless 10..240.
+    const n = parseInt(process.env.MEETING_DURATION_MIN ?? '', 10);
+    return {
+        durationMin: Number.isFinite(n) && n >= 10 && n <= 240 ? n : 40,
+        salesEmails: [process.env.SALES_NOTIFY_EMAIL || 'sales@sailendra.co.id'],
+        notifyWa: parseNotifyRecipients(process.env.MEETING_NOTIFY_WHATSAPP),
+        notifyTemplate: process.env.MEETING_NOTIFY_TEMPLATE?.trim() || 'meeting_notify',
+        notifyLang: process.env.MEETING_NOTIFY_LANG?.trim() || 'id',
+    };
 }

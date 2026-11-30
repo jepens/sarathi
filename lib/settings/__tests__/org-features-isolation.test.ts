@@ -1,13 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeFakeSupabase, type FakeSupabase, type Resolver } from '@/lib/whatsapp/__tests__/fakeSupabase';
+import { GENERIC_BUSINESS_PROFILE } from '@/lib/settings/business-profile';
 
-// KEA-7 isolation (owner decision D40, design appendix D). The env-configured
-// integrations (Zoom account, Resend sender, meeting recipients) are the
-// default org's (Sailendra's). With the real org_features reader:
+// KEA-7 isolation (owner decision D40, design appendix D and E "PR-6"). The
+// env-configured integrations (Zoom account, Resend sender, meeting
+// recipients) are the default org's (Sailendra's). With the real org_features
+// reader and resolvers, the real invite email and the real sales WhatsApp
+// notice (Resend, Meta and the Zoom client mocked at their edge):
 //   - a non-default org with EVERY feature on and an empty config never calls
-//     Zoom, Resend or the sales WhatsApp notice with those env values: its
-//     booking keeps "link menyusul", its proposal is saved with a skipped
-//     reason, and zoom-check never reaches Zoom;
+//     Zoom, Resend or Meta with those env values: its booking keeps "link
+//     menyusul", its proposal is saved with a skipped reason, and zoom-check
+//     never reaches Zoom;
+//   - an org with its own settings books with its own Zoom account, emails
+//     from its own sender to its own sales and tells its own sales numbers;
 //   - the default org with its seeded rows (migration 0076) behaves exactly as
 //     before.
 // The AI's refusal of meeting tools while the meetings feature is off is pinned
@@ -15,18 +20,20 @@ import { makeFakeSupabase, type FakeSupabase, type Resolver } from '@/lib/whatsa
 
 const DEFAULT_ORG = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const OTHER_ORG = 'bbbbbbbb-0000-4000-8000-00000000000b';
+const TENANT_ORG = 'dddddddd-0000-4000-8000-00000000000d';
 const PHONE = '628123456789';
 // A future Tuesday, 14:00 WIB, within the 30-day booking horizon of "now" below.
 const SLOT = '2030-06-04T14:00:00+07:00';
+const TENANT_SECRET = 'rahasia-cahaya';
 
 const h = vi.hoisted(() => ({
     fake: null as unknown as { client: Record<string, unknown> },
     callerOrg: '',
     createZoomMeeting: vi.fn(),
-    sendMeetingInvite: vi.fn(),
-    notifySalesWhatsApp: vi.fn(),
     resendKeys: [] as string[],
     resendSend: vi.fn(),
+    sendTemplateMessage: vi.fn(),
+    getOrgWhatsAppCreds: vi.fn(),
     requireFeature: vi.fn(),
 }));
 
@@ -34,13 +41,12 @@ vi.mock('@/lib/whatsapp/webhook/service-client', () => ({ serviceRoleClient: () 
 vi.mock('@/lib/supabase/service', () => ({ createServiceOrServerClient: async () => h.fake.client }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => h.fake.client }));
 vi.mock('@/lib/ops/events', () => ({ recordOpsEvent: vi.fn() }));
-// As if every ZOOM_* env var were set (the real getZoomConfig reads them).
-vi.mock('@/lib/zoom/client', () => ({
-    getZoomConfig: () => ({ accountId: 'acct-palsu', clientId: 'cid-palsu', clientSecret: 'secret-palsu', hostUser: 'me' }),
-    createZoomMeeting: h.createZoomMeeting,
-}));
-vi.mock('@/lib/meetings/notify', () => ({ sendMeetingInvite: h.sendMeetingInvite }));
-vi.mock('@/lib/meetings/notify-whatsapp', () => ({ notifySalesWhatsApp: h.notifySalesWhatsApp }));
+vi.mock('@/lib/zoom/client', () => ({ createZoomMeeting: h.createZoomMeeting }));
+vi.mock('@/lib/whatsapp/templates', () => ({ sendTemplateMessage: h.sendTemplateMessage }));
+vi.mock('@/lib/whatsapp/credentials', async () => {
+    const { WhatsAppNotConfiguredError } = await import('@/lib/whatsapp/wa-creds');
+    return { getOrgWhatsAppCreds: h.getOrgWhatsAppCreds, WhatsAppNotConfiguredError };
+});
 vi.mock('resend', () => ({
     Resend: class {
         emails = { send: h.resendSend };
@@ -64,7 +70,20 @@ import { GET as zoomCheckGET } from '@/app/api/meetings/zoom-check/route';
 
 type Row = { org_id: string; feature: string; enabled: boolean; config: unknown };
 
-// The 0076 seed of the default org, and a tenant with every switch on and nothing configured.
+const TENANT_CONFIG: Record<string, unknown> = {
+    email: { from: 'Tim Cahaya <halo@cahaya.test>', reply_to: 'sales@cahaya.test' },
+    meetings: {
+        duration_min: 60,
+        sales_emails: ['sales@cahaya.test'],
+        notify_wa: ['620000000007'],
+        notify_template: 'cahaya_meeting',
+        notify_lang: 'id',
+    },
+    zoom: { account_id: 'acct-cahaya', client_id: 'cid-cahaya', host_user: 'host@cahaya.test' },
+};
+
+// The 0076 seed of the default org, a tenant with every switch on and nothing
+// configured, and a tenant with its own email, meeting and Zoom settings.
 const ROWS: Row[] = [
     ...['email', 'meetings', 'zoom', 'digest'].map((feature) => ({ org_id: DEFAULT_ORG, feature, enabled: true, config: {} })),
     { org_id: DEFAULT_ORG, feature: 'proposals', enabled: true, config: { ref_prefix: 'SLDR', ai_promise: 'Siap kak.' } },
@@ -74,7 +93,14 @@ const ROWS: Row[] = [
         enabled: true,
         config: {},
     })),
+    ...['email', 'meetings', 'zoom'].map((feature) => ({ org_id: TENANT_ORG, feature, enabled: true, config: TENANT_CONFIG[feature] })),
 ];
+
+const PROFILES: Record<string, { businessName: string; website: string }> = {
+    [DEFAULT_ORG]: { businessName: 'Sailendra Organizer', website: 'sailendra.co.id' },
+    [OTHER_ORG]: { businessName: GENERIC_BUSINESS_PROFILE.businessName, website: '' },
+    [TENANT_ORG]: { businessName: 'Cahaya Event', website: 'https://cahaya.test/' },
+};
 
 const CHAT = {
     contact_name: 'Budi',
@@ -84,6 +110,17 @@ const CHAT = {
     lead_stage: 'quoted',
     notes: null,
 };
+
+const CREDS = {
+    orgId: 'set-per-call',
+    integrationId: null,
+    phoneNumberId: '100000000000001',
+    wabaId: '200000000000001',
+    accessToken: 'token-palsu',
+    graphVersion: 'v25.0',
+};
+
+const ZOOM_ROOM = { joinUrl: 'https://zoom.example/j/1', meetingId: '1', password: null, startUrl: null };
 
 const eqValue = (filters: Array<[string, string, unknown]>, col: string) => filters.find(([op, c]) => op === 'eq' && c === col)?.[2];
 
@@ -133,20 +170,26 @@ beforeEach(() => {
     h.resendKeys = [];
     fake = makeFakeSupabase({
         resolve,
-        rpc: (name) =>
-            name === 'reserve_meeting_slot'
-                ? { data: { meeting_id: 'm1', created: true, full: false, conflict: false, customer_limit: false }, error: null }
-                : { data: null, error: null },
+        rpc: (name, args) => {
+            if (name === 'reserve_meeting_slot') {
+                return { data: { meeting_id: 'm1', created: true, full: false, conflict: false, customer_limit: false }, error: null };
+            }
+            if (name === 'org_feature_secret') {
+                // Vault answers only for the org that stored a secret.
+                return { data: (args as { p_org: string }).p_org === TENANT_ORG ? TENANT_SECRET : null, error: null };
+            }
+            return { data: null, error: null };
+        },
     });
     fake.client.storage = {
         from: () => ({ download: async () => ({ data: new Blob([new Uint8Array([37, 80, 68, 70])]), error: null }) }),
     };
     h.fake = fake;
 
-    h.createZoomMeeting.mockResolvedValue({ joinUrl: 'https://zoom.example/j/1', meetingId: '1', password: null, startUrl: null });
-    h.sendMeetingInvite.mockResolvedValue({ sent: true, recipients: ['budi@contoh.test'] });
-    h.notifySalesWhatsApp.mockResolvedValue({ sent: true, recipients: ['620000000009'] });
+    h.createZoomMeeting.mockResolvedValue(ZOOM_ROOM);
     h.resendSend.mockResolvedValue({ data: { id: 'email-1' }, error: null });
+    h.getOrgWhatsAppCreds.mockImplementation(async (orgId: string) => ({ ...CREDS, orgId }));
+    h.sendTemplateMessage.mockResolvedValue({ waMessageId: 'wamid.palsu', raw: {} });
     h.requireFeature.mockImplementation(async (key: 'zoom' | 'proposals') =>
         (await getOrgFeature(h.callerOrg, key)).enabled
             ? { ok: true, supabase: fake.client, userId: 'user-1', orgId: h.callerOrg, role: 'owner' }
@@ -155,11 +198,18 @@ beforeEach(() => {
 
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockRejectedValue(new Error('stop'));
+    // The default org's env, all set: none of it may reach another org.
     vi.stubEnv('RESEND_API_KEY', 're_palsu');
     vi.stubEnv('SAILENDRA_FROM_EMAIL', 'Pengirim Default <halo@default.test>');
+    vi.stubEnv('SALES_NOTIFY_EMAIL', 'sales@default.test');
+    vi.stubEnv('MEETING_NOTIFY_WHATSAPP', '620000000009');
+    vi.stubEnv('MEETING_NOTIFY_TEMPLATE', '');
+    vi.stubEnv('MEETING_NOTIFY_LANG', '');
+    vi.stubEnv('MEETING_DURATION_MIN', '50');
     vi.stubEnv('ZOOM_ACCOUNT_ID', 'acct-palsu');
     vi.stubEnv('ZOOM_CLIENT_ID', 'cid-palsu');
     vi.stubEnv('ZOOM_CLIENT_SECRET', 'secret-palsu');
+    vi.stubEnv('ZOOM_HOST_USER', '');
 
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2030-06-01T08:00:00+07:00'));
@@ -174,16 +224,35 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-const book = async (orgId: string) => JSON.parse(await scheduleMeeting(orgId, PHONE, SLOT, null));
+const book = async (orgId: string) =>
+    JSON.parse(await scheduleMeeting(orgId, PHONE, SLOT, null, { ...GENERIC_BUSINESS_PROFILE, ...PROFILES[orgId] }));
 const sendProposal = (orgId: string) => sendProposalEmail({ orgId, phoneNumber: PHONE, proposalId: 'p1' });
+const reservedDuration = () =>
+    (fake.rpcCalls.find((c) => c.name === 'reserve_meeting_slot')?.args as { p_duration_min: number }).p_duration_min;
+const zoomCheck = async (orgId: string, query = '') => {
+    h.callerOrg = orgId;
+    return zoomCheckGET(new Request(`http://localhost/api/meetings/zoom-check${query}`));
+};
 
 describe("a non-default org with every feature on and an empty config never uses the default org's env (KEA-7)", () => {
     it('books the meeting with "link menyusul": no Zoom room, no invite email, no sales WhatsApp', async () => {
         const out = await book(OTHER_ORG);
-        expect(out).toMatchObject({ ok: true, join_url: null, link_status: 'pending', sales_wa_notified: false });
+        expect(out).toMatchObject({
+            ok: true,
+            join_url: null,
+            link_status: 'pending',
+            customer_emailed: false,
+            sales_notified: false,
+            sales_wa_notified: false,
+        });
         expect(h.createZoomMeeting).not.toHaveBeenCalled();
-        expect(h.sendMeetingInvite).not.toHaveBeenCalled();
-        expect(h.notifySalesWhatsApp).not.toHaveBeenCalled();
+        expect(fake.rpcCalls.map((c) => c.name)).not.toContain('org_feature_secret');
+        expect(h.resendKeys).toEqual([]);
+        expect(h.resendSend).not.toHaveBeenCalled();
+        expect(h.getOrgWhatsAppCreds).not.toHaveBeenCalled();
+        expect(h.sendTemplateMessage).not.toHaveBeenCalled();
+        // The default length, not MEETING_DURATION_MIN.
+        expect(reservedDuration()).toBe(40);
     });
 
     it('saves the proposal as skipped: Resend is never called with the env key or sender', async () => {
@@ -197,30 +266,127 @@ describe("a non-default org with every feature on and an empty config never uses
     });
 
     it('zoom-check passes the zoom gate but never reaches Zoom', async () => {
-        h.callerOrg = OTHER_ORG;
-        const res = await zoomCheckGET(new Request('http://localhost/api/meetings/zoom-check?create=1'));
+        const res = await zoomCheck(OTHER_ORG, '?create=1');
         expect(res.status).toBe(200);
-        expect(await res.json()).toMatchObject({ config: { configComplete: false }, token: { attempted: false } });
+        const body = await res.json();
+        expect(body).toMatchObject({ config: { configComplete: false }, token: { attempted: false } });
+        expect(body.diagnosis).toContain('Pengaturan Zoom organisasi ini belum lengkap');
         expect(h.requireFeature).toHaveBeenCalledWith('zoom');
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it('an org without the zoom feature is refused by the gate', async () => {
-        h.callerOrg = 'cccccccc-0000-4000-8000-00000000000c';
-        const res = await zoomCheckGET(new Request('http://localhost/api/meetings/zoom-check'));
+        const res = await zoomCheck('cccccccc-0000-4000-8000-00000000000c');
         expect(res.status).toBe(403);
         expect(await res.json()).toEqual({ error: FEATURE_NOT_ENABLED_MESSAGE });
         expect(fetchMock).not.toHaveBeenCalled();
     });
+
+    it('a Zoom config without its Vault secret is not enough, even with the ZOOM_* env set', async () => {
+        rows = rows.map((r) => (r.org_id === OTHER_ORG && r.feature === 'zoom' ? { ...r, config: TENANT_CONFIG.zoom } : r));
+        const out = await book(OTHER_ORG);
+        expect(out).toMatchObject({ ok: true, join_url: null, link_status: 'pending' });
+        expect(fake.rpcCalls).toContainEqual({ name: 'org_feature_secret', args: { p_org: OTHER_ORG, p_feature: 'zoom' } });
+        expect(h.createZoomMeeting).not.toHaveBeenCalled();
+    });
+});
+
+describe('an org with its own settings uses them, and nothing of the default org', () => {
+    it('books with its Zoom account, emails from its sender to its sales, and tells its sales numbers', async () => {
+        const out = await book(TENANT_ORG);
+        expect(out).toMatchObject({
+            ok: true,
+            join_url: ZOOM_ROOM.joinUrl,
+            link_status: 'created',
+            customer_emailed: true,
+            sales_notified: true,
+            sales_wa_notified: true,
+        });
+        expect(reservedDuration()).toBe(60);
+
+        expect(fake.rpcCalls).toContainEqual({ name: 'org_feature_secret', args: { p_org: TENANT_ORG, p_feature: 'zoom' } });
+        expect(h.createZoomMeeting).toHaveBeenCalledWith(
+            { accountId: 'acct-cahaya', clientId: 'cid-cahaya', clientSecret: TENANT_SECRET, hostUser: 'host@cahaya.test', source: 'org' },
+            expect.objectContaining({ durationMin: 60 })
+        );
+
+        expect(h.resendKeys).toEqual(['re_palsu']);
+        expect(h.resendSend).toHaveBeenCalledTimes(1);
+        const email = h.resendSend.mock.calls[0][0];
+        expect(email).toMatchObject({
+            from: 'Tim Cahaya <halo@cahaya.test>',
+            replyTo: 'sales@cahaya.test',
+            to: ['sales@cahaya.test', 'budi@contoh.test'],
+        });
+        expect(email.html).toContain('>Cahaya Event · cahaya.test</p>');
+        // Unfolded (RFC 5545 folds long lines with CRLF + a space or tab).
+        const ics = (email.attachments[0].content as Buffer).toString('utf-8').replace(/\r\n[ \t]/g, '');
+        expect(ics).toContain('ORGANIZER;CN="Cahaya Event":MAILTO:sales@cahaya.test');
+        expect(ics).toContain('CN="Tim Cahaya Event":mailto:sales@cahaya.test');
+        expect(`${email.subject}\n${email.html}\n${ics}`.toLowerCase()).not.toContain('sailendra');
+
+        expect(h.getOrgWhatsAppCreds).toHaveBeenCalledWith(TENANT_ORG);
+        expect(h.sendTemplateMessage).toHaveBeenCalledTimes(1);
+        expect(h.sendTemplateMessage.mock.calls[0][1]).toMatchObject({
+            to: '620000000007',
+            templateName: 'cahaya_meeting',
+            language: 'id',
+        });
+    });
+
+    it('without sales emails the invite goes to the customer alone and sales_notified stays false', async () => {
+        rows = rows.map((r) =>
+            r.org_id === TENANT_ORG && r.feature === 'meetings' ? { ...r, config: { ...(TENANT_CONFIG.meetings as object), sales_emails: undefined } } : r
+        );
+        const out = await book(TENANT_ORG);
+        expect(out).toMatchObject({ ok: true, link_status: 'created', customer_emailed: true, sales_notified: false });
+        expect(h.resendSend.mock.calls[0][0].to).toEqual(['budi@contoh.test']);
+    });
+
+    it('zoom-check reports its own account (source org) and never a secret', async () => {
+        fetchMock.mockResolvedValue(new Response(JSON.stringify({ access_token: 'token-palsu' }), { status: 200 }));
+        const res = await zoomCheck(TENANT_ORG);
+        const text = await res.text();
+        expect(JSON.parse(text)).toMatchObject({
+            config: {
+                source: 'org',
+                accountId: { present: true, last4: 'haya' },
+                clientSecret: { present: true },
+                hostUser: 'host@cahaya.test',
+                configComplete: true,
+            },
+            token: { attempted: true, ok: true },
+        });
+        expect(text).not.toContain(TENANT_SECRET);
+        expect(text).not.toContain('token-palsu');
+        expect(String(fetchMock.mock.calls[0][0])).toContain('account_id=acct-cahaya');
+        expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(
+            `Basic ${Buffer.from(`cid-cahaya:${TENANT_SECRET}`).toString('base64')}`
+        );
+    });
 });
 
 describe('the default org with its seeded rows behaves as before', () => {
-    it('books with a Zoom room, the invite email and the sales WhatsApp', async () => {
+    it('books with the env Zoom account, the invite email and the sales WhatsApp', async () => {
         const out = await book(DEFAULT_ORG);
-        expect(out).toMatchObject({ ok: true, join_url: 'https://zoom.example/j/1', link_status: 'created' });
-        expect(h.createZoomMeeting).toHaveBeenCalledTimes(1);
-        expect(h.sendMeetingInvite).toHaveBeenCalledTimes(1);
-        expect(h.notifySalesWhatsApp).toHaveBeenCalledWith(DEFAULT_ORG, expect.objectContaining({ joinUrl: 'https://zoom.example/j/1' }));
+        expect(out).toMatchObject({ ok: true, join_url: ZOOM_ROOM.joinUrl, link_status: 'created', customer_emailed: true });
+        expect(reservedDuration()).toBe(50);
+        expect(h.createZoomMeeting).toHaveBeenCalledWith(
+            { accountId: 'acct-palsu', clientId: 'cid-palsu', clientSecret: 'secret-palsu', hostUser: 'me', source: 'env' },
+            expect.objectContaining({ durationMin: 50 })
+        );
+        expect(h.resendSend).toHaveBeenCalledTimes(1);
+        const email = h.resendSend.mock.calls[0][0];
+        expect(email).toMatchObject({ from: 'Pengirim Default <halo@default.test>', to: ['sales@default.test', 'budi@contoh.test'] });
+        expect(email).not.toHaveProperty('replyTo');
+        expect(email.html).toContain('>Sailendra Organizer · sailendra.co.id</p>');
+        expect(h.sendTemplateMessage).toHaveBeenCalledTimes(1);
+        expect(h.sendTemplateMessage.mock.calls[0][1]).toMatchObject({
+            to: '620000000009',
+            templateName: 'meeting_notify',
+            language: 'id',
+            variables: expect.arrayContaining([ZOOM_ROOM.joinUrl]),
+        });
     });
 
     it('emails the proposal from the env sender, with the same subject', async () => {
@@ -235,11 +401,34 @@ describe('the default org with its seeded rows behaves as before', () => {
         );
     });
 
-    it('zoom-check probes the env Zoom account', async () => {
-        h.callerOrg = DEFAULT_ORG;
-        await zoomCheckGET(new Request('http://localhost/api/meetings/zoom-check')).catch(() => undefined);
+    it('zoom-check probes the env Zoom account (source env) and never a secret', async () => {
+        const res = await zoomCheck(DEFAULT_ORG);
         expect(fetchMock).toHaveBeenCalled();
         expect(String(fetchMock.mock.calls[0][0])).toContain('account_id=acct-palsu');
+        const text = await res.text();
+        expect(JSON.parse(text)).toMatchObject({ config: { source: 'env', hostUser: 'me' } });
+        expect(text).not.toContain('secret-palsu');
+    });
+
+    it('zoom-check names the missing ZOOM_* var and points at Easypanel, without values', async () => {
+        vi.stubEnv('ZOOM_CLIENT_SECRET', ' ');
+        const res = await zoomCheck(DEFAULT_ORG, '?create=1');
+        const text = await res.text();
+        expect(JSON.parse(text)).toMatchObject({
+            config: {
+                source: 'env',
+                ZOOM_ACCOUNT_ID: { present: true },
+                ZOOM_CLIENT_ID: { present: true },
+                ZOOM_CLIENT_SECRET: { present: false },
+                ZOOM_HOST_USER: { present: false },
+                configComplete: false,
+            },
+            token: { attempted: false },
+        });
+        expect(JSON.parse(text).diagnosis).toContain('Easypanel');
+        expect(text).not.toContain('acct-palsu');
+        expect(text).not.toContain('cid-palsu');
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });
 
@@ -249,9 +438,9 @@ describe('the default org with one feature switched off stops using that env int
     it('email off: the booking still gets its Zoom room, but no invite email and no proposal email', async () => {
         switchOff(DEFAULT_ORG, 'email');
         const out = await book(DEFAULT_ORG);
-        expect(out).toMatchObject({ ok: true, join_url: 'https://zoom.example/j/1', link_status: 'created' });
+        expect(out).toMatchObject({ ok: true, join_url: ZOOM_ROOM.joinUrl, link_status: 'created', customer_emailed: false });
         expect(h.createZoomMeeting).toHaveBeenCalledTimes(1);
-        expect(h.sendMeetingInvite).not.toHaveBeenCalled();
+        expect(h.resendSend).not.toHaveBeenCalled();
 
         await expect(sendProposal(DEFAULT_ORG)).resolves.toMatchObject({
             ok: true,
@@ -267,7 +456,8 @@ describe('the default org with one feature switched off stops using that env int
         const out = await book(DEFAULT_ORG);
         expect(out).toMatchObject({ ok: true, join_url: null, link_status: 'pending' });
         expect(h.createZoomMeeting).not.toHaveBeenCalled();
-        expect(h.sendMeetingInvite).not.toHaveBeenCalled();
-        expect(h.notifySalesWhatsApp).toHaveBeenCalledWith(DEFAULT_ORG, expect.objectContaining({ joinUrl: null }));
+        expect(h.resendSend).not.toHaveBeenCalled();
+        expect(h.sendTemplateMessage).toHaveBeenCalledTimes(1);
+        expect(h.sendTemplateMessage.mock.calls[0][1].variables[3]).toBe('menyusul');
     });
 });

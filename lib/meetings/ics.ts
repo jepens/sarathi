@@ -1,5 +1,12 @@
 import { createEvent, type EventAttributes, type DateArray } from 'ics';
 
+// A CN parameter value (the org's business name, the customer's name): the ics
+// lib only quotes it, so a CR/LF could inject calendar lines and a quote is
+// invalid there (RFC 5545). Control characters and quotes become spaces.
+function cn(name: string): string {
+    return name.replace(/[\u0000-\u001f\u007f"]/g, ' ').trim();
+}
+
 // Build an iCalendar invitation (RFC 5545, METHOD:REQUEST) for the meeting.
 // Attached to the notification email; because it's a REQUEST with attendees,
 // Gmail/Outlook/Apple auto-surface it as a calendar invite the recipient can add
@@ -39,9 +46,9 @@ export function buildMeetingIcs(input: {
         status: 'CONFIRMED',
         busyStatus: 'BUSY',
         method: 'REQUEST',
-        organizer: input.organizer,
+        organizer: { name: cn(input.organizer.name), email: input.organizer.email },
         attendees: input.attendees.map((a) => ({
-            name: a.name,
+            name: a.name === undefined ? undefined : cn(a.name),
             email: a.email,
             rsvp: true,
             role: 'REQ-PARTICIPANT',

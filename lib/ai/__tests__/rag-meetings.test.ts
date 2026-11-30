@@ -61,13 +61,14 @@ vi.mock('@/lib/settings/app-settings', () => ({ getOpenAIApiKey: async () => 'sk
 import { generateRAGResponse } from '@/lib/ai/rag';
 
 type Message = { role: string; content: string };
-type Call = { tools: Array<{ function: { name: string } }>; messages: Message[] };
+type Call = { tools: Array<{ function: { name: string; description: string } }>; messages: Message[] };
 
-async function firstCall(orgId: string): Promise<{ tools: string[]; system: string }> {
+async function firstCall(orgId: string): Promise<{ tools: string[]; descriptions: string; system: string }> {
     await generateRAGResponse('halo, mau tanya paket', [], '6281112223', { orgId });
     const params = h.create.mock.calls[0][0] as Call;
     return {
         tools: params.tools.map((t) => t.function.name),
+        descriptions: params.tools.map((t) => t.function.description).join('\n'),
         system: params.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n'),
     };
 }
@@ -165,7 +166,71 @@ describe('a meeting tool called while the feature is off is refused at dispatch'
         await generateRAGResponse('jadwalkan meeting', [], '6281112223', { orgId: DEFAULT_ORG });
 
         expect(h.checkMeetingAvailability).toHaveBeenCalledWith(DEFAULT_ORG, '2030-06-04T14:00:00+07:00', '6281112223');
-        expect(h.scheduleMeeting).toHaveBeenCalledWith(DEFAULT_ORG, '6281112223', '2030-06-04T14:00:00+07:00', null);
+        // The org's Business Profile goes along (it signs the invite email).
+        expect(h.scheduleMeeting).toHaveBeenCalledWith(
+            DEFAULT_ORG,
+            '6281112223',
+            '2030-06-04T14:00:00+07:00',
+            null,
+            expect.objectContaining({ businessName: 'Event Organizer kami' })
+        );
+    });
+});
+
+describe('the meeting texts follow the zoom feature', () => {
+    // Today's meeting block, verbatim: with zoom on (the default org) it must not change.
+    const LEGACY_MEETING_BLOCK = `• check_meeting_availability — BEFORE proposing or confirming a meeting time,
+  call this with the specific datetime to make sure the slot is free (weekdays
+  only, 10:00–22:00 WIB, no clash with a 15-minute buffer, max 4/day, max 1
+  upcoming meeting per customer). If the result "available" is false, relay the
+  "reason" and offer another working-day time — NEVER confirm a slot you haven't
+  checked. If "customer_limit" is true, do NOT offer another time: remind the
+  customer of their existing meeting and say the team can reschedule it.
+
+• schedule_meeting — MEETING CONFIRMATION FLOW, follow IN ORDER:
+  1. IDENTITY FIRST: you MUST have the customer's NAME and COMPANY/INSTANSI on
+     file before scheduling. If either is missing, ask and save it via
+     save_lead_info — never schedule for an unidentified lead. (The tool will
+     refuse with ok:false if name/company are missing.)
+  2. Pin a specific WEEKDAY datetime (not "besok pagi"), then call
+     check_meeting_availability. If not available, offer another time and STOP.
+  3. If available, show a confirmation summary and WAIT for explicit agreement —
+     do NOT call schedule_meeting yet:
+
+     📅 Permintaan meeting online (Zoom):
+     • Nama / Perusahaan: [nama] / [perusahaan]
+     • Tanggal: [tanggal]
+     • Jam: [jam] WIB
+
+     Ask: "Kalau sudah benar, ketik 'Ya' / 'Setuju' ya kak — nanti saya buatkan link Zoom-nya."
+  4. ONLY after explicit confirmation (ya, oke, setuju, konfirmasi, betul, benar)
+     call schedule_meeting. If the customer says tidak/batal/salah/ubah, ask what
+     to change and re-summarise. Be patient — do NOT book prematurely.
+  5. Pass meeting_at as ISO 8601 WITH the +07:00 offset
+     (e.g. "2026-06-03T14:00:00+07:00") — a time without the offset books wrong.
+  6. When the result has a "join_url", SHARE that Zoom link in your reply together
+     with the date/time; add "undangan kalender dikirim ke email kakak" only when
+     the result's "customer_emailed" is true. The tool also emails the admin and
+     notifies the sales team on WhatsApp, and sets the lead stage to "scheduled".
+`;
+
+    it("zoom on (the default org's seeded rows): today's meeting block, byte for byte", async () => {
+        const { system, descriptions } = await firstCall(DEFAULT_ORG);
+        expect(system).toContain(LEGACY_MEETING_BLOCK);
+        expect(descriptions).toContain('auto-creates a Zoom link, and emails a calendar invite.');
+    });
+
+    it('zoom off (meetings on): no Zoom link is promised in the prompt or the tools', async () => {
+        h.features[OTHER_ORG] = { ...ALL_OFF, meetings: { enabled: true, config: {} } };
+        const { system, descriptions, tools } = await firstCall(OTHER_ORG);
+        expect(tools).toContain('schedule_meeting');
+        expect(system).toContain('schedule_meeting');
+        expect(system).not.toContain('Zoom');
+        expect(descriptions).not.toContain('Zoom');
+        expect(system).toContain('📅 Permintaan meeting online:\n');
+        expect(system).toContain("ya kak — nanti tim kami kirimkan link meeting-nya.\"");
+        expect(system).toContain('SHARE that meeting link in your reply');
+        expect(descriptions).toContain('the team sends the meeting link later.');
     });
 });
 

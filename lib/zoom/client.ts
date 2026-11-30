@@ -1,32 +1,20 @@
 // Zoom Server-to-Server OAuth client — creates a scheduled meeting from the
 // backend with no user interaction. Used by the AI schedule_meeting tool to
-// auto-provision a join link. Entirely OPTIONAL: getZoomConfig() returns null
-// when the ZOOM_* env vars are unset, and the caller falls back to a manual
-// "pending-link" placeholder.
+// auto-provision a join link. Entirely OPTIONAL: the caller resolves the org's
+// Zoom account first (resolveZoom in lib/settings/org-features.ts: the org's
+// own config plus its Vault secret, or until PR-12 the default org's ZOOM_*
+// env) and, without one, keeps a manual "pending-link" placeholder.
 //
 // Docs (via context7 /websites/developers_zoom_us):
 //   token : POST https://zoom.us/oauth/token?grant_type=account_credentials&account_id=…
 //           Authorization: Basic base64(clientId:clientSecret)   (1h TTL, no refresh)
 //   create: POST https://api.zoom.us/v2/users/{hostUser}/meetings  (scope meeting:write:admin)
 
-interface ZoomConfig {
+export interface ZoomConfig {
     accountId: string;
     clientId: string;
     clientSecret: string;
     hostUser: string;
-}
-
-export function getZoomConfig(): ZoomConfig | null {
-    const accountId = process.env.ZOOM_ACCOUNT_ID;
-    const clientId = process.env.ZOOM_CLIENT_ID;
-    const clientSecret = process.env.ZOOM_CLIENT_SECRET;
-    if (!accountId || !clientId || !clientSecret) return null;
-    return {
-        accountId,
-        clientId,
-        clientSecret,
-        hostUser: process.env.ZOOM_HOST_USER || 'me',
-    };
 }
 
 export interface ZoomMeeting {
@@ -36,13 +24,17 @@ export interface ZoomMeeting {
     startUrl: string | null;
 }
 
-// Cache the account access token in module scope (1h TTL). A single Next.js
-// server instance reuses it across bookings; we refresh 60s before expiry.
-let cachedToken: { token: string; expiresAt: number } | null = null;
+// Cache each Zoom account's access token in module scope (1h TTL), keyed by
+// account and app, so one org's token is never sent for another org's account.
+// A single Next.js server instance reuses it across bookings; we refresh 60s
+// before expiry.
+const tokenCache = new Map<string, { token: string; expiresAt: number }>();
 
 async function getAccessToken(cfg: ZoomConfig): Promise<string> {
-    if (cachedToken && cachedToken.expiresAt > Date.now()) {
-        return cachedToken.token;
+    const key = `${cfg.accountId}:${cfg.clientId}`;
+    const cached = tokenCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) {
+        return cached.token;
     }
     const url = `https://zoom.us/oauth/token?grant_type=account_credentials&account_id=${encodeURIComponent(cfg.accountId)}`;
     const basic = Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString('base64');
@@ -60,11 +52,11 @@ async function getAccessToken(cfg: ZoomConfig): Promise<string> {
     }
     const json = (await res.json()) as { access_token?: string; expires_in?: number };
     if (!json.access_token) throw new Error('Zoom token response had no access_token');
-    cachedToken = {
+    tokenCache.set(key, {
         token: json.access_token,
         expiresAt: Date.now() + (json.expires_in ?? 3600) * 1000 - 60_000,
-    };
-    return cachedToken.token;
+    });
+    return json.access_token;
 }
 
 // Convert a Date to Zoom's GMT start_time format "YYYY-MM-DDTHH:mm:ssZ".
@@ -72,16 +64,16 @@ function toZoomGmt(date: Date): string {
     return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
-export async function createZoomMeeting(input: {
-    topic: string;
-    start: Date;
-    durationMin: number;
-    timezone?: string;
-    agenda?: string | null;
-}): Promise<ZoomMeeting> {
-    const cfg = getZoomConfig();
-    if (!cfg) throw new Error('Zoom is not configured');
-
+export async function createZoomMeeting(
+    cfg: ZoomConfig,
+    input: {
+        topic: string;
+        start: Date;
+        durationMin: number;
+        timezone?: string;
+        agenda?: string | null;
+    },
+): Promise<ZoomMeeting> {
     const token = await getAccessToken(cfg);
     const res = await fetch(
         `https://api.zoom.us/v2/users/${encodeURIComponent(cfg.hostUser)}/meetings`,

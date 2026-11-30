@@ -373,6 +373,9 @@ export async function generateRAGResponse(
         // AI promises about them) follow the org's switches.
         const features = await getOrgFeatures(orgId);
         const meetingsEnabled = features.meetings.enabled;
+        // Without the zoom feature a booking gets no link of its own: the team
+        // sends one later, so the AI never promises a Zoom link.
+        const zoomEnabled = features.zoom.enabled;
 
         // Retrieval tuned for a small, curated knowledge base: a low threshold
         // + generous cap effectively injects the whole KB (no relevant chunk
@@ -511,18 +514,18 @@ ${meetingsEnabled ? `• check_meeting_availability — BEFORE proposing or conf
   3. If available, show a confirmation summary and WAIT for explicit agreement —
      do NOT call schedule_meeting yet:
 
-     📅 Permintaan meeting online (Zoom):
+     📅 Permintaan meeting online${zoomEnabled ? ' (Zoom)' : ''}:
      • Nama / Perusahaan: [nama] / [perusahaan]
      • Tanggal: [tanggal]
      • Jam: [jam] WIB
 
-     Ask: "Kalau sudah benar, ketik 'Ya' / 'Setuju' ya kak — nanti saya buatkan link Zoom-nya."
+     Ask: "Kalau sudah benar, ketik 'Ya' / 'Setuju' ya kak — ${zoomEnabled ? 'nanti saya buatkan link Zoom-nya' : 'nanti tim kami kirimkan link meeting-nya'}."
   4. ONLY after explicit confirmation (ya, oke, setuju, konfirmasi, betul, benar)
      call schedule_meeting. If the customer says tidak/batal/salah/ubah, ask what
      to change and re-summarise. Be patient — do NOT book prematurely.
   5. Pass meeting_at as ISO 8601 WITH the +07:00 offset
      (e.g. "2026-06-03T14:00:00+07:00") — a time without the offset books wrong.
-  6. When the result has a "join_url", SHARE that Zoom link in your reply together
+  6. When the result has a "join_url", SHARE that ${zoomEnabled ? 'Zoom' : 'meeting'} link in your reply together
      with the date/time; add "undangan kalender dikirim ke email kakak" only when
      the result's "customer_emailed" is true. The tool also emails the admin and
      notifies the sales team on WhatsApp, and sets the lead stage to "scheduled".
@@ -636,7 +639,7 @@ ${wrapUntrustedContext(contextText)}
             'handoff_to_human',
         ]);
         const meetingTools = new Set(['check_meeting_availability', 'schedule_meeting']);
-        const tools = buildTools(profile).filter(
+        const tools = buildTools(profile, { zoom: zoomEnabled }).filter(
             (t) =>
                 t.type !== 'function' ||
                 ((phoneNumber || !phoneScopedTools.has(t.function.name)) &&
@@ -789,7 +792,8 @@ ${wrapUntrustedContext(contextText)}
                             orgId,
                             phoneNumber,
                             functionArgs.meeting_at,
-                            functionArgs.notes ?? null
+                            functionArgs.notes ?? null,
+                            profile
                         );
                         try {
                             toolOk = JSON.parse(toolResult).ok !== false;
