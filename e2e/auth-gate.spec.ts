@@ -24,4 +24,19 @@ test.describe('Auth gate (proxy)', () => {
         await page.goto('/signup');
         await expect(page).toHaveURL(/\/login$/);
     });
+
+    // /auth/* is public in the proxy; the set-password page checks the
+    // session itself.
+    test('redirects /auth/set-password to /login when signed out', async ({ page }) => {
+        await page.goto('/auth/set-password');
+        await expect(page).toHaveURL(/\/login$/);
+    });
+
+    test('/auth/confirm without a token lands on /login with the link error', async ({ page }) => {
+        await page.goto('/auth/confirm');
+        await expect(page).toHaveURL(/\/login\?error=confirm$/);
+        await expect(
+            page.getByText('Link tidak valid, sudah dipakai, atau sudah kedaluwarsa.', { exact: false }),
+        ).toBeVisible();
+    });
 });

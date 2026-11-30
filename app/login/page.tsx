@@ -9,7 +9,7 @@ export default async function LoginPage({
     const { error } = await searchParams;
     const initialError =
         error === 'confirm'
-            ? 'Link konfirmasi tidak valid atau sudah dipakai. Coba masuk, atau daftar ulang.'
+            ? 'Link tidak valid, sudah dipakai, atau sudah kedaluwarsa. Minta link baru lewat "Lupa password?", atau hubungi tim Sarathi.'
             : null;
 
     return (

@@ -2,6 +2,13 @@
 -- when the platform provisions it with app_metadata.org_id; never an automatic
 -- seat in the seed org, never a self-chosen org via user_metadata, never a new
 -- org minted at sign-up.
+--
+-- Note (task 3.1): these fixtures put app_metadata into the INSERT itself. The
+-- GoTrue Admin API does not: createUser inserts the auth.users row with only
+-- {provider, providers} and writes the caller's app_metadata in a later UPDATE,
+-- and inviteUserByEmail can only set user_metadata. So a user made through the
+-- Admin API never gets a membership from this trigger. scripts/tenant-provision.mjs
+-- inserts the owner membership itself, with the service role.
 begin;
 select plan(11);
 
