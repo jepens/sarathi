@@ -23,6 +23,7 @@ import {
     getOrgFeatures,
     listOrgsWithFeature,
     resetOrgFeaturesCache,
+    resolveSender,
 } from '@/lib/settings/org-features';
 
 type Row = { org_id: string; feature: string; enabled: boolean; config: unknown };
@@ -209,5 +210,41 @@ describe('envFallbackAllowed (transitional, KEA-7)', () => {
     it('the default org with a feature switched off does not use its env either', async () => {
         rows = rows.map((r) => (r.feature === 'email' ? { ...r, enabled: false } : r));
         await expect(envFallbackAllowed(DEFAULT_ORG, 'email')).resolves.toBe(false);
+    });
+});
+
+describe('resolveSender (the env part transitional, KEA-7)', () => {
+    const ENV_FROM = 'Pengirim Default <halo@default.test>';
+    const TENANT = { from: 'Tim Contoh <tim@mail.contoh.test>', reply_to: 'sales@contoh.test' };
+
+    beforeEach(() => vi.stubEnv('SAILENDRA_FROM_EMAIL', ENV_FROM));
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('email off: no sender, even for the default org with the env set', async () => {
+        rows = rows.map((r) => (r.feature === 'email' ? { ...r, enabled: false } : r));
+        await expect(resolveSender(DEFAULT_ORG)).resolves.toBeNull();
+        rows = [{ org_id: OTHER_ORG, feature: 'email', enabled: false, config: TENANT }];
+        await expect(resolveSender(OTHER_ORG)).resolves.toBeNull();
+    });
+
+    it("the org's own from, with its reply_to", async () => {
+        rows = [{ org_id: OTHER_ORG, feature: 'email', enabled: true, config: TENANT }];
+        await expect(resolveSender(OTHER_ORG)).resolves.toEqual({ from: TENANT.from, replyTo: TENANT.reply_to });
+    });
+
+    it('the default org without a from: the env sender and no reply-to, as before', async () => {
+        await expect(resolveSender(DEFAULT_ORG)).resolves.toStrictEqual({ from: ENV_FROM });
+        vi.stubEnv('SAILENDRA_FROM_EMAIL', '');
+        await expect(resolveSender(DEFAULT_ORG)).resolves.toBeNull();
+    });
+
+    it('the default org with its own from no longer uses the env', async () => {
+        rows = rows.map((r) => (r.feature === 'email' ? { ...r, config: { from: TENANT.from } } : r));
+        await expect(resolveSender(DEFAULT_ORG)).resolves.toEqual({ from: TENANT.from });
+    });
+
+    it('another org with email on and an empty config gets no sender, even with the env set', async () => {
+        rows = [{ org_id: OTHER_ORG, feature: 'email', enabled: true, config: {} }];
+        await expect(resolveSender(OTHER_ORG)).resolves.toBeNull();
     });
 });

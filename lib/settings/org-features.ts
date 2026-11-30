@@ -159,3 +159,19 @@ export async function envFallbackAllowed(orgId: string, key: OrgFeatureKey): Pro
     if (!svc) return false;
     return orgId === (await getDefaultOrgId(svc));
 }
+
+/**
+ * The Resend sender of the org's emails (proposals), or null when it has none
+ * and the email is skipped. Email off: null. The org's own `from` (with its
+ * `reply_to`) comes first. Without it, transitionally, the default org falls
+ * back to SAILENDRA_FROM_EMAIL with no reply-to, exactly as before (that env
+ * part is deleted in PR-12); every other org gets null (KEA-7).
+ */
+export async function resolveSender(orgId: string): Promise<{ from: string; replyTo?: string } | null> {
+    const email = await getOrgFeature(orgId, 'email');
+    if (!email.enabled) return null;
+    if (email.config?.from) return { from: email.config.from, replyTo: email.config.reply_to };
+    const envFrom = process.env.SAILENDRA_FROM_EMAIL;
+    if (envFrom && (await envFallbackAllowed(orgId, 'email'))) return { from: envFrom };
+    return null;
+}

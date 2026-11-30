@@ -3,14 +3,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     NOTE_PROBLEM,
-    PROPOSALS_TENANT_READY,
     SECRET_PHASES,
     TO_PROBLEM,
     WRITE_PHASES,
     configPathProblem,
     emailSender,
     emailTestMessage,
-    enableRefusal,
     featureLine,
     maskDigits,
     offboardRefusal,
@@ -294,21 +292,10 @@ describe('planSet', () => {
         );
     });
 
-    it('keeps proposals off for a tenant until PR-5', () => {
-        expect(PROPOSALS_TENANT_READY).toBe(false);
+    it('switches proposals on for a tenant (proposals per org, PR-5)', () => {
         const tenant = planSet({ ...base, feature: 'proposals', row: null, config: { ref_prefix: 'IJK' }, enable: true });
-        expect(tenant.refusal).toMatch(/^REFUSED: proposals cannot be ON for an org other than the default one yet/);
-        expect(tenant.next).toBeNull();
-        // An already-ON row stays refused unless it is switched off.
-        const onRow = row('proposals', { enabled: true });
-        expect(planSet({ ...base, feature: 'proposals', row: onRow, config: undefined, note: 'x' }).refusal).not.toBeNull();
-        expect(planSet({ ...base, feature: 'proposals', row: onRow, config: undefined, disable: true }).refusal).toBeNull();
-        // Its config can be saved switched off, and the default org is not concerned.
-        expect(planSet({ ...base, feature: 'proposals', row: null, config: { ref_prefix: 'IJK' } }).refusal).toBeNull();
-        expect(planSet({ ...base, feature: 'proposals', row: null, config: {}, enable: true, isDefaultOrg: true }).refusal).toBeNull();
-        // PR-5 flips the constant.
-        expect(enableRefusal({ feature: 'proposals', enabled: true, isDefaultOrg: false }, true)).toBeNull();
-        expect(enableRefusal({ feature: 'email', enabled: true, isDefaultOrg: false })).toBeNull();
+        expect(tenant.refusal).toBeNull();
+        expect(tenant.next).toEqual({ enabled: true, config: { ref_prefix: 'IJK' }, note: '' });
     });
 });
 

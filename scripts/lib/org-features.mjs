@@ -16,14 +16,6 @@ import { secretProblem } from './wa-provision.mjs';
  *   updated_at: string }} FeatureRow
  */
 
-/**
- * May proposals be switched on for an org other than the default one? Not
- * yet: the proposal email and the legacy PDF path still carry Sailendra's
- * identity (sender, subject, signature; PR #79), so a tenant's customers would
- * get a Sailendra proposal. PR-5 (proposals per org) flips this to true.
- */
-export const PROPOSALS_TENANT_READY = false;
-
 export const PHASES = ['status', 'set', 'zoom-secret', 'zoom-test', 'email-test', 'offboard'];
 /** Phases that take a secret typed by a human: never through Claude. */
 export const SECRET_PHASES = new Set(['zoom-secret']);
@@ -290,21 +282,6 @@ export function ownNumberProblems(key, config, displayPhone) {
 }
 
 /**
- * Why the feature may not be ON for this org, or null: proposals stays off for
- * every org but the default one until PR-5 (PROPOSALS_TENANT_READY).
- * @param {{ feature: string, enabled: boolean, isDefaultOrg: boolean }} s
- * @param {boolean} [ready]
- */
-export function enableRefusal(s, ready = PROPOSALS_TENANT_READY) {
-    if (s.feature !== 'proposals' || !s.enabled || s.isDefaultOrg || ready) return null;
-    return (
-        'REFUSED: proposals cannot be ON for an org other than the default one yet: the proposal email and its PDF ' +
-        "still carry Sailendra's identity until PR-5 (PROPOSALS_TENANT_READY in scripts/lib/org-features.mjs). " +
-        'Save its config switched off (without --enable, or with --disable) and switch it on after PR-5 is deployed.'
-    );
-}
-
-/**
  * What `set` does, from the row it read: the dry-run lines (old → new, values
  * masked), the validation, and the row to write. `config` undefined keeps the
  * row's config (--enable/--disable/--note only). A refusal writes nothing.
@@ -370,8 +347,7 @@ export function planSet(s) {
         };
     }
     lines.push(`Check: valid; ${completeness(s.feature, next.config, old?.secret_id != null, s.isDefaultOrg)}`);
-    const refusal = enableRefusal({ feature: s.feature, enabled: next.enabled, isDefaultOrg: s.isDefaultOrg });
-    return { refusal, changed, lines, next: refusal ? null : next };
+    return { refusal: null, changed, lines, next };
 }
 
 /**

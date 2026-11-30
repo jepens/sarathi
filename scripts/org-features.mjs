@@ -42,8 +42,6 @@
 //     so it cannot run through a pipe, CI or an AI agent (the owner runs it);
 //   * a config file inside a git working tree is refused (it holds emails
 //     and numbers), and its content is never echoed;
-//   * proposals stays off for every org but the default one until PR-5
-//     (PROPOSALS_TENANT_READY in scripts/lib/org-features.mjs);
 //   * nothing secret is printed; every output line goes through scrub()
 //     (addresses masked, URL query strings and token-like runs redacted) and
 //     config values also mask numbers.

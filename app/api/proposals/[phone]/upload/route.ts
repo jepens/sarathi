@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { generateProposalRef } from '@/lib/proposals/ref';
 import { accessDeniedResponse, requireFeature } from '@/lib/settings/org-context';
+import { getOrgFeature } from '@/lib/settings/org-features';
 import { proposalObjectKey } from '@/lib/storage/object-paths';
 
 // POST /api/proposals/[phone]/upload
@@ -106,8 +107,10 @@ export async function POST(
     }
 
     // Insert the proposal row. We don't mark sent_at yet — the admin still
-    // needs to click "Send" in the dialog after previewing.
-    const proposalRef = generateProposalRef(phone, new Date());
+    // needs to click "Send" in the dialog after previewing. The ref carries the
+    // org's prefix (proposals.ref_prefix; PRP when it has none).
+    const proposals = await getOrgFeature(orgId, 'proposals');
+    const proposalRef = generateProposalRef(phone, new Date(), proposals.config?.ref_prefix);
     const { data: inserted, error: insertErr } = await supabase
         .from('proposals')
         .insert({
