@@ -22,7 +22,7 @@ const STEP_DEFS = [
         key: 'profile',
         title: 'Lengkapi Profil Bisnis',
         desc: 'Nama bisnis, nama asisten, dan nomor hand-off — dipakai bot saat menyapa klien & meneruskan ke tim Anda.',
-        href: '/dashboard/settings',
+        href: '/dashboard/settings?tab=business',
         cta: 'Buka Profil',
     },
     {
@@ -30,7 +30,7 @@ const STEP_DEFS = [
         title: 'Hubungkan WhatsApp',
         // Every org's number is connected by the Sarathi team (2.2d).
         desc: 'Nomor WhatsApp organisasi Anda dihubungkan oleh tim Sarathi. Hubungi tim Sarathi bila belum aktif.',
-        href: '/dashboard/settings',
+        href: '/dashboard/settings?tab=whatsapp',
         cta: 'Lihat status',
     },
     {

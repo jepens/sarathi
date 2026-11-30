@@ -43,19 +43,19 @@ type NavItem = {
 // Single source of truth for the nav — consumed by both the desktop rail and the
 // mobile drawer so the two can never drift apart.
 const NAV_ITEMS: NavItem[] = [
-    { href: "/dashboard", label: "Overview", icon: Home },
+    { href: "/dashboard", label: "Beranda", icon: Home },
     { href: "/dashboard/knowledge", label: "Knowledge Base", icon: BookOpen },
     { href: "/dashboard/products", label: "Paket Acara", icon: ShoppingBag },
     { href: "/dashboard/orders", label: "Bookings", icon: ClipboardList },
     { href: "/dashboard/pipeline", label: "Pipeline", icon: Kanban },
     { href: "/dashboard/followup", label: "Follow-up", icon: ListChecks },
-    { href: "/dashboard/calendar", label: "Calendar", icon: Calendar },
+    { href: "/dashboard/calendar", label: "Kalender", icon: Calendar },
     { href: "/dashboard/reports", label: "Laporan", icon: BarChart3 },
     { href: "/dashboard/chat", label: "AI Chat", icon: MessageSquare },
     { href: "/dashboard/chats", label: "WhatsApp Inbox", icon: MessageCircle, match: "startsWith" },
-    { href: "/dashboard/contacts", label: "Contacts", icon: Users, match: "startsWith" },
+    { href: "/dashboard/contacts", label: "Kontak", icon: Users, match: "startsWith" },
     { href: "/dashboard/vendors", label: "Vendors", icon: Building2, match: "startsWith" },
-    { href: "/dashboard/settings", label: "Settings", icon: Settings },
+    { href: "/dashboard/settings", label: "Pengaturan", icon: Settings },
 ]
 
 // Persisted like shadcn/ui's sidebar: a cookie so the choice survives reloads and,
@@ -200,7 +200,7 @@ export function SidebarNav({
                 <ModeToggle collapsed={collapsed} />
                 <Button
                     variant="ghost"
-                    title={collapsed ? "Logout" : undefined}
+                    title={collapsed ? "Keluar" : undefined}
                     className={cn(
                         "w-full gap-2 text-red-500 hover:bg-red-500/10 hover:text-red-600 dark:hover:bg-red-950/40",
                         collapsed ? "justify-center px-0" : "justify-start"
@@ -208,7 +208,7 @@ export function SidebarNav({
                     onClick={handleLogout}
                 >
                     <LogOut className="size-4 shrink-0" />
-                    {!collapsed && "Logout"}
+                    {!collapsed && "Keluar"}
                 </Button>
             </div>
         </div>

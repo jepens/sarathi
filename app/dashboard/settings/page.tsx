@@ -11,7 +11,15 @@ import { QuickRepliesEditor } from "./components/QuickRepliesEditor";
 import { LabelsEditor } from "./components/LabelsEditor";
 import { ThemeSettings } from "./components/ThemeSettings";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ tab?: string | string[] }>;
+}) {
+    // ?tab=<value> opens that tab (links from the checklist and the banners);
+    // SettingsTabs falls back to Profil Bisnis for anything else.
+    const { tab } = await searchParams;
+
     // Same cached org context the dashboard layout resolved (one lookup per
     // render). Non-members still see the page, with generic defaults.
     const access = await requireOrgContext();
@@ -30,14 +38,15 @@ export default async function SettingsPage() {
     return (
         <div className="space-y-4 sm:space-y-6">
             <div>
-                <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Settings</h2>
-                <p className="text-muted-foreground">Manage your application settings.</p>
+                <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Pengaturan</h2>
+                <p className="text-muted-foreground">Atur profil bisnis, WhatsApp, dan asisten AI Anda.</p>
             </div>
 
             {/* Knowledge Coverage Summary */}
             <KnowledgeCoverageSummary />
 
             <SettingsTabs
+                initialTab={typeof tab === 'string' ? tab : undefined}
                 businessProfileTab={<BusinessProfileEditor initial={businessProfile} />}
                 whatsappTab={
                     <WhatsAppCredentials connected={waConnected} />
@@ -45,21 +54,11 @@ export default async function SettingsPage() {
                 quickRepliesTab={<QuickRepliesEditor />}
                 labelsTab={<LabelsEditor />}
                 appearanceTab={<ThemeSettings />}
-                aiTab={
-                    <div className="p-4 text-center text-muted-foreground">
-                        AI configuration is managed via environment variables (.env)
-                    </div>
-                }
-                shippingTab={
-                    <div className="p-4 text-center text-muted-foreground">
-                        Shipping configuration is managed via environment variables (.env)
-                    </div>
-                }
                 systemMessageTab={<SystemMessageEditor profile={businessProfile} meetings={isDefault} />}
             />
 
             {/* Test Chat Preview */}
-            <TestChatPreview />
+            <TestChatPreview meetings={isDefault} />
         </div>
     );
 }

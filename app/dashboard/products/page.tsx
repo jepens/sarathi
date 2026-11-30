@@ -68,7 +68,7 @@ export default function ProductsPage() {
                 <div className="space-y-1">
                     <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Paket Acara</h1>
                     <p className="text-muted-foreground">
-                        Kelola katalog paket acara dan layanan EO Anda.
+                        Daftar produk, paket, dan layanan yang ditawarkan asisten AI ke pelanggan.
                     </p>
                 </div>
                 <Button onClick={handleAddProduct}>

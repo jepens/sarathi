@@ -18,6 +18,8 @@ export const runtime = 'nodejs';
 
 const FILE_TYPE = 'text/markdown';
 const MAX_CONTENT = 100_000; // ~100 KB of text — generous for a curated doc
+// What the editor's toast shows when a save fails; the cause is logged here.
+const SAVE_FAILED = 'Gagal menyimpan dokumen. Silakan coba lagi.';
 
 export async function GET(request: Request) {
     const access = await requireOrgContext();
@@ -86,7 +88,7 @@ export async function POST(request: Request) {
             embeddings.push(await generateEmbedding(chunks[i]));
         } catch (e) {
             console.error('Embedding failed for chunk', i, e);
-            return NextResponse.json({ error: 'Gagal membuat embedding' }, { status: 500 });
+            return NextResponse.json({ error: 'Gagal memproses dokumen. Silakan coba lagi.' }, { status: 500 });
         }
     }
 
@@ -95,7 +97,8 @@ export async function POST(request: Request) {
         .from('kb_sources')
         .upsert({ org_id: orgId, title, content, created_by: access.userId, updated_at: new Date().toISOString() }, { onConflict: 'org_id,title' });
     if (upsertErr) {
-        return NextResponse.json({ error: `Gagal menyimpan sumber: ${upsertErr.message}` }, { status: 500 });
+        console.error('Upsert kb_sources failed', upsertErr);
+        return NextResponse.json({ error: SAVE_FAILED }, { status: 500 });
     }
 
     // 2. Replace derived chunks: remove old ones for this title, then insert
@@ -106,7 +109,8 @@ export async function POST(request: Request) {
         .eq('org_id', orgId)
         .eq('metadata->>source', title);
     if (delErr) {
-        return NextResponse.json({ error: `Gagal membersihkan chunk lama: ${delErr.message}` }, { status: 500 });
+        console.error('Delete old chunks failed', delErr);
+        return NextResponse.json({ error: SAVE_FAILED }, { status: 500 });
     }
 
     const nowIso = new Date().toISOString();
@@ -127,7 +131,7 @@ export async function POST(request: Request) {
     const { error: insErr } = await supabase.from('documents').insert(rows);
     if (insErr) {
         console.error('Insert chunks failed', insErr);
-        return NextResponse.json({ error: `Gagal menyimpan chunk: ${insErr.message}` }, { status: 500 });
+        return NextResponse.json({ error: SAVE_FAILED }, { status: 500 });
     }
 
     return NextResponse.json({ ok: true, title, chunks: chunks.length });

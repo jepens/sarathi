@@ -217,7 +217,7 @@ export function ImportLeadsDialog({ open, onOpenChange, onSuccess }: ImportLeads
                             <Upload className="h-6 w-6 text-muted-foreground" />
                             <span className="text-sm font-medium">Pilih file CSV</span>
                             <span className="text-xs text-muted-foreground">
-                                Kolom akan dicocokkan otomatis; bisa kamu sesuaikan setelahnya.
+                                Kolom akan dicocokkan otomatis; bisa Anda sesuaikan setelahnya.
                             </span>
                             <input
                                 ref={fileInputRef}

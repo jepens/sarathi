@@ -7,11 +7,10 @@ import { DocumentList } from '@/components/dashboard/DocumentList';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { IntegrationInfoBanner } from '@/components/dashboard/IntegrationInfoBanner';
-import { FileText, Database, Zap, Loader2, PenLine } from 'lucide-react';
+import { FileText, Loader2, PenLine } from 'lucide-react';
 
 interface DocumentStats {
     total: number;
-    total_chunks: number;
 }
 
 interface Document {
@@ -24,7 +23,7 @@ interface Document {
 
 export default function KnowledgePage() {
     const [documents, setDocuments] = useState<Document[]>([]);
-    const [stats, setStats] = useState<DocumentStats>({ total: 0, total_chunks: 0 });
+    const [stats, setStats] = useState<DocumentStats>({ total: 0 });
     const [loading, setLoading] = useState(true);
 
     const fetchDocuments = async () => {
@@ -34,10 +33,7 @@ export default function KnowledgePage() {
 
             const data = await response.json();
             setDocuments(data.documents || []);
-            setStats({
-                total: data.total || 0,
-                total_chunks: data.total_chunks || 0,
-            });
+            setStats({ total: data.total || 0 });
         } catch (error) {
             console.error('Error fetching documents:', error);
         } finally {
@@ -53,15 +49,13 @@ export default function KnowledgePage() {
         fetchDocuments();
     };
 
-    const aiReadiness = stats.total > 0 ? 100 : 0;
-
     return (
         <div className="space-y-4 sm:space-y-8">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="space-y-1">
                     <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Knowledge Base</h1>
                     <p className="text-muted-foreground">
-                        Manage your business data and AI knowledge sources.
+                        Dokumen yang dipakai asisten AI untuk menjawab pelanggan.
                     </p>
                 </div>
                 <Link href="/dashboard/knowledge/editor" className="w-full sm:w-auto">
@@ -78,57 +72,14 @@ export default function KnowledgePage() {
             <div className="grid gap-4 md:grid-cols-3">
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Total Documents</CardTitle>
+                        <CardTitle className="text-sm font-medium">Dokumen</CardTitle>
                         <FileText className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
                         {loading ? (
                             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                         ) : (
-                            <>
-                                <div className="text-2xl font-bold">{stats.total}</div>
-                                <p className="text-xs text-muted-foreground">
-                                    {stats.total_chunks} total chunks
-                                </p>
-                            </>
-                        )}
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Vector Index</CardTitle>
-                        <Database className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        {loading ? (
-                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                        ) : (
-                            <>
-                                <div className="text-2xl font-bold">
-                                    {stats.total_chunks > 0 ? 'Synced' : 'Empty'}
-                                </div>
-                                <p className="text-xs text-muted-foreground">
-                                    {stats.total_chunks} vectors indexed
-                                </p>
-                            </>
-                        )}
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">AI Readiness</CardTitle>
-                        <Zap className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        {loading ? (
-                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                        ) : (
-                            <>
-                                <div className="text-2xl font-bold">{aiReadiness}%</div>
-                                <p className="text-xs text-muted-foreground">
-                                    {aiReadiness === 100 ? 'Ready to answer' : 'Upload documents to start'}
-                                </p>
-                            </>
+                            <div className="text-2xl font-bold">{stats.total}</div>
                         )}
                     </CardContent>
                 </Card>
@@ -136,12 +87,12 @@ export default function KnowledgePage() {
 
             <div className="grid gap-4 sm:gap-8 md:grid-cols-2">
                 <div className="space-y-4">
-                    <h2 className="text-xl font-semibold">Upload New Data</h2>
+                    <h2 className="text-xl font-semibold">Unggah dokumen</h2>
                     <UploadZone onUploadComplete={handleUploadComplete} />
                 </div>
 
                 <div className="space-y-4">
-                    <h2 className="text-xl font-semibold">Your Documents</h2>
+                    <h2 className="text-xl font-semibold">Dokumen Anda</h2>
                     {loading ? (
                         <div className="flex items-center justify-center p-8">
                             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />

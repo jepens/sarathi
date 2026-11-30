@@ -69,7 +69,7 @@ export function LoginForm({ initialError }: { initialError?: string | null }) {
                 <Input
                     id="email"
                     type="email"
-                    placeholder="kamu@bisnis.co.id"
+                    placeholder="nama@bisnis.co.id"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     autoComplete="email"

@@ -539,7 +539,11 @@ export function ContactList() {
                         </div>
                     </>
                 ) : filteredContacts.length === 0 ? (
-                    <div className="p-8 text-center text-muted-foreground">No contacts found</div>
+                    <div className="p-8 text-center text-muted-foreground">
+                        {contacts.length === 0
+                            ? 'Belum ada kontak. Kontak tercatat otomatis saat pelanggan mengirim pesan.'
+                            : 'Tidak ada kontak yang cocok. Coba kata lain atau hapus filter.'}
+                    </div>
                 ) : (
                     <>
                         {/* Desktop: full table */}
@@ -776,7 +780,7 @@ export function ContactList() {
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2"><Store className="h-5 w-5" /> Simpan ke Vendor Management</DialogTitle>
                         <DialogDescription>
-                            Salin kontak ini ke direktori vendor. Riwayat chat tetap ada di Contacts.
+                            Salin kontak ini ke direktori vendor. Riwayat chat tetap ada di Kontak.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-3 py-2">

@@ -176,7 +176,8 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                 <div className="relative">
                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-[var(--wa-text-muted)]" />
                     <Input
-                        placeholder="Search or start new chat"
+                        placeholder="Cari nama atau nomor"
+                        aria-label="Cari nama atau nomor"
                         className="pl-10 bg-[var(--wa-search)] border-none focus-visible:ring-1 rounded-lg text-[var(--wa-text)] placeholder:text-[var(--wa-text-muted)]"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
@@ -234,7 +235,11 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                         ))}
                     </div>
                 ) : filteredChats.length === 0 ? (
-                    <div className="p-4 text-center text-sm text-muted-foreground">No chats found</div>
+                    <div className="p-4 text-center text-sm text-muted-foreground">
+                        {chats.length === 0
+                            ? 'Belum ada chat. Pesan pelanggan ke nomor WhatsApp bisnis Anda akan muncul di sini.'
+                            : 'Tidak ada chat yang cocok.'}
+                    </div>
                 ) : (
                     <div>
                         {filteredChats.map((chat) => {
@@ -279,7 +284,7 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                                         <span className="flex shrink-0 items-center gap-1">
                                             {isWindowExpired(chat.last_inbound_at) && (
                                                 <span
-                                                    title="Lebih dari 24 jam sejak pesan terakhir customer. Balasan biasa akan ditolak Meta (kode 131047) — pakai template message."
+                                                    title="Sudah lebih dari 24 jam sejak pesan terakhir pelanggan, jadi balasan biasa tidak bisa dikirim. Kirim pesan template."
                                                     className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 px-1.5 py-0.5 text-[10px] font-medium leading-none dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30"
                                                 >
                                                     <Clock className="h-2.5 w-2.5" />

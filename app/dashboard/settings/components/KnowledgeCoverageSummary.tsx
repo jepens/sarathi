@@ -75,8 +75,8 @@ export function KnowledgeCoverageSummary() {
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>Knowledge Coverage</CardTitle>
-                    <CardDescription>AI context overview</CardDescription>
+                    <CardTitle>Yang diketahui asisten</CardTitle>
+                    <CardDescription>Data yang dipakai asisten untuk menjawab pelanggan.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex items-center justify-center py-8">
                     <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -90,9 +90,9 @@ export function KnowledgeCoverageSummary() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Knowledge Coverage</CardTitle>
+                <CardTitle>Yang diketahui asisten</CardTitle>
                 <CardDescription>
-                    Overview of data available to AI for answering questions
+                    Data yang dipakai asisten untuk menjawab pelanggan.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -101,14 +101,14 @@ export function KnowledgeCoverageSummary() {
                     <div className="bg-muted/50 border rounded-lg p-4">
                         <div className="flex items-center gap-2 mb-2">
                             <FileText className="h-4 w-4 text-blue-400" />
-                            <span className="text-sm text-muted-foreground">Documents</span>
+                            <span className="text-sm text-muted-foreground">Dokumen</span>
                         </div>
                         <p className="text-2xl font-bold">{summary.totalDocuments}</p>
                     </div>
                     <div className="bg-muted/50 border rounded-lg p-4">
                         <div className="flex items-center gap-2 mb-2">
                             <Package className="h-4 w-4 text-green-400" />
-                            <span className="text-sm text-muted-foreground">Products</span>
+                            <span className="text-sm text-muted-foreground">Produk</span>
                         </div>
                         <p className="text-2xl font-bold">{summary.totalProducts}</p>
                     </div>
@@ -117,7 +117,7 @@ export function KnowledgeCoverageSummary() {
                 {/* Topics & Categories */}
                 {summary.documentTopics.length > 0 && (
                     <div>
-                        <p className="text-sm font-medium mb-2">Document Topics:</p>
+                        <p className="text-sm font-medium mb-2">Topik dokumen:</p>
                         <div className="flex flex-wrap gap-2">
                             {summary.documentTopics.map((topic, i) => (
                                 <Badge key={i} variant="secondary">
@@ -130,7 +130,7 @@ export function KnowledgeCoverageSummary() {
 
                 {summary.productCategories.length > 0 && (
                     <div>
-                        <p className="text-sm font-medium mb-2">Available Products:</p>
+                        <p className="text-sm font-medium mb-2">Produk tersedia:</p>
                         <div className="flex flex-wrap gap-2">
                             {summary.productCategories.map((cat, i) => (
                                 <Badge key={i} variant="outline" className="border-green-500/30 text-green-400">
@@ -146,7 +146,7 @@ export function KnowledgeCoverageSummary() {
                     <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 space-y-2">
                         <div className="flex items-center gap-2 text-amber-400">
                             <Lightbulb className="h-4 w-4" />
-                            <span className="text-sm font-medium">Suggestions</span>
+                            <span className="text-sm font-medium">Saran</span>
                         </div>
                         <ul className="space-y-1">
                             {summary.suggestions.map((suggestion, i) => (

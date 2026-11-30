@@ -82,7 +82,7 @@ export function SendTemplateDialog({
     const [selectedKey, setSelectedKey] = useState<string>('');
     const [variables, setVariables] = useState<string[]>([]);
     const [loadingList, setLoadingList] = useState(false);
-    const [listError, setListError] = useState<string | null>(null);
+    const [listError, setListError] = useState(false);
     const [sending, setSending] = useState(false);
 
     // Fetch templates each time the dialog opens — admin might have just
@@ -91,7 +91,7 @@ export function SendTemplateDialog({
         if (!open) return;
         let cancelled = false;
         setLoadingList(true);
-        setListError(null);
+        setListError(false);
         (async () => {
             try {
                 const res = await fetch('/api/chat/templates');
@@ -108,8 +108,10 @@ export function SendTemplateDialog({
                     }
                 }
             } catch (err) {
+                // The reason (Meta / HTTP detail) goes to the console only.
+                console.error('Failed to load templates:', err);
                 if (!cancelled) {
-                    setListError(err instanceof Error ? err.message : 'Failed to load templates');
+                    setListError(true);
                 }
             } finally {
                 if (!cancelled) setLoadingList(false);
@@ -170,13 +172,14 @@ export function SendTemplateDialog({
             });
             if (!res.ok) {
                 const j = (await res.json().catch(() => ({}))) as { error?: string };
-                throw new Error(j.error || `Failed (HTTP ${res.status})`);
+                throw new Error(j.error || `HTTP ${res.status}`);
             }
         })();
+        // The reason (Meta code / HTTP status) is logged below, not shown.
         toast.promise(promise, {
             loading: 'Mengirim template…',
-            success: 'Template message terkirim',
-            error: (e) => (e instanceof Error ? e.message : 'Gagal mengirim template'),
+            success: 'Pesan template terkirim',
+            error: 'Gagal mengirim pesan template. Coba lagi; kalau tetap gagal, hubungi tim Sarathi.',
         });
         try {
             await promise;
@@ -195,10 +198,10 @@ export function SendTemplateDialog({
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <FileText className="h-5 w-5" />
-                        Kirim Template Message
+                        Kirim pesan template
                     </DialogTitle>
                     <DialogDescription>
-                        Untuk re-engage customer yang sudah lewat 24 jam sejak pesan terakhir. Hanya template yang sudah <strong>APPROVED</strong> di Meta yang bisa dipakai.
+                        Untuk menghubungi pelanggan yang pesan terakhirnya sudah lewat 24 jam. Hanya template yang sudah <strong>disetujui</strong> WhatsApp yang bisa dipakai.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -212,16 +215,15 @@ export function SendTemplateDialog({
                             <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
                             <div>
                                 <div className="font-medium">Gagal memuat template</div>
-                                <div className="text-xs opacity-90">{listError}</div>
-                                <div className="mt-2 text-xs opacity-80">
-                                    Bila berulang, hubungi tim Sarathi: nomor WhatsApp organisasi Anda perlu dicek (WABA dan scope token <code>whatsapp_business_management</code>).
+                                <div className="mt-1 text-xs opacity-80">
+                                    Coba lagi; kalau tetap gagal, hubungi tim Sarathi.
                                 </div>
                             </div>
                         </div>
                     </div>
                 ) : templates.length === 0 ? (
                     <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                        Belum ada template APPROVED. Buat dulu di{' '}
+                        Belum ada template yang disetujui. Buat dulu di{' '}
                         <a
                             href="https://business.facebook.com/wa/manage/message-templates/"
                             target="_blank"
@@ -230,7 +232,7 @@ export function SendTemplateDialog({
                         >
                             Meta Business Manager
                         </a>{' '}
-                        dan tunggu approval.
+                        dan tunggu persetujuannya, atau minta bantuan tim Sarathi.
                     </div>
                 ) : (
                     <div className="space-y-4">
@@ -309,7 +311,7 @@ export function SendTemplateDialog({
                         type="button"
                         onClick={handleSend}
                         disabled={
-                            sending || loadingList || !selected || !allFilled || !!listError
+                            sending || loadingList || !selected || !allFilled || listError
                         }
                     >
                         {sending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

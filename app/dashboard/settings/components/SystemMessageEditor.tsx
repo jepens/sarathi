@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { Loader2, Save, RefreshCw, FileText } from 'lucide-react';
 import { buildPersonaPresets, type PersonaPresetKey } from '@/lib/ai/persona-presets';
+import { SYNTHETIC_PERSONA_ID } from '@/lib/ai/persona-store';
 import type { BusinessProfile } from '@/lib/settings/business-profile';
 
 interface SystemMessage {
@@ -50,7 +51,7 @@ export function SystemMessageEditor({ profile, meetings }: SystemMessageEditorPr
             setContent(data.content);
         } catch (error) {
             console.error('Error fetching system message:', error);
-            toast.error('Failed to load system message');
+            toast.error('Gagal memuat Persona AI');
         } finally {
             setLoading(false);
         }
@@ -84,10 +85,10 @@ export function SystemMessageEditor({ profile, meetings }: SystemMessageEditorPr
             const updatedData = await response.json();
             setSystemMessage(updatedData);
 
-            toast.success('System message updated successfully');
+            toast.success('Persona AI disimpan');
         } catch (error) {
             console.error('Error updating system message:', error);
-            toast.error('Failed to update system message');
+            toast.error('Gagal menyimpan Persona AI');
         } finally {
             setSaving(false);
         }
@@ -96,7 +97,7 @@ export function SystemMessageEditor({ profile, meetings }: SystemMessageEditorPr
     const handleReset = () => {
         if (systemMessage) {
             setContent(systemMessage.content);
-            toast.info('Changes have been discarded');
+            toast.info('Perubahan dibatalkan');
         }
     };
 
@@ -110,9 +111,9 @@ export function SystemMessageEditor({ profile, meetings }: SystemMessageEditorPr
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>AI System Message</CardTitle>
+                    <CardTitle>Persona AI</CardTitle>
                     <CardDescription>
-                        Configure the AI persona and behavior
+                        Atur persona & perilaku asisten AI.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="flex items-center justify-center py-8">
@@ -123,11 +124,14 @@ export function SystemMessageEditor({ profile, meetings }: SystemMessageEditorPr
     }
 
     const hasChanges = content !== systemMessage?.content;
+    // The org's own saved persona; an unsaved default (synthetic id) has no
+    // real "last changed" time.
+    const saved = !!systemMessage && systemMessage.id !== SYNTHETIC_PERSONA_ID;
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>AI System Message</CardTitle>
+                <CardTitle>Persona AI</CardTitle>
                 <CardDescription>
                     Atur persona & perilaku asisten AI. Default-nya dibangun otomatis
                     dari Profil Bisnis; edit di sini untuk override penuh.
@@ -158,25 +162,23 @@ export function SystemMessageEditor({ profile, meetings }: SystemMessageEditorPr
 
                 <div className="space-y-2">
                     <label className="text-sm font-medium">
-                        System Message Content
+                        Instruksi untuk asisten
                     </label>
                     <Textarea
                         value={content}
                         onChange={(e) => setContent(e.target.value)}
-                        placeholder="Enter system message..."
+                        placeholder="Tulis instruksi untuk asisten…"
                         className="min-h-[200px] font-mono text-sm sm:min-h-[300px] md:min-h-[400px]"
                     />
                     <p className="text-xs text-muted-foreground">
-                        This message defines how the AI will behave and respond to users.
-                        Use Markdown formatting for better structure.
+                        Teks ini menentukan cara asisten menyapa dan menjawab pelanggan.
                     </p>
                 </div>
 
-                {systemMessage && (
+                {saved && (
                     <div className="flex items-center justify-between text-xs text-muted-foreground border-t pt-4">
                         <div>
-                            <span className="font-medium">Profile:</span> {systemMessage.name} |
-                            <span className="ml-2 font-medium">Last updated:</span> {new Date(systemMessage.updated_at).toLocaleString('id-ID')}
+                            <span className="font-medium">Terakhir diubah:</span> {new Date(systemMessage.updated_at).toLocaleString('id-ID')}
                         </div>
                     </div>
                 )}
@@ -190,12 +192,12 @@ export function SystemMessageEditor({ profile, meetings }: SystemMessageEditorPr
                         {saving ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                Saving...
+                                Menyimpan…
                             </>
                         ) : (
                             <>
                                 <Save className="mr-2 h-4 w-4" />
-                                Save Changes
+                                Simpan
                             </>
                         )}
                     </Button>

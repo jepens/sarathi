@@ -44,7 +44,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { BookingDialog } from '@/components/dashboard/BookingDialog';
-import { remainingBalance, formatRupiah, BOOKING_STATUS_OPTIONS } from '@/lib/bookings/schema';
+import { remainingBalance, formatRupiah, BOOKING_STATUS_OPTIONS, bookingStatusLabel } from '@/lib/bookings/schema';
 import { downloadCsv, csvDateStamp } from '@/lib/utils/csv';
 import { deleteBooking, setDpPaid, setSettled } from '../actions';
 
@@ -295,7 +295,7 @@ function OrderActions({
                         <DropdownMenuLabel className="text-xs text-muted-foreground">Ubah status</DropdownMenuLabel>
                         {STATUSES.map((s) => (
                             <DropdownMenuItem key={s} onClick={() => onSetStatus(order.id, s)} className="capitalize">
-                                {s}
+                                {bookingStatusLabel(s)}
                             </DropdownMenuItem>
                         ))}
                         <DropdownMenuSeparator />
@@ -469,7 +469,7 @@ export function OrderList() {
     };
 
     const toolbar = (
-        <div className="flex flex-shrink-0 items-center justify-end gap-2">
+        <div className="ml-auto flex flex-shrink-0 items-center justify-end gap-2">
             <Button
                 variant="outline"
                 size="sm"
@@ -486,7 +486,10 @@ export function OrderList() {
         </div>
     );
 
-    const segmentTabs = (
+    // Online meetings exist only for the default org (D26): without one the
+    // Semua/Event/Meeting split is hidden (kept while the Meeting tab is open,
+    // so its last meeting disappearing doesn't strand an empty, tab-less view).
+    const segmentTabs = (meetingCount > 0 || segment === 'meeting') && (
         <Tabs value={segment} onValueChange={(v) => setSegment(v as Segment)}>
             <TabsList>
                 <TabsTrigger value="all">
@@ -523,7 +526,7 @@ export function OrderList() {
                                 <DialogTitle className="flex flex-wrap items-center gap-2">
                                     <span>{detailOrder.customer_name}</span>
                                     <Badge className={cn('capitalize', statusColor(detailOrder.status))}>
-                                        {detailOrder.status}
+                                        {bookingStatusLabel(detailOrder.status)}
                                     </Badge>
                                     <MeetingBadge />
                                 </DialogTitle>
@@ -599,7 +602,7 @@ export function OrderList() {
                                 <DialogTitle className="flex flex-wrap items-center gap-2">
                                     <span>{detailOrder.customer_name}</span>
                                     <Badge className={cn('capitalize', statusColor(detailOrder.status))}>
-                                        {detailOrder.status}
+                                        {bookingStatusLabel(detailOrder.status)}
                                     </Badge>
                                     <TypeBadge type={detailOrder.order_type} />
                                 </DialogTitle>
@@ -816,7 +819,7 @@ export function OrderList() {
                                     <TableHead>Tipe</TableHead>
                                     <TableHead>{meetingView ? 'Topik' : 'Items'}</TableHead>
                                     <TableHead>
-                                        {meetingView ? 'Link Zoom' : segment === 'all' ? 'Total / Link' : 'Total'}
+                                        {meetingView ? 'Link Zoom' : segment === 'all' && meetingCount > 0 ? 'Total / Link' : 'Total'}
                                     </TableHead>
                                     <TableHead>Status</TableHead>
                                     <TableHead className="text-right">Aksi</TableHead>
@@ -856,7 +859,7 @@ export function OrderList() {
                                             </TableCell>
                                             <TableCell>
                                                 <Badge className={cn('capitalize', statusColor(order.status))}>
-                                                    {order.status}
+                                                    {bookingStatusLabel(order.status)}
                                                 </Badge>
                                             </TableCell>
                                             <TableCell className="text-right">
@@ -892,7 +895,7 @@ export function OrderList() {
                                         </div>
                                         <div className="flex shrink-0 items-center gap-1">
                                             <Badge className={cn('capitalize', statusColor(order.status))}>
-                                                {order.status}
+                                                {bookingStatusLabel(order.status)}
                                             </Badge>
                                             <OrderActions
                                                 order={order}
