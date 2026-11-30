@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { makeFakeSupabase, type FakeSupabase } from './fakeSupabase';
 
 // The Brief Acara Flow handler's lead stage (Fase 2 task 2.2a part 2): a new
@@ -12,6 +14,8 @@ const h = vi.hoisted(() => ({
     stageError: null as unknown,
     stage: null as string | null,
     insertError: null as unknown,
+    meetings: true,
+    featureError: null as Error | null,
 }));
 
 vi.mock('@/lib/whatsapp/client', () => ({ sendWhatsAppMessage: vi.fn(async () => ({ waMessageId: 'wamid.fake-out', raw: {} })) }));
@@ -20,6 +24,12 @@ vi.mock('@/lib/whatsapp/history', () => ({ logSystemMessage: vi.fn(async () => (
 vi.mock('@/lib/utils/logger', () => ({ whatsappLogger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/ai/tools', () => ({ saveLeadInfo: vi.fn(async () => 'ok'), updateLeadStage: vi.fn(async () => 'ok') }));
 vi.mock('@/lib/settings/business-profile', () => ({ getBusinessProfile: vi.fn(async () => null) }));
+vi.mock('@/lib/settings/org-features', () => ({
+    getOrgFeature: vi.fn(async () => {
+        if (h.featureError) throw h.featureError;
+        return { enabled: h.meetings, config: null };
+    }),
+}));
 
 import { handleFlowReply, type NfmReplyPayload } from '@/lib/whatsapp/flow-response';
 import { saveLeadInfo, updateLeadStage } from '@/lib/ai/tools';
@@ -27,6 +37,7 @@ import { logSystemMessage } from '@/lib/whatsapp/history';
 import { whatsappLogger } from '@/lib/utils/logger';
 import { sendWhatsAppMessage } from '@/lib/whatsapp/client';
 import { getBusinessProfile } from '@/lib/settings/business-profile';
+import { getOrgFeature } from '@/lib/settings/org-features';
 
 const ORG = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const PHONE = '620000000000';
@@ -58,6 +69,8 @@ beforeEach(() => {
     h.stageError = null;
     h.stage = null;
     h.insertError = null;
+    h.meetings = true;
+    h.featureError = null;
     h.fake = makeFakeSupabase({
         resolve: (c) => {
             if (c.table === 'whatsapp_messages' && c.op === 'insert' && h.insertError) {
@@ -193,5 +206,63 @@ describe('handleFlowReply: the answers', () => {
         expect(h.fake.calls).toEqual([]);
         expect(saveLeadInfo).not.toHaveBeenCalled();
         expect(sendWhatsAppMessage).not.toHaveBeenCalled();
+    });
+});
+
+// PR-9 (D40/D41): the note for the assistant offers a meeting/survey only
+// while the org's meetings feature is on, and its belum_tahu hint makes no
+// product claim beyond the form's own labels.
+describe('handleFlowReply: the note for the assistant', () => {
+    const note = () => vi.mocked(logSystemMessage).mock.calls[0][2] as string;
+    const belumTahu = { response_json: JSON.stringify({ jenis_acara: 'outing', cakupan_paket: 'belum_tahu', nama_pic: 'Budi Palsu' }) };
+
+    it('meetings ON: the note is the same text as before PR-9', async () => {
+        expect(await submit()).toEqual({ status: 'handled' });
+        expect(getOrgFeature).toHaveBeenCalledWith(ORG, 'meetings');
+        expect(logSystemMessage).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(logSystemMessage).mock.calls[0].slice(0, 2)).toEqual([ORG, PHONE]);
+        expect(note()).toBe(
+            'Customer mengisi form Brief Acara (WhatsApp Flow). Jenis acara: Outing / Outbound · PIC: Budi Palsu. ' +
+            'Data sudah tersimpan ke CRM dan lead stage sudah disesuaikan. ' +
+            'JANGAN tanyakan ulang data di atas — lanjutkan dengan langkah berikutnya ' +
+            '(rekomendasikan paket yang cocok, tawarkan jadwal meeting/survei, atau jawab pertanyaan lain).'
+        );
+    });
+
+    it.each([
+        ['a brief', undefined],
+        ['a brief with belum_tahu', belumTahu],
+    ])('meetings OFF, %s: a follow-up by the team, with no meeting or survey anywhere', async (_label, nfmReply) => {
+        h.meetings = false;
+        expect(await submit(nfmReply)).toEqual({ status: 'handled' });
+        expect(note()).toContain('tawarkan tindak lanjut oleh tim kami');
+        expect(note()).not.toMatch(/meeting/i);
+        expect(note()).not.toMatch(/survei/i);
+    });
+
+    it('a meetings read that throws counts as OFF: the note is still written and the confirmation still sent', async () => {
+        h.featureError = new Error('baca gagal');
+        expect(await submit()).toEqual({ status: 'handled' });
+        expect(whatsappLogger.warn).toHaveBeenCalledTimes(1);
+        expect(logSystemMessage).toHaveBeenCalledTimes(1);
+        expect(note()).toContain('tawarkan tindak lanjut oleh tim kami');
+        expect(note()).not.toMatch(/meeting/i);
+        expect(sendWhatsAppMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it("belum_tahu: a neutral hint built from the form's labels and the knowledge base, with no sales pitch", async () => {
+        expect(await submit(belumTahu)).toEqual({ status: 'handled' });
+        expect(note()).toContain(' PENTING: customer BELUM menentukan cakupan paket — ');
+        expect(note()).toContain('All-in / paket lengkap (akomodasi, meals, transportasi, program)');
+        expect(note()).toContain('Program saja (outbound, team building, fun games)');
+        expect(note()).toContain('basis pengetahuan');
+        expect(note()).not.toContain('tanpa repot koordinasi vendor');
+        expect(note()).not.toContain('di lokasi mereka');
+    });
+
+    it('the Flow JSON in the repo is valid and names no org', () => {
+        const raw = readFileSync(join(process.cwd(), 'docs', 'flow-brief-acara.json'), 'utf8');
+        expect(() => JSON.parse(raw)).not.toThrow();
+        expect(raw).not.toMatch(/sailendra/i);
     });
 });

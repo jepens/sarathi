@@ -14,6 +14,7 @@ data JSON yang siap dipetakan ke lead di CRM.
 > klon **"Brief Acara - Sailendra v2" — Flow ID `1790632228793903`, status Draf, 0 error** —
 > dengan field baru `cakupan_paket` (RadioButtonsGroup, wajib, di ACARA sebelum budget):
 > `all_in` / `program_saja` / `belum_tahu`. JSON di file ini = versi v2.
+> Sejak PR-9 (Des 2026) kalimat pembuka JSON di repo netral ("tim kami"); v2 Sailendra yang sudah dipublikasikan tetap memakai teksnya sendiri.
 > **Update 13 Agu 2026:** v2 sudah DIPUBLISH oleh user; template `brief_acara_sailendra_v2`
 > (terikat v2) sudah dikirim untuk ditinjau — lihat bagian Template di bawah.
 >
@@ -32,7 +33,7 @@ data JSON yang siap dipetakan ke lead di CRM.
 | ACARA | tanggal_mulai | tidak | CalendarPicker mode `single` → string `YYYY-MM-DD` |
 | ACARA | tanggal_selesai | tidak | CalendarPicker mode `single` → string `YYYY-MM-DD`; acara 1 hari = samakan dengan mulai |
 | ACARA | lokasi | **ya** | TextInput |
-| ACARA | cakupan_paket | **ya** | RadioButtonsGroup (all_in, program_saja, belum_tahu) — v2; `belum_tahu` memicu Nindra menjelaskan & upsell |
+| ACARA | cakupan_paket | **ya** | RadioButtonsGroup (all_in, program_saja, belum_tahu) — v2; `belum_tahu` memicu AI menjelaskan kedua pilihan sesuai basis pengetahuan |
 | ACARA | budget | tidak | Dropdown (lt_50jt, 50_100jt, 100_250jt, gt_250jt, tbd) |
 | KONTAK | nama_perusahaan | ya | TextInput |
 | KONTAK | nama_pic | ya | TextInput |

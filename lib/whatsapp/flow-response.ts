@@ -7,6 +7,7 @@ import { sanitizeForPg } from '@/lib/whatsapp/webhook/payload';
 import { whatsappLogger } from '@/lib/utils/logger';
 import { saveLeadInfo, updateLeadStage } from '@/lib/ai/tools';
 import { getBusinessProfile } from '@/lib/settings/business-profile';
+import { getOrgFeature } from '@/lib/settings/org-features';
 
 // ---------------------------------------------------------------------------
 // WhatsApp Flow submission handler (interactive → nfm_reply).
@@ -330,18 +331,31 @@ export async function handleFlowReply(params: HandleFlowReplyParams): Promise<Fl
         // -- 3. Context for Nindra: the brief becomes a system message in the
         //       conversation history, so the RAG assistant knows what was
         //       answered and moves the conversation FORWARD instead of re-asking.
+        //       It offers a meeting/survey only while the org's meetings
+        //       feature is on (D40); a read that fails counts as off and never
+        //       blocks the note or the confirmation. The belum_tahu hint makes
+        //       no product claim beyond the form's own labels: the services
+        //       come from the org's knowledge base.
         const belumTahuCakupan = brief.cakupanId === 'belum_tahu';
+        let meetingsOn = false;
+        try {
+            meetingsOn = (await getOrgFeature(orgId, 'meetings')).enabled;
+        } catch (featureErr) {
+            whatsappLogger.warn('flow-response: meetings feature could not be read — note written without a meeting offer', featureErr);
+        }
+        const tawaran = meetingsOn ? 'tawarkan jadwal meeting/survei' : 'tawarkan tindak lanjut oleh tim kami';
         await logSystemMessage(
             orgId,
             contactKey,
             `Customer mengisi form Brief Acara (WhatsApp Flow). ${lines.join(' · ')}. ` +
             'Data sudah tersimpan ke CRM dan lead stage sudah disesuaikan. ' +
             'JANGAN tanyakan ulang data di atas — lanjutkan dengan langkah berikutnya ' +
-            '(rekomendasikan paket yang cocok, tawarkan jadwal meeting/survei, atau jawab pertanyaan lain).' +
+            `(rekomendasikan paket yang cocok, ${tawaran}, atau jawab pertanyaan lain).` +
             (belumTahuCakupan
-                ? ' PENTING: customer BELUM menentukan cakupan paket — jelaskan perbedaan all-in ' +
-                  '(akomodasi, meals, transportasi, program — tanpa repot koordinasi vendor) vs ' +
-                  'program saja (outbound/team building/fun games di lokasi mereka), lalu bantu memilih.'
+                ? ' PENTING: customer BELUM menentukan cakupan paket — jelaskan perbedaan ' +
+                  `"${CAKUPAN_PAKET_LABELS.all_in}" dan "${CAKUPAN_PAKET_LABELS.program_saja}" ` +
+                  'sesuai layanan di basis pengetahuan (jangan janjikan komponen yang tidak tercantum di sana), ' +
+                  'lalu bantu memilih.'
                 : '')
         );
 
