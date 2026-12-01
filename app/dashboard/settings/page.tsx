@@ -5,9 +5,11 @@ import { KnowledgeCoverageSummary } from "./components/KnowledgeCoverageSummary"
 import { BusinessProfileEditor } from "./components/BusinessProfileEditor";
 import { GENERIC_BUSINESS_PROFILE, getBusinessProfile } from "@/lib/settings/business-profile";
 import { requireOrgContext } from "@/lib/settings/org-context";
-import { getOrgFeature } from "@/lib/settings/org-features";
+import { getOrgFeatures, type OrgFeatureKey } from "@/lib/settings/org-features";
+import { FEATURE_KEYS } from "@/lib/settings/org-features-config.mjs";
 import { orgWhatsAppConnected } from "@/lib/whatsapp/credentials";
 import { WhatsAppCredentials } from "./components/WhatsAppCredentials";
+import { OrgFeaturesCard } from "./components/OrgFeaturesCard";
 import { QuickRepliesEditor } from "./components/QuickRepliesEditor";
 import { LabelsEditor } from "./components/LabelsEditor";
 import { ThemeSettings } from "./components/ThemeSettings";
@@ -26,9 +28,15 @@ export default async function SettingsPage({
     const access = await requireOrgContext();
     const orgId = access.ok ? access.orgId : null;
 
+    // The org's optional features (D40), all OFF for a non-member. Only the
+    // on/off of each reaches the page's components, never its config.
+    const features = orgId ? await getOrgFeatures(orgId) : null;
+    const featuresOn = Object.fromEntries(
+        FEATURE_KEYS.map((key) => [key, features?.[key].enabled ?? false]),
+    ) as Record<OrgFeatureKey, boolean>;
     // The meeting parts of the persona and the test chat follow the org's
-    // meetings feature (D40).
-    const meetings = orgId ? (await getOrgFeature(orgId, 'meetings')).enabled : false;
+    // meetings feature.
+    const meetings = featuresOn.meetings;
 
     const businessProfile = access.ok
         ? await getBusinessProfile(access.supabase, access.orgId)
@@ -55,6 +63,7 @@ export default async function SettingsPage({
                 }
                 quickRepliesTab={<QuickRepliesEditor />}
                 labelsTab={<LabelsEditor />}
+                featuresTab={<OrgFeaturesCard enabled={featuresOn} />}
                 appearanceTab={<ThemeSettings />}
                 systemMessageTab={<SystemMessageEditor profile={businessProfile} meetings={meetings} />}
             />
