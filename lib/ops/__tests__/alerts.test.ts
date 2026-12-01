@@ -186,14 +186,16 @@ describe('maybeSendOpsAlerts', () => {
 });
 
 describe('opsAlertConfig', () => {
-    it('accepts "Name <address>", drops what is not an address and falls back to SAILENDRA_FROM_EMAIL', () => {
+    it('accepts "Name <address>", drops what is not an address and requires OPS_ALERT_FROM_EMAIL (no SAILENDRA_FROM_EMAIL fallback)', () => {
         const cfg = opsAlertConfig({
             OPS_ALERT_EMAIL: 'bukan-email, Tim <ops@example.com>',
-            SAILENDRA_FROM_EMAIL: 'x@example.com',
+            OPS_ALERT_FROM_EMAIL: 'x@example.com',
             RESEND_API_KEY: 'k',
         });
         expect(cfg).toEqual({ key: 'k', from: 'x@example.com', to: ['ops@example.com'], dropped: 1 });
-        expect(opsAlertConfig({ OPS_ALERT_EMAIL: 'ops@example.com' })).toEqual({ missing: 'OPS_ALERT_FROM_EMAIL / SAILENDRA_FROM_EMAIL' });
+        expect(opsAlertConfig({ OPS_ALERT_EMAIL: 'ops@example.com', SAILENDRA_FROM_EMAIL: 'x@example.com', RESEND_API_KEY: 'k' })).toEqual({
+            missing: 'OPS_ALERT_FROM_EMAIL',
+        });
         expect(opsAlertConfig({ OPS_ALERT_EMAIL: 'Tim Sarathi' })).toEqual({ missing: 'OPS_ALERT_EMAIL' });
     });
 });

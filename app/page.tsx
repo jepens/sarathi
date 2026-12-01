@@ -434,16 +434,7 @@ export default function Home() {
       <footer className="border-t border-brand-brass/20 py-8">
         <div className="mx-auto flex max-w-screen-xl flex-col items-center justify-between gap-4 px-4 sm:px-6 md:h-16 md:flex-row">
           <p className="text-center text-sm text-brand-muted md:text-left">
-            Sarathi — dibuat oleh{" "}
-            <a
-              href="https://sailendra.co.id/"
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-sm font-medium text-brand-bone underline decoration-brand-brass/50 underline-offset-4 outline-none transition-colors hover:text-brand-gold focus-visible:ring-2 focus-visible:ring-brand-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-ink"
-            >
-              Sailendra Organizer
-            </a>
-            .
+            Sarathi by <span className="font-medium text-brand-bone">Qissah</span>
           </p>
           <div className="flex gap-5 text-sm text-brand-muted">
             <Link

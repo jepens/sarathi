@@ -7,6 +7,7 @@ import { CurrentOrgProvider } from "@/components/current-org-provider"
 import { OrgRealtimeProvider } from "@/components/realtime/org-realtime-provider"
 import { redirect } from "next/navigation"
 import { requireOrgContext } from "@/lib/settings/org-context"
+import { getBusinessName } from "@/lib/settings/business-profile"
 
 export default async function DashboardLayout({
     children,
@@ -30,6 +31,9 @@ export default async function DashboardLayout({
     if (!access.ok && access.status === 401) redirect("/login")
     if (!access.ok && access.status === 503) throw new Error(access.error)
     const orgId = access.ok ? access.orgId : null
+    // The org's own name under the brand in the nav (D42), read with the
+    // user's client (RLS). null (empty, no org, read failed) shows nothing.
+    const businessName = access.ok ? await getBusinessName(access.supabase, access.orgId) : null
     return (
         // Stack on mobile (top bar + content), side-by-side rail + content on md+.
         // min-h-dvh so the shell respects mobile browser chrome. The org
@@ -42,9 +46,9 @@ export default async function DashboardLayout({
                 <NotificationProvider>
                     <div className="flex min-h-dvh flex-col bg-background md:flex-row">
                         <NavProgress />
-                        <Sidebar defaultCollapsed={sidebarCollapsed} />
+                        <Sidebar defaultCollapsed={sidebarCollapsed} businessName={businessName} />
                         <div className="flex min-w-0 flex-1 flex-col">
-                            <MobileNav />
+                            <MobileNav businessName={businessName} />
                             <main className="flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:p-8">
                                 {children}
                             </main>

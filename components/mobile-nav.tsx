@@ -14,9 +14,10 @@ import { NotificationBell } from "@/components/notifications/notification-bell"
  * Mobile-only top bar + slide-in nav drawer. Below md the desktop rail is hidden
  * (see <Sidebar />), so this is the only navigation. The drawer reuses the exact
  * same <SidebarNav /> as the rail and closes itself on every route change as a
- * backstop to the per-link onNavigate.
+ * backstop to the per-link onNavigate. The business name (D42) shows in the
+ * drawer only, not in the h-14 top bar.
  */
-export function MobileNav() {
+export function MobileNav({ businessName }: { businessName?: string | null }) {
     const pathname = usePathname()
     const [open, setOpen] = useState(false)
 
@@ -56,7 +57,7 @@ export function MobileNav() {
                     className="w-[82%] max-w-xs border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
                 >
                     <SheetTitle className="sr-only">Navigasi Sarathi</SheetTitle>
-                    <SidebarNav onNavigate={() => setOpen(false)} />
+                    <SidebarNav onNavigate={() => setOpen(false)} businessName={businessName} />
                 </SheetContent>
             </Sheet>
         </>

@@ -76,6 +76,30 @@ export async function getBusinessProfile(
 }
 
 /**
+ * The org's own business name (Profil Bisnis), trimmed, for the dashboard nav
+ * (D42). Unlike getBusinessProfile there is no generic fallback: null when the
+ * name is empty or cannot be read, so the nav shows nothing rather than
+ * "Event Organizer kami".
+ */
+export async function getBusinessName(
+    client: SupabaseClient,
+    orgId: string,
+): Promise<string | null> {
+    const { data, error } = await client
+        .from('business_profiles')
+        .select('business_name')
+        .eq('org_id', orgId)
+        .maybeSingle();
+
+    if (error) {
+        console.error('Error fetching business name:', error);
+        return null;
+    }
+    const name = typeof data?.business_name === 'string' ? data.business_name.trim() : '';
+    return name || null;
+}
+
+/**
  * Upsert a tenant's business profile (one row per org). Pass the org explicitly.
  */
 export async function saveBusinessProfile(

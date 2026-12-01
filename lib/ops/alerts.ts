@@ -19,10 +19,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 // stopped (and with it every alert).
 //
 // Recipients: OPS_ALERT_EMAIL (comma-separated; "Name <address>" is accepted).
-// Sender: OPS_ALERT_FROM_EMAIL, else SAILENDRA_FROM_EMAIL. Without a recipient,
-// a sender or RESEND_API_KEY nothing is claimed or sent: the events stay unsent
-// (kept 30 days) and a warning is logged once an hour. Set the variables in
-// Easypanel before the deploy (a running container does not see new values).
+// Sender: OPS_ALERT_FROM_EMAIL (required, no fallback; an address on a domain
+// verified in Resend, e.g. "Sarathi <alert@mail.qissah.id>"). Without a
+// recipient, a sender or RESEND_API_KEY nothing is claimed or sent: the events
+// stay unsent (kept 30 days) and a warning is logged once an hour. Set the
+// variables in Easypanel before the deploy (a running container does not see
+// new values).
 
 const ALERT_EVERY_S = 60 * 60;
 // Kinds whose events are expected to recur (e.g. the traffic of a number that
@@ -89,10 +91,10 @@ export function opsAlertConfig(env: Record<string, string | undefined> = process
         .map((s) => s.trim())
         .filter(Boolean);
     const to = entries.map(recipientAddress).filter((a): a is string => !!a);
-    const from = (env.OPS_ALERT_FROM_EMAIL || env.SAILENDRA_FROM_EMAIL || '').trim();
+    const from = (env.OPS_ALERT_FROM_EMAIL ?? '').trim();
     const key = (env.RESEND_API_KEY ?? '').trim();
     if (to.length === 0) return { missing: 'OPS_ALERT_EMAIL' };
-    if (!from) return { missing: 'OPS_ALERT_FROM_EMAIL / SAILENDRA_FROM_EMAIL' };
+    if (!from) return { missing: 'OPS_ALERT_FROM_EMAIL' };
     if (!key) return { missing: 'RESEND_API_KEY' };
     return { key, from, to, dropped: entries.length - to.length };
 }

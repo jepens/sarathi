@@ -17,8 +17,8 @@ test.describe('Landing page', () => {
         const h1 = page.getByRole('heading', { level: 1 });
         await expect(h1).toContainText('ter-booking');
 
-        // Footer attributes the product to Sailendra Organizer.
-        await expect(page.getByText('Sailendra Organizer')).toBeVisible();
+        // Footer credit: "Sarathi by Qissah" (D42).
+        await expect(page.locator('footer').getByText('Sarathi by Qissah', { exact: true })).toBeVisible();
 
         expect(pageErrors, 'no uncaught page errors').toEqual([]);
     });

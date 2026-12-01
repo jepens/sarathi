@@ -16,7 +16,9 @@ export async function updateBusinessProfile(
 
     try {
         await saveBusinessProfile(input, supabase, orgId);
-        revalidatePath('/dashboard/settings');
+        // The whole dashboard layout, not just this page: the nav shows the
+        // business name (D42). Covers /dashboard/settings too.
+        revalidatePath('/dashboard', 'layout');
         return { ok: true };
     } catch (e) {
         const msg =
