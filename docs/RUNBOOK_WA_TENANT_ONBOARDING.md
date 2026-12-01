@@ -11,7 +11,7 @@ Langkah tim Sarathi untuk menyiapkan tenant baru. Bagian 1 (tugas 3.1) membuat a
 - Tanpa `--confirm`, skrip hanya dry-run. Dry-run membaca semuanya, jadi menjalankannya ulang sekaligus menjadi cek status.
 
 ### Prasyarat (sekali saja, oleh pemilik, berurutan)
-0. **Deploy**: merge PR, lalu klik **Deploy** di Easypanel (merge saja tidak men-deploy). Cek build id. Cek juga bahwa `/auth/forgot-password` tampil dan `/auth/set-password` mengalihkan ke `/login` saat belum login. Template email baru diganti setelah ini, karena template itu butuh kode baru.
+0. **Deploy**: merge PR; Easypanel men-deploy otomatis sekitar 2 menit setelah merge ke `main` (dikonfirmasi pemilik 2026-12-01), jadi env yang dibutuhkan PR diisi sebelum merge. Cek build id. Cek juga bahwa `/auth/forgot-password` tampil dan `/auth/set-password` mengalihkan ke `/login` saat belum login. Template email baru diganti setelah ini, karena template itu butuh kode baru.
 1. **Authentication → Emails → SMTP Settings**:
    - Custom SMTP harus aktif: Resend dengan domain terverifikasi (SPF, DKIM, DMARC).
    - Nama pengirim `Sarathi`, dengan alamat di domain yang dipilih. Domain Sailendra hanya untuk gladi; sebelum tenant ke-2 pakai domain netral (D28).
