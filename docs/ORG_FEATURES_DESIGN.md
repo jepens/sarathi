@@ -417,6 +417,7 @@ Tests:
    - So any human or other send stops the sequence.
 4. **Due time:** step n is due at `anchor.created_at + delay_min` (cumulative from the anchor). It is sent only if `due ≤ last_inbound_at + 24h − 10 min`.
    - With `send_hours`, a step due outside the window is deferred to the window start if that is still before the cutoff; otherwise it is skipped with a note.
+   - As built: step n is also never due sooner than `delay_min(n) − delay_min(n−1)` after step n−1's latest row (its send, or its claim if not sent), unless that would push step n past the cutoff, so a step 1 deferred to 08.00 does not pull step 2 onto it (with 180/580 and a reply at 19.00, both would otherwise go at 08.00). Kept by owner decision 2026-12-01.
 5. **Claim:** `logSystemMessage(org, phone, note, {touchChat:false, waMessageId:'syn.aifu.'+sha256(org|phone|anchor.wa_message_id).slice(0,24)+'.'+n})`. A `duplicate` result means skip. The unique index (org_id, wa_message_id, role) makes this at-most-once.
 6. `consumeOrgQuota` (`lib/quota/org-quota.ts:102`), metric `ai_reply_day`.
 7. **Generate** with `generateRAGResponse(..., { followupInstruction })`:

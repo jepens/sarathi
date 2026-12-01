@@ -339,6 +339,32 @@ export interface RAGStreamOpts {
      * caller's. Required (Fase 2 task 2.2b): no fallback to the default org.
      */
     orgId: string;
+    /**
+     * AI follow-up mode (lib/followup/ai-followup.ts, D41): the team's prompt
+     * for this step. The model then gets no tools and, instead of a customer
+     * message, a trailing system message (the follow-up frame plus this
+     * prompt); `message` is only the retrieval query (blank: no retrieval),
+     * and an empty answer stays empty (no apology fallback). Absent: the
+     * normal reply, unchanged.
+     */
+    followupInstruction?: string;
+}
+
+// The last message of a follow-up turn: the customer has not replied, so the
+// model writes one short message from the team's step prompt, or SKIP when a
+// follow-up does not fit. It never claims to be human (D4).
+function followupFrame(instruction: string): string {
+    return `AI FOLLOW-UP (this turn only):
+The customer has not replied since your last message. Write ONE short, natural
+follow-up message to them in the language of the conversation, following the
+team's instruction below. Do not repeat an earlier message word for word, and
+never claim or imply that you are a human. No tools are available in this
+turn. If a follow-up is not appropriate (for example the conversation has
+clearly ended, or the customer asked not to be contacted), reply with exactly
+SKIP and nothing else.
+
+Team's instruction:
+${instruction}`;
 }
 
 export async function generateRAGResponse(
@@ -348,8 +374,11 @@ export async function generateRAGResponse(
     opts: RAGStreamOpts
 ): Promise<RAGResponse> {
     try {
-        // 1. Generate embedding for the user's message
-        const queryEmbedding = await generateEmbedding(message);
+        const followupInstruction = opts.followupInstruction;
+        // 1. Generate embedding for the user's message (a follow-up without a
+        // customer message to search by retrieves nothing).
+        const queryEmbedding =
+            followupInstruction !== undefined && !message.trim() ? null : await generateEmbedding(message);
 
         // IMPORTANT: use the service-role-or-server client. In the WhatsApp
         // webhook path there is no user session, so a cookie-based client
@@ -386,25 +415,27 @@ export async function generateRAGResponse(
         const PRODUCT_MATCH_THRESHOLD = 0.1;
         const PRODUCT_MATCH_COUNT = 25;
 
+        const noMatches = { data: null, error: null };
+
         // 2a. Retrieve relevant documents
-        const { data: documents, error: docError } = await supabase.rpc('match_documents', {
+        const { data: documents, error: docError } = queryEmbedding ? await supabase.rpc('match_documents', {
             query_embedding: queryEmbedding,
             match_threshold: DOC_MATCH_THRESHOLD,
             match_count: DOC_MATCH_COUNT,
             filter_org_id: orgId,
-        });
+        }) : noMatches;
 
         if (docError) {
             console.error('Error searching documents:', docError);
         }
 
         // 2b. Retrieve relevant products
-        const { data: products, error: prodError } = await supabase.rpc('match_products', {
+        const { data: products, error: prodError } = queryEmbedding ? await supabase.rpc('match_products', {
             query_embedding: queryEmbedding,
             match_threshold: PRODUCT_MATCH_THRESHOLD,
             match_count: PRODUCT_MATCH_COUNT,
             filter_org_id: orgId,
-        });
+        }) : noMatches;
 
         if (prodError) {
             console.error('Error searching products:', prodError);
@@ -623,7 +654,10 @@ ${wrapUntrustedContext(contextText)}
                 role: msg.role,
                 content: msg.content
             })),
-            { role: 'user', content: message }
+            // A follow-up turn ends with its frame instead of a customer message.
+            followupInstruction !== undefined
+                ? { role: 'system', content: followupFrame(followupInstruction) }
+                : { role: 'user', content: message }
         ];
 
         // 5. Call OpenAI (streaming when opts.onTextChunk is provided).
@@ -645,6 +679,8 @@ ${wrapUntrustedContext(contextText)}
                 ((phoneNumber || !phoneScopedTools.has(t.function.name)) &&
                     (meetingsEnabled || !meetingTools.has(t.function.name)))
         );
+        // A follow-up turn offers no tools at all (the parameters are left out).
+        const toolParams = followupInstruction !== undefined ? {} : { tools, tool_choice: 'auto' as const };
 
         // Wrap callbacks so a throw from caller code can't crash the runner.
         const safeEmitText = opts?.onTextChunk
@@ -666,8 +702,7 @@ ${wrapUntrustedContext(contextText)}
                         model: 'gpt-4o',
                         messages: apiMessages,
                         temperature: 0.3,
-                        tools,
-                        tool_choice: 'auto',
+                        ...toolParams,
                     },
                     requestOpts
                 );
@@ -680,8 +715,7 @@ ${wrapUntrustedContext(contextText)}
                     model: 'gpt-4o',
                     messages: apiMessages,
                     temperature: 0.3,
-                    tools,
-                    tool_choice: 'auto',
+                    ...toolParams,
                 },
                 requestOpts
             );
@@ -894,9 +928,12 @@ ${wrapUntrustedContext(contextText)}
             }
         }
 
+        // A follow-up's empty answer stays empty: the caller then sends nothing.
         const finalContent =
-            responseMessage.content ||
-            'Maaf, saya tidak dapat memproses permintaan Anda saat ini.';
+            followupInstruction !== undefined
+                ? (responseMessage.content ?? '')
+                : responseMessage.content ||
+                  'Maaf, saya tidak dapat memproses permintaan Anda saat ini.';
 
         // Lead info, contact name, and order creation are all handled via
         // tool calls in the loop above — no in-band tag parsing here.

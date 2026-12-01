@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { processQueue } from '@/lib/whatsapp/queue-db';
 import { maybeSendFollowupDigest } from '@/lib/followup/digest';
+import { maybeSendAiFollowups } from '@/lib/followup/ai-followup';
 import { whatsappLogger } from '@/lib/utils/logger';
 import { maybeSendOpsAlerts, maybeSendOpsDailySummary } from '@/lib/ops/alerts';
 
@@ -53,6 +54,15 @@ export async function GET(request: Request) {
             await maybeSendFollowupDigest(supabase);
         } catch (digestError) {
             whatsappLogger.error('Follow-up digest check failed', digestError);
+        }
+
+        // AI follow-ups of the orgs with the ai_followups feature on (D41):
+        // each step claimed once, at most a few per tick. Never let it break
+        // the queue.
+        try {
+            await maybeSendAiFollowups(supabase);
+        } catch (followupError) {
+            whatsappLogger.error('AI follow-up check failed', followupError);
         }
 
         // Team alerts (tracker 3.5): first turn queue jobs the database itself
