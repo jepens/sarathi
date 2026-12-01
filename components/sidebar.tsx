@@ -88,15 +88,19 @@ function navItemClasses(active: boolean, collapsed: boolean): string {
  * `onNavigate` lets the drawer close itself the moment a link is tapped.
  * `collapsed` renders the icon-only rail; `onToggleCollapse` (desktop only) adds
  * the collapse/expand control. Collapsed items expose their label via `title`.
+ * `businessName` (the org's own Profil Bisnis name, D42) shows under the brand
+ * on one truncated line; hidden when collapsed or null.
  */
 export function SidebarNav({
     onNavigate,
     collapsed = false,
     onToggleCollapse,
+    businessName,
 }: {
     onNavigate?: () => void
     collapsed?: boolean
     onToggleCollapse?: () => void
+    businessName?: string | null
 }) {
     const pathname = usePathname()
     const router = useRouter()
@@ -144,6 +148,14 @@ export function SidebarNav({
                             </Button>
                         )}
                     </div>
+                    {businessName && !collapsed && (
+                        <p
+                            title={businessName}
+                            className="-mt-1 mb-3 truncate px-4 text-xs font-medium text-sidebar-foreground/70"
+                        >
+                            {businessName}
+                        </p>
+                    )}
                     <nav className="space-y-1">
                         {NAV_ITEMS.map((item) => {
                             const Icon = item.icon
@@ -218,6 +230,8 @@ export function SidebarNav({
 type SidebarProps = React.HTMLAttributes<HTMLDivElement> & {
     /** Initial collapsed state, read from the cookie server-side (avoids a flash). */
     defaultCollapsed?: boolean
+    /** The org's own business name (D42), or null to show none. */
+    businessName?: string | null
 }
 
 /**
@@ -225,7 +239,7 @@ type SidebarProps = React.HTMLAttributes<HTMLDivElement> & {
  * Collapses to an icon-only rail (WhatsApp-Web style); the choice persists via a
  * cookie and toggles with the control in the header or Cmd/Ctrl+B.
  */
-export function Sidebar({ className, defaultCollapsed = false }: SidebarProps) {
+export function Sidebar({ className, defaultCollapsed = false, businessName }: SidebarProps) {
     const [collapsed, setCollapsed] = useState(defaultCollapsed)
 
     const toggle = useCallback(() => {
@@ -258,7 +272,7 @@ export function Sidebar({ className, defaultCollapsed = false }: SidebarProps) {
                 className
             )}
         >
-            <SidebarNav collapsed={collapsed} onToggleCollapse={toggle} />
+            <SidebarNav collapsed={collapsed} onToggleCollapse={toggle} businessName={businessName} />
         </aside>
     )
 }

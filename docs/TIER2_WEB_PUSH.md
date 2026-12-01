@@ -62,7 +62,7 @@ variabel** — client butuh untuk subscribe, server butuh untuk menandatangani:
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=<public key>
 VAPID_PUBLIC_KEY=<public key yang SAMA>
 VAPID_PRIVATE_KEY=<private key — RAHASIA, jangan NEXT_PUBLIC>
-VAPID_SUBJECT=mailto:admin@sailendra.co.id
+VAPID_SUBJECT=mailto:admin@qissah.id
 ```
 
 > `NEXT_PUBLIC_VAPID_PUBLIC_KEY` di-_inline_ saat build → **rebuild** setelah

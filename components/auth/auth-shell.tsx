@@ -152,7 +152,7 @@ function Wordmark() {
             </span>
             <span className="font-display text-lg font-semibold tracking-tight">Sarathi</span>
             <span className="font-rail ml-0.5 text-[10px] tracking-[0.18em] text-brand-muted uppercase">
-                by Sailendra
+                by Qissah
             </span>
         </div>
     );
