@@ -34,7 +34,7 @@ Status: **rencana final 2026-11-30**, dipilih dari dua desain yang bersaing (pen
 - **D42:** domain platform `app.qissah.id` dengan kredit "Sarathi by Qissah". Email platform dikirim dari `mail.qissah.id`.
 
 ## 2. Daftar PR
-Ukuran: S = paling lama setengah hari, M = 1–2 hari. Setiap merge perlu Anda deploy di Easypanel.
+Ukuran: S = paling lama setengah hari, M = 1–2 hari. Setiap merge ke `main` langsung ter-deploy otomatis oleh Easypanel (sekitar 2 menit; dikonfirmasi pemilik 2026-12-01), jadi prasyarat env dan DNS harus siap sebelum merge.
 
 | PR | Isi | Migrasi | Usaha | Bergantung pada | Target |
 |---|---|---|---|---|---|
