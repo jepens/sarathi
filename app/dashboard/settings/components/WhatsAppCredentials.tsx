@@ -18,7 +18,7 @@ export function WhatsAppCredentials({ connected }: { connected: boolean }) {
                 <CardTitle className="flex items-center justify-between">
                     Dikelola tim Sarathi
                     {connected ? (
-                        <Badge className="bg-green-500/15 text-green-500 border-green-500/20">
+                        <Badge className="bg-green-500/15 text-green-800 dark:text-green-400 border-green-500/20">
                             <CheckCircle2 className="w-3 h-3 mr-1" /> Terhubung
                         </Badge>
                     ) : (
