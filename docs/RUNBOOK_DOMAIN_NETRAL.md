@@ -2,7 +2,7 @@
 
 Keputusan pemilik 2026-11-14 (D28): sebelum tenant ke-2, Sarathi pindah dari `nindra.sailendra.co.id` ke domain netral. Alasannya, tim tenant tidak seharusnya login di domain bermerek Sailendra/Nindra.
 
-**Status: selesai untuk `app.qissah.id`.** Langkah 5–7 dikerjakan pemilik 1–2 Desember 2026. `TARGET_URL` cron diganti 2 Desember, tetapi service cron baru di-deploy 5 Desember. Uji asap lulus 5 Desember. `nindra.sailendra.co.id` tetap hidup sampai langkah 12. Catatan pelaksanaan ada di bagian akhir.
+**Status: selesai untuk `app.qissah.id`.** Langkah 5–7 dikerjakan pemilik 1–2 Desember 2026. `TARGET_URL` cron diganti 2 Desember, tetapi service cron baru di-deploy 5 Desember. Uji asap lulus 5 Desember, dan langkah 12 selesai malam itu juga: `nindra.sailendra.co.id` sudah dilepas. Catatan pelaksanaan ada di bagian akhir.
 
 Tidak ada perubahan kode yang wajib. Semuanya diatur lewat konfigurasi berikut.
 
@@ -46,3 +46,4 @@ Nomor tenant ke-2 langsung memakai domain baru sejak awal (URL webhook per aplik
 - **Cron belum di-deploy**: `TARGET_URL` diganti 2 Desember, tetapi service cron baru di-deploy 5 Desember 20.51 WIB. Sampai saat itu cron tetap memanggil domain lama. Tidak ada dampak, karena domain lama menyajikan aplikasi yang sama.
 - **Uji asap 5 Desember lulus**, dicek di log Supabase: login dengan CAPTCHA baru; **Lupa password?** sampai password baru tersimpan (permintaan reset dan simpan password datang dari halaman `app.qissah.id`); simpan Profil Bisnis; pesan WhatsApp masuk dan dibalas AI setiap hari sejak langkah 5; cron tiap menit. Host cron terbukti dari baris `scheduled` di log service cron setelah Deploy (`app.qissah.id`). Langkah 11: tidak ada kejadian alarm sejak pindah.
 - **Push**: saat uji asap tidak ada langganan push tersimpan, jadi tidak ada langganan domain lama yang perlu dibersihkan.
+- **Langkah 12 di hari yang sama**: domain lama dilepas tanpa masa tunggu, karena webhook Meta dan cron sudah memakai domain baru dan tidak ada langganan push lama. Yang masih membuka domain lama lewat bookmark atau PWA lama kini melihat halaman Not Found Easypanel, jadi mereka perlu membuka `app.qissah.id`.
