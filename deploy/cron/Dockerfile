@@ -8,7 +8,7 @@
 # `npm start`, so it can't also run crond).
 #
 # Configure via env on the Easypanel service:
-#   TARGET_URL   e.g. https://nindra.sailendra.co.id/api/queue/process  (required)
+#   TARGET_URL   e.g. https://app.qissah.id/api/queue/process           (required)
 #   CRON_SECRET  must match the app service's CRON_SECRET                (recommended)
 #   SCHEDULE     cron expression, default "* * * * *" (every minute)     (optional)
 #

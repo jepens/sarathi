@@ -4,7 +4,7 @@
 # the command line here rather than relying on the daemon's env).
 set -eu
 
-: "${TARGET_URL:?TARGET_URL is required (e.g. https://nindra.sailendra.co.id/api/queue/process)}"
+: "${TARGET_URL:?TARGET_URL is required (e.g. https://app.qissah.id/api/queue/process)}"
 SCHEDULE="${SCHEDULE:-* * * * *}"
 
 # -f fail on HTTP errors, -s silent, -S still show errors, -m 30 cap each run.
