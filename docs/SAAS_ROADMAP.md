@@ -33,7 +33,7 @@ tenant pertama sekaligus perusahaan di balik produk.
 | Mesin multi-tenant (DB + kode) | **Lengkap & terbukti terisolasi** (dry-run RLS Fase B) |
 | Tenant live | **1** (Sailendra, org `5a11e024-0001-4000-8000-000000000001`) |
 | Tenant kedua nyata | **Belum pernah** — semua bukti via simulasi; pilot Meta test number berikutnya |
-| Deploy | **Easypanel di VPS sendiri** (BUKAN Vercel) — `app.qissah.id` sejak 2026-12-02 (`nindra.sailendra.co.id` masih hidup selama transisi) |
+| Deploy | **Easypanel di VPS sendiri** (BUKAN Vercel) — `app.qissah.id` sejak 2026-12-02 (`nindra.sailendra.co.id` dilepas 2026-12-05) |
 | Supabase | Free tier (implikasi: lihat §6) |
 | Email auth | Resend (custom SMTP) |
 
