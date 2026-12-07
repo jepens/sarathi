@@ -16,8 +16,9 @@ import { resolveSendTarget } from '@/lib/whatsapp/recipient';
 // not answered the AI's last reply, the AI writes up to 2 short messages from
 // the team's prompt of each step, `delay_min` after that reply (cumulative),
 // only inside Meta's 24-hour window (less a 10-minute margin) and, with
-// `send_hours`, only in those WIB hours (D45): a step due outside them waits
-// for the next opening, or is skipped when that falls after the window.
+// `send_hours`, only in those WIB hours (D45; 08.00–20.00 when left out, any
+// hour only when set to null): a step due outside them waits for the next
+// opening, or is skipped when that falls after the window.
 // Triggered by the every-minute queue cron (/api/queue/process).
 //
 // A sequence belongs to one AI reply (the anchor: the latest assistant row
@@ -48,6 +49,8 @@ const DAY_MS = 24 * HOUR_MS;
 const WINDOW_MS = DAY_MS - 10 * MINUTE_MS;
 /** WIB is UTC+7, without daylight saving. */
 const WIB_OFFSET_MS = 7 * HOUR_MS;
+/** D45: the send hours when an org's config leaves `send_hours` out. */
+const DEFAULT_SEND_HOURS = { start: 8, end: 20 };
 const OPEN_STAGES = ['new', 'qualifying', 'quoted', 'scheduled'];
 /**
  * The model's answer when a follow-up does not fit (rag.ts, follow-up frame),
@@ -181,7 +184,8 @@ async function runChat(run: OrgRun, chat: Chat): Promise<void> {
     // push this step past the window: a previous step that went late
     // (deferred to the send hours) does not pull this one onto it.
     const cutoff = Date.parse(chat.last_inbound_at) + WINDOW_MS;
-    const windowAt = (t: number) => (config.send_hours ? nextSendTime(t, config.send_hours) : t);
+    const sendHours = config.send_hours === undefined ? DEFAULT_SEND_HOURS : config.send_hours;
+    const windowAt = (t: number) => (sendHours ? nextSendTime(t, sendHours) : t);
     let due = Date.parse(anchor.created_at) + step.delay_min * MINUTE_MS;
     const previous = n > 1 ? decided(n - 1) : undefined;
     if (previous) {

@@ -92,11 +92,15 @@ export async function generateFnaSummary(
         .eq('phone_number', phoneNumber)
         .maybeSingle<ChatCrmRow>();
 
+    // Customer and assistant turns only: system rows are internal notes (e.g. a
+    // shared contact card's number) that the model does not need; the Flow
+    // brief reaches it through the CRM fields above and the form's own user row.
     const { data: messages } = await supabase
         .from('whatsapp_messages')
         .select('role, content')
         .eq('org_id', orgId)
         .eq('phone_number', phoneNumber)
+        .in('role', ['user', 'assistant'])
         .order('created_at', { ascending: false })
         .limit(40);
 
@@ -106,10 +110,7 @@ export async function generateFnaSummary(
     }
 
     const transcript = history
-        .map(
-            (m) =>
-                `${m.role === 'user' ? 'Customer' : m.role === 'assistant' ? profile.assistantName : 'System'}: ${m.content}`
-        )
+        .map((m) => `${m.role === 'user' ? 'Customer' : profile.assistantName}: ${m.content}`)
         .join('\n');
 
     const known = crm
