@@ -4,8 +4,8 @@
 
 Perjanjian ini dibuat antara:
 
-1. **`[NAMA PELANGGAN]`**, beralamat di `[ALAMAT PELANGGAN]` ("**Pengendali**"); dan
-2. **`[NAMA BADAN USAHA]`**, beralamat di `[ALAMAT]`, NIB `[NIB]` ("**Prosesor**"),
+1. **`[NAMA PELANGGAN]`**, beralamat di `[ALAMAT PELANGGAN]`, dalam hal ini diwakili oleh `[NAMA]` selaku `[JABATAN]` ("**Pengendali**"); dan
+2. **PT Sailendra Dua Sejahtera**, beralamat di Jl. Bougenvile Blok IW No. 15, RT 6/RW 5, Kelurahan Kelapa Dua Wetan, Kecamatan Ciracas, Kota Jakarta Timur 13730, NIB 0220001180547, NPWP 93.911.096.1-061.000, dalam hal ini diwakili oleh `[NAMA]` selaku `[JABATAN]` ("**Prosesor**"),
 
 sebagai bagian dari Ketentuan Layanan Sarathi ("**Ketentuan**") antara para pihak.
 
@@ -74,7 +74,7 @@ Prosesor menerapkan langkah teknis dan organisasi di Lampiran C. Lampiran C juga
 
 ## 11. Transfer ke luar wilayah Indonesia
 
-11.1. Data Pribadi diproses di Singapura, Amerika Serikat, `[LOKASI VPS]`, dan melalui layanan global (antara lain layanan push peramban) sebagaimana tercantum di Lampiran B.
+11.1. Server aplikasi berada di Indonesia. Data Pribadi juga disimpan atau diproses di Singapura (database), Amerika Serikat (model AI, data akun email), Jepang (pengiriman email), dan melalui layanan global (antara lain layanan push peramban), sebagaimana tercantum di Lampiran B.
 
 11.2. Prosesor memilih Sub-pemroses yang memberikan pelindungan memadai dan mengikat, dan akan menyesuaikan perjanjian ini bila lembaga pelindungan data pribadi menerbitkan klausul standar atau ketentuan pelaksana untuk transfer (UU PDP Pasal 56). `[PERLU DICEK AHLI HUKUM: dasar transfer sampai klausul standar terbit]`
 
@@ -118,8 +118,8 @@ Tanggung jawab para pihak mengikuti Ketentuan bagian 15, dengan memperhatikan ta
 
 | | Pengendali | Prosesor |
 |---|---|---|
-| Nama | `[NAMA]` | `[NARAHUBUNG PENYEDIA]` |
-| Email | `[EMAIL]` | `[EMAIL PRIVASI]` |
+| Nama | `[NAMA]` | Tim Pelindungan Data |
+| Email | `[EMAIL]` | `privacy@sailendra.co.id` |
 | Untuk insiden | `[NAMA, NOMOR]` | `[NAMA, NOMOR]` |
 
 Perubahan narahubung diberitahukan secara tertulis.
@@ -140,7 +140,9 @@ Sengketa diselesaikan sesuai Ketentuan bagian 19.
 
 **Pengendali:** `[NAMA PELANGGAN]` — nama, jabatan, tanda tangan, tanggal
 
-**Prosesor:** `[NAMA BADAN USAHA]` — nama, jabatan, tanda tangan, tanggal
+**Prosesor:** PT Sailendra Dua Sejahtera — nama, jabatan, tanda tangan, tanggal
+
+Dibuat dalam dua rangkap, masing-masing bermeterai Rp10.000 (atau e-meterai bila ditandatangani elektronik).
 
 ---
 
@@ -153,7 +155,7 @@ Sengketa diselesaikan sesuai Ketentuan bagian 19.
 | Kegiatan pemrosesan | Menerima, menyimpan, menampilkan di dashboard, membalas dengan AI, mencatat prospek dan pesanan, menjadwalkan meeting, mengirim proposal dan email, notifikasi ke staf, ekspor, penghapusan |
 | Tujuan | Melayani dan menindaklanjuti Pelanggan Akhir atas nama Pengendali |
 | Pemrosesan otomatis | Balasan AI, pencatatan prospek, perubahan tahap prospek sampai scheduled, pesanan berstatus "pending", jadwal meeting, follow-up susulan maksimal 2. Staf dapat mematikan AI per chat dan mengambil alih. Rincian: `REGISTER_PEMROSESAN.md` bagian 3 |
-| Retensi | Chat, pesan, data prospek, media: sampai Pengendali menghapus kontak (penghapusan otomatis berkala belum ada). Pesanan, proposal, vendor, basis pengetahuan: sampai dihapus Pengendali. Antrean pesan 24 jam; batas laju 5 menit; kejadian operasional 30 hari; log kontainer `[RETENSI LOG KONTAINER]`. Semua data dihapus setelah Ketentuan berakhir sesuai bagian 15 |
+| Retensi | Chat, pesan, data prospek, media: sampai Pengendali menghapus kontak (penghapusan otomatis berkala belum ada). Pesanan, proposal, vendor, basis pengetahuan: sampai dihapus Pengendali. Antrean pesan 24 jam; batas laju 5 menit; kejadian operasional 30 hari; log server dirotasi otomatis (paling banyak 3 × 10 MB per layanan) dan terhapus saat aplikasi diperbarui. Semua data dihapus setelah Ketentuan berakhir sesuai bagian 15 |
 | Frekuensi | Terus-menerus selama Layanan aktif |
 
 ## Lampiran B — Sub-pemroses
@@ -164,9 +166,9 @@ Daftar Sub-pemroses adalah `REGISTER_PEMROSESAN.md` bagian 4a pada tanggal penan
 |---|---|---|
 | Supabase | Database, autentikasi, penyimpanan berkas | Singapura |
 | OpenAI | Model AI dan embedding | Amerika Serikat |
-| Resend | Email | Amerika Serikat (data akun); region kirim `[CEK]` |
+| Resend | Email | Amerika Serikat (data akun); Jepang (pengiriman, Tokyo) |
 | Cloudflare (Turnstile) | Anti-bot login | Global |
-| `[PENYEDIA VPS]` | Server aplikasi | `[LOKASI VPS]` |
+| Hostinger | Server aplikasi | Indonesia (Jakarta) |
 | Layanan push peramban | Notifikasi ke staf (bila diaktifkan) | Global |
 | jsDelivr | Data emoji (IP staf) | Global |
 
@@ -191,7 +193,7 @@ Daftar Sub-pemroses adalah `REGISTER_PEMROSESAN.md` bagian 4a pada tanggal penan
 
 **Log dan pemantauan**
 
-- Log aplikasi menyamarkan digit nomor telepon dan meng-hash ID pesan; nama, email dan isi pesan tidak dicatat.
+- Log aplikasi menyamarkan digit nomor telepon dan meng-hash ID pesan, dan dirancang tidak mencatat nama, email atau isi pesan. Log server dirotasi otomatis berdasarkan ukuran.
 - Kejadian operasional disimpan 30 hari tanpa data pribadi; alarm operasional dikirim ke tim.
 
 **Organisasi**

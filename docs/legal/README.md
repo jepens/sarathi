@@ -1,8 +1,8 @@
 # Dokumen hukum Sarathi (tugas 3.8)
 
-> **DRAF — perlu ditinjau ahli hukum, bukan nasihat hukum.** Disusun tim dari kode dan riset regulasi per 7 Desember 2026. Isi dalam `[KURUNG SIKU]` adalah isian yang belum diputuskan pemilik. Fakta regulasi di bawah dikutip dari sumber sekunder dan perlu dicek ahli hukum terhadap teks resmi.
+> **DRAF — perlu ditinjau ahli hukum, bukan nasihat hukum.** Disusun tim dari kode dan riset regulasi per 7 Desember 2026, lalu ditinjau awal oleh asisten AI (bukan advokat). Sebelum ditandatangani, dokumen harus diperiksa ahli hukum manusia. Isi dalam `[KURUNG SIKU]` belum diputuskan. Fakta regulasi dikutip dari sumber sekunder dan perlu dicek terhadap teks resmi.
 
-Gerbang tenant ke-2 (D43): Ketentuan Layanan dan DPA harus ditandatangani dengan IJK sebelum go/no-go **4 Januari 2027**. Pihak penyedia adalah badan usaha Sailendra (D30).
+Gerbang tenant ke-2 (D43): Ketentuan Layanan dan DPA harus ditandatangani dengan IJK sebelum go/no-go **4 Januari 2027**.
 
 ## Isi folder
 
@@ -15,53 +15,96 @@ Gerbang tenant ke-2 (D43): Ketentuan Layanan dan DPA harus ditandatangani dengan
 
 ## Peran para pihak
 
-- **Penyedia** = `[NAMA BADAN USAHA]` (badan usaha Sailendra, D30), mengoperasikan Sarathi dengan merek Qissah di `qissah.id`.
+- **Penyedia** = PT Sailendra Dua Sejahtera (D30), mengoperasikan Sarathi dengan merek Qissah di `qissah.id`. Server aplikasi di VPS Hostinger, Jakarta.
 - **Pelanggan** = badan usaha yang memakai Sarathi (contoh: IJK). Untuk data pelanggan akhirnya, Pelanggan adalah **pengendali** dan Penyedia adalah **prosesor**.
 - Untuk data akun pengguna dashboard, data keamanan login, dan log operasional, Penyedia adalah **pengendali**.
-- Sailendra sendiri (org 1) memakai Sarathi di dalam badan usaha yang sama dengan Penyedia, jadi tidak perlu DPA untuk org 1. **Perlu dicek ahli hukum** bila org 1 kelak dipisah badan usahanya.
+- Sailendra sendiri (org 1) berada di badan usaha yang sama dengan Penyedia, jadi tidak perlu DPA untuk org 1.
 
-## Isian yang dibutuhkan dari pemilik
+## Isian
 
-| Isian | Dipakai di |
-|---|---|
-| `[NAMA BADAN USAHA]`, `[ALAMAT]`, `[NIB]` | semua dokumen |
-| `[TANGGAL BERLAKU]` | Ketentuan, Kebijakan Privasi, DPA |
-| `[EMAIL PRIVASI]` dan `[NARAHUBUNG PENYEDIA]` | Register bagian 1, Kebijakan Privasi, DPA bagian 18 |
-| `[PENYEDIA VPS]` dan `[LOKASI VPS]` (tempat aplikasi Easypanel berjalan) | Register bagian 4, DPA bagian 11 dan Lampiran B, Kebijakan Privasi bagian 4 |
-| `[RETENSI LOG KONTAINER]` di Easypanel | Register bagian 2, DPA Lampiran A, Kebijakan Privasi bagian 6 |
-| `[BIAYA]`, `[PERIODE TAGIHAN]` | Ketentuan bagian 8 |
-| `[KANAL DUKUNGAN]`, `[JAM KERJA]` | Ketentuan bagian 11 |
-| `[JANGKA WAKTU]` kontrak | Ketentuan bagian 14 |
-| `[BATAS TANGGUNG JAWAB]` | Ketentuan bagian 15 |
-| `[FORUM SENGKETA]`: Pengadilan Negeri tertentu atau BANI | Ketentuan bagian 19, DPA bagian 19 |
-| Batas waktu: notifikasi insiden ke Pelanggan `[24]` jam, pemberitahuan sub-pemroses baru `[14]` hari, pengembalian dan penghapusan data `[30]` hari | DPA |
-| Region domain `mail.qissah.id` di dasbor Resend | Register bagian 4, DPA Lampiran B |
-| Data Pelanggan (`[NAMA PELANGGAN]`, alamat, NIB, narahubung) | Formulir Pemesanan, DPA, diisi bersama IJK |
-| Status pendaftaran PSE badan usaha Sailendra | bagian PSE di bawah |
+Sudah diisi (7 Desember): identitas Penyedia (nama, alamat, NIB, NPWP), email privasi `privacy@sailendra.co.id`, VPS Hostinger di Jakarta, rotasi log server, Pengadilan Negeri Jakarta Timur, dan region kirim Resend Tokyo.
 
-Angka lain dalam kurung siku (misalnya pemberitahuan `[30]` hari atau kerahasiaan `[2]` tahun di Ketentuan, dan `[2]` hari kerja atau audit `[30]` hari di DPA) adalah usulan tim yang boleh diubah.
+Belum diisi:
 
-## Untuk ahli hukum: yang perlu dicek
+| Isian | Dipakai di | Catatan |
+|---|---|---|
+| `[BIAYA]`, `[PERIODE TAGIHAN]`, `[JANGKA WAKTU]`, `[BATAS TANGGUNG JAWAB]` | Ketentuan bagian 8, 14, 15 dan Formulir Pemesanan | Masih dirundingkan pemilik |
+| `[KANAL DUKUNGAN]`, `[JAM KERJA]` | Ketentuan bagian 11 | |
+| `[NAMA]`, `[JABATAN]` penandatangan kedua pihak | pembukaan Ketentuan dan DPA | Penandatangan harus berwenang menurut anggaran dasar (lihat tinjauan butir 1) |
+| Data IJK: nama, alamat, NIB, narahubung, kontak insiden | Formulir Pemesanan, DPA bagian 18 | Diisi bersama IJK saat penandatanganan; nomor telepon tidak disimpan di repo |
+| `[TANGGAL BERLAKU]` | semua dokumen | |
 
-1. **PP 33/2026** (aturan pelaksana UU PDP) dilaporkan diundangkan 16 Juli 2026 dan **berlaku 16 Januari 2027**, sepuluh hari setelah IJK pindah. DPA disusun mengikuti Pasal 14 (isi wajib perjanjian pemrosesan) dan Pasal 15 (sub-pemroses) supaya tidak perlu diubah setelah tanggal itu. Mohon cek nomor pasal terhadap teks resmi.
-2. **Lembaga PDP belum terbentuk**, dan klausul kontrak standar untuk transfer ke luar negeri (PP 33/2026 Pasal 169) belum terbit. Data dikirim ke Singapura (Supabase), Amerika Serikat (OpenAI, Resend), layanan global (Cloudflare, layanan push peramban, jsDelivr) dan `[LOKASI VPS]`. Bagaimana memenuhi UU PDP Pasal 56 sampai klausul standar terbit?
-3. **Klasifikasi Meta dan Zoom.** Aplikasi Meta, WABA dan akun Zoom milik Pelanggan sendiri (D6, D44), dan tim Penyedia mengaksesnya atas kuasa tertulis. Register menulis keduanya sebagai layanan milik Pelanggan, bukan sub-pemroses Penyedia. Apakah klasifikasi ini tepat?
-4. **DPIA (UU PDP Pasal 34).** Balasan AI dan tindakan otomatis (Register bagian 3) kemungkinan memicu kewajiban penilaian dampak bagi Pelanggan. DPA mewajibkan Penyedia membantu dengan informasi. Perlukah Penyedia juga menyiapkan templat DPIA?
-5. **Petugas pelindungan data (UU PDP Pasal 53)** untuk Penyedia sebagai prosesor: wajib atau tidak pada skala sekarang?
-6. **Persetujuan elektronik.** Ketentuan dirancang bisa ditandatangani basah/elektronik atau diterima lewat klik (PP 71/2019 Pasal 46, 47 ayat 3, 49). Untuk IJK disarankan tanda tangan.
-7. **Batas tanggung jawab** di Ketentuan bagian 15 terhadap tanggung jawab prosesor yang bertindak di luar instruksi (UU PDP Pasal 51).
-8. Bahasa: dokumen ditulis dalam bahasa Indonesia (UU 24/2009 Pasal 31, PP 71/2019 Pasal 47 ayat 1).
+Angka lain dalam kurung siku (misalnya pemberitahuan `[30]` hari, kerahasiaan `[2]` tahun, `[2]` hari kerja di DPA) adalah usulan tim yang boleh diubah.
+
+## Hasil tinjauan awal (asisten AI)
+
+Ditambahkan ke dokumen:
+
+1. **Penandatangan berwenang.** Direksi mewakili PT (UU 40/2007 Pasal 98). Pembukaan Ketentuan dan DPA kini menyebut nama dan jabatan penandatangan. Ada juga pernyataan bahwa penandatangan berwenang mengikat badan usahanya (Ketentuan 1.2). Pastikan penandatangan Penyedia sesuai akta.
+2. **Tanda tangan elektronik** diakui sah (UU 11/2008 jo. UU 1/2024 Pasal 11). Untuk IJK disarankan tanda tangan elektronik tersertifikasi atau tanda tangan basah.
+3. **Bea meterai** Rp10.000 atau e-meterai pada tiap rangkap (UU 10/2020). Perjanjian tetap sah tanpa meterai, tetapi meterai dibutuhkan bila dokumen dipakai sebagai alat bukti.
+4. **Pengakhiran tanpa putusan pengadilan:** Pasal 1266 dan 1267 KUHPerdata dikesampingkan (Ketentuan 14.4). Ditambah ketentuan yang tetap berlaku setelah perjanjian berakhir (14.5).
+5. **Ganti rugi tuntutan pihak ketiga** dua arah (Ketentuan 15.5).
+6. **Keterpisahan** dan **seluruh perjanjian** (Ketentuan 20.3, 20.4).
+7. **Domisili hukum** di Kepaniteraan Pengadilan Negeri Jakarta Timur (Ketentuan 19.2).
+8. Log disebut "dirancang tidak mencatat" nama, email dan isi pesan, bukan "tidak mencatat". Penyamaran otomatis hanya untuk digit nomor dan ID pesan; nama dan email dijaga dengan tidak menulisnya ke log.
+9. Kebijakan Privasi menyebut hak mengadu ke otoritas pelindungan data pribadi.
+
+Tetap untuk ahli hukum manusia:
+
+1. **Nomor pasal PP 33/2026** (dilaporkan berlaku 16 Januari 2027, sepuluh hari setelah IJK pindah). DPA mengikuti Pasal 14 dan 15; mohon cek terhadap teks resmi.
+2. **Dasar transfer ke luar negeri.** Data dikirim ke Singapura (Supabase), Amerika Serikat (OpenAI, data akun Resend), Jepang (pengiriman email Resend) dan layanan global (Cloudflare, layanan push peramban, jsDelivr). Lembaga PDP belum terbentuk dan klausul standar (PP 33/2026 Pasal 169) belum terbit. Bagaimana memenuhi UU PDP Pasal 56 sampai itu terbit?
+3. **Klasifikasi Meta dan Zoom.** Aplikasi Meta, WABA dan akun Zoom milik Pelanggan (D6, D44), dan tim Penyedia mengaksesnya atas kuasa. Register menulisnya sebagai layanan milik Pelanggan, bukan sub-pemroses. Apakah tepat? Apakah kuasa di Formulir Pemesanan cukup, atau perlu surat kuasa tersendiri?
+4. **DPIA (UU PDP Pasal 34)** untuk balasan AI dan tindakan otomatis (Register bagian 3). Perlukah Penyedia menyiapkan templat?
+5. **Petugas pelindungan data (UU PDP Pasal 53)** untuk Penyedia: wajib atau tidak pada skala sekarang?
+6. **Batas tanggung jawab dan ganti rugi** (Ketentuan 15.3–15.5): apakah ganti rugi pihak ketiga perlu dibatasi juga, dan bagaimana kaitannya dengan tanggung jawab prosesor di luar instruksi (UU PDP Pasal 51)?
+7. **Klausula baku.** Ketentuan disusun untuk pelanggan badan usaha. Mohon konfirmasi bahwa larangan klausula baku UU 8/1999 Pasal 18 tidak berlaku karena Pelanggan bukan konsumen akhir.
+8. **Persetujuan lewat klik** untuk tenant berikutnya (PP 71/2019 Pasal 46, 47 ayat 3, 49): apa saja syarat agar sah?
 
 ## Pendaftaran PSE
 
-Menurut riset (perlu dicek ahli hukum):
+Status: **dalam proses** (pemilik, 7 Desember 2026). Targetnya selesai sebelum 4 Januari.
 
-- PP 71/2019 Pasal 6 mewajibkan penyelenggara sistem elektronik lingkup privat **mendaftar sebelum sistem mulai dipakai pengguna**, lewat OSS.
-- Permenkominfo 5/2020 jo. 10/2021 Pasal 2 ayat 2 mencakup aplikasi yang menyediakan layanan komunikasi atau memproses data pribadi untuk transaksi elektronik. Tidak ada pengecualian untuk layanan B2B.
-- Sanksi terberat adalah pemutusan akses. Komdigi dilaporkan mulai menyurati penyelenggara yang belum terdaftar sejak September 2026.
-- Data yang diminta saat mendaftar antara lain: nama sistem, sektor, URL, alamat DNS/IP, model bisnis, fungsi, data pribadi yang diproses, **lokasi pemrosesan dan penyimpanan** (Singapura, Amerika Serikat, `[LOKASI VPS]`), komitmen keamanan, dan komitmen memberi akses kepada aparat.
+Menurut riset (perlu dicek ahli hukum): PP 71/2019 Pasal 6 mewajibkan PSE lingkup privat mendaftar **sebelum sistem dipakai**, lewat OSS. Sanksi terberatnya pemutusan akses.
 
-**Pertanyaan untuk pemilik:** apakah badan usaha Sailendra sudah punya tanda daftar PSE (misalnya untuk situs atau Portal lama)? Bila sudah, Sarathi mungkin cukup ditambahkan sebagai sistem baru; bila belum, pendaftaran sebaiknya selesai sebelum 4 Januari.
+Supaya isian pendaftaran sama dengan isi Register, gunakan data berikut:
+
+| Isian pendaftaran | Isi |
+|---|---|
+| Sistem dan URL | Sarathi di `app.qissah.id` |
+| Fungsi | Asisten WhatsApp berbasis AI dan dashboard CRM untuk usaha |
+| Data pribadi yang diproses | Register bagian 2 |
+| Lokasi pemrosesan dan penyimpanan | Indonesia (server aplikasi, Hostinger Jakarta); Singapura (database Supabase); Amerika Serikat (OpenAI, data akun Resend); Jepang (pengiriman email Resend) |
+
+## Pengaturan log server (langkah pemilik di VPS)
+
+Dokumen menjanjikan bahwa log server dirotasi paling banyak 3 × 10 MB per layanan. Docker bawaannya **tidak** membatasi log, jadi langkah ini harus selesai sebelum dokumen ditandatangani.
+
+Kerjakan di luar sesi rotasi Selasa, pada jam sepi. Restart Docker menghentikan semua layanan, termasuk Easypanel, selama beberapa menit. Pesan WhatsApp yang masuk selama itu dikirim ulang oleh Meta.
+
+1. Lihat pengaturan sekarang (hanya membaca):
+   ```bash
+   docker info --format '{{.LoggingDriver}}'
+   sudo cat /etc/docker/daemon.json
+   ```
+2. Tulis `/etc/docker/daemon.json`. Bila file sudah ada, tambahkan dua kunci ini dan pertahankan kunci lain:
+   ```json
+   {
+     "log-driver": "json-file",
+     "log-opts": { "max-size": "10m", "max-file": "3" }
+   }
+   ```
+3. Periksa, lalu restart. Restart hanya dilakukan bila pemeriksaan mencetak `configuration OK`:
+   ```bash
+   sudo dockerd --validate --config-file=/etc/docker/daemon.json
+   sudo systemctl restart docker
+   ```
+4. Pengaturan baru hanya berlaku untuk kontainer baru. Klik **Deploy** pada layanan aplikasi dan `saraathi-queue-cron` di Easypanel.
+5. Cek bahwa setiap kontainer menampilkan `max-file:3 max-size:10m`:
+   ```bash
+   for c in $(docker ps -q); do docker inspect --format '{{.Name}} {{.HostConfig.LogConfig.Config}}' "$c"; done
+   ```
+6. Tes aplikasi: login dan kirim satu pesan WhatsApp uji.
 
 ## Kekurangan teknis yang diungkap
 
@@ -80,17 +123,17 @@ Hal-hal berikut ditulis apa adanya di DPA Lampiran C, karena DPA tidak boleh men
 ## Prosedur singkat insiden data pribadi
 
 1. Siapa pun di tim yang menemukan dugaan kebocoran langsung memberi tahu pemilik.
-2. Batasi dampak: cabut atau rotasi kredensial (runbook `docs/RUNBOOK_ROTASI_0_2.md`), matikan akses yang bocor, simpan bukti (log, waktu).
-3. Pastikan fakta: org mana, data apa, sejak kapan, berapa subjek data. Waktu "diketahui secara pasti" dicatat.
-4. Beri tahu Pelanggan yang terdampak paling lambat `[24]` jam setelah itu (DPA bagian 13), berisi: data yang terungkap, kapan dan bagaimana terjadi, serta penanganan dan pemulihan.
-5. Pelanggan, sebagai pengendali, memberi tahu subjek data dan lembaga PDP paling lambat 3 × 24 jam (UU PDP Pasal 46). Bila data milik Sailendra sendiri yang terdampak, Penyedia yang memberi tahu.
+2. Batasi dampak: cabut atau rotasi kredensial (runbook `docs/RUNBOOK_ROTASI_0_2.md`), matikan akses yang bocor, dan simpan bukti (log, waktu).
+3. Pastikan fakta: org mana, data apa, sejak kapan, dan berapa subjek data. Catat waktu kebocoran "diketahui secara pasti".
+4. Beri tahu Pelanggan yang terdampak paling lambat `[24]` jam setelah itu (DPA bagian 13). Isinya: data yang terungkap, kapan dan bagaimana terjadi, serta penanganan dan pemulihan.
+5. Pelanggan, sebagai pengendali, memberi tahu subjek data dan lembaga PDP paling lambat 3 × 24 jam (UU PDP Pasal 46). Bila yang terdampak data Sailendra sendiri, Penyedia yang memberi tahu.
 6. Catat insiden dan tindak lanjutnya di log `docs/SAAS_PROGRESS.md` tanpa data pribadi.
 
 ## Langkah berikutnya
 
-1. Pemilik mengisi isian di atas dan menjawab soal PSE.
-2. Ahli hukum meninjau keempat dokumen.
-3. PR kode kecil: halaman `/privasi` dan `/ketentuan` dari versi final, lalu ganti tautan `href="#"` di footer `app/page.tsx` (menutup sisa 0.14).
-4. Ketentuan Layanan dan DPA ditandatangani dengan IJK sebelum 4 Januari 2027. Kuasa akses portofolio Meta (D6) bisa menjadi lampiran Ketentuan.
-5. Setiap sub-pemroses baru atau fitur baru yang memproses data pribadi: perbarui `REGISTER_PEMROSESAN.md` dan beri tahu Pelanggan sesuai DPA bagian 10.
-6. Perbaikan kode kecil yang membuat dokumen lebih kuat (opsional, PR terpisah): aturan "jujur sebagai asisten virtual" ditambahkan ke aturan keamanan prompt sehingga berlaku juga untuk persona yang ditulis Pelanggan; FNA hanya membaca pesan pelanggan dan AI, tanpa catatan sistem; jam kirim follow-up diisi untuk setiap org yang menyalakan follow-up AI.
+1. Pemilik menyelesaikan isian biaya dan kontrak (riset harga sedang disiapkan) dan pendaftaran PSE.
+2. Pemilik mengatur rotasi log di VPS (bagian di atas).
+3. Ahli hukum manusia meninjau keempat dokumen, terutama daftar pertanyaan di atas.
+4. Buat halaman `/privasi` dan `/ketentuan` dari versi final dalam PR kode kecil, lalu ganti tautan `href="#"` di footer `app/page.tsx` (menutup sisa 0.14).
+5. Ketentuan Layanan dan DPA ditandatangani dengan IJK sebelum 4 Januari 2027.
+6. Setiap ada sub-pemroses atau fitur baru yang memproses data pribadi, perbarui `REGISTER_PEMROSESAN.md` dan beri tahu Pelanggan sesuai DPA bagian 10.

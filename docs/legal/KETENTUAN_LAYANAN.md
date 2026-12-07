@@ -2,13 +2,15 @@
 
 > **DRAF — perlu ditinjau ahli hukum, bukan nasihat hukum.** Versi `[TANGGAL BERLAKU]`.
 
-Ketentuan ini adalah perjanjian antara **`[NAMA BADAN USAHA]`**, beralamat di `[ALAMAT]`, NIB `[NIB]` ("**Penyedia**"), dan badan usaha yang memakai Sarathi ("**Pelanggan**"), sebagaimana tercantum dalam Formulir Pemesanan.
+Ketentuan ini adalah perjanjian antara **PT Sailendra Dua Sejahtera**, beralamat di Jl. Bougenvile Blok IW No. 15, RT 6/RW 5, Kelurahan Kelapa Dua Wetan, Kecamatan Ciracas, Kota Jakarta Timur 13730, NIB 0220001180547, NPWP 93.911.096.1-061.000, dalam hal ini diwakili oleh `[NAMA]` selaku `[JABATAN]` ("**Penyedia**"), dan badan usaha yang memakai Sarathi sebagaimana tercantum dalam Formulir Pemesanan, diwakili oleh pejabat yang berwenang menurut anggaran dasarnya ("**Pelanggan**").
 
 ## 1. Penerimaan
 
-1.1. Ketentuan ini berlaku sejak ditandatangani para pihak atau sejak Pelanggan menyatakan setuju secara elektronik, mana yang lebih dulu.
+1.1. Ketentuan ini berlaku sejak ditandatangani para pihak atau sejak Pelanggan menyatakan setuju secara elektronik, mana yang lebih dulu. Tanda tangan elektronik diakui sebagai tanda tangan yang sah.
 
-1.2. Perjanjian terdiri dari: Formulir Pemesanan, Ketentuan ini, Perjanjian Pemrosesan Data Pribadi ("**DPA**"), dan lampiran lain yang ditandatangani. Bila bertentangan, urutan yang berlaku adalah Formulir Pemesanan, DPA (untuk soal data pribadi), lalu Ketentuan ini.
+1.2. Masing-masing pihak menyatakan bahwa penandatangannya berwenang mewakili dan mengikat badan usahanya.
+
+1.3. Perjanjian terdiri dari: Formulir Pemesanan, Ketentuan ini, Perjanjian Pemrosesan Data Pribadi ("**DPA**"), dan lampiran lain yang ditandatangani. Bila bertentangan, urutan yang berlaku adalah Formulir Pemesanan, DPA (untuk soal data pribadi), lalu Ketentuan ini.
 
 ## 2. Definisi
 
@@ -104,6 +106,10 @@ Bila aparat yang berwenang meminta Data Pelanggan, Penyedia memberi tahu Pelangg
 
 14.3. Setelah perjanjian berakhir, Data Pelanggan dikembalikan dan dihapus sesuai DPA. Biaya untuk periode yang sudah berjalan tetap terutang.
 
+14.4. Untuk pengakhiran menurut bagian ini, para pihak sepakat mengesampingkan Pasal 1266 dan 1267 Kitab Undang-Undang Hukum Perdata sepanjang mensyaratkan putusan pengadilan.
+
+14.5. Bagian 9, 10, 14.3, 15 dan 19 tetap berlaku setelah perjanjian berakhir.
+
 ## 15. Jaminan dan batas tanggung jawab
 
 15.1. Selain yang dinyatakan tegas dalam perjanjian ini, Layanan disediakan sebagaimana adanya.
@@ -113,6 +119,8 @@ Bila aparat yang berwenang meminta Data Pelanggan, Penyedia memberi tahu Pelangg
 15.3. Total tanggung jawab masing-masing pihak dibatasi sebesar `[BATAS TANGGUNG JAWAB, misalnya biaya yang dibayar Pelanggan dalam 12 bulan terakhir]`.
 
 15.4. Batas pada bagian 15.2 dan 15.3 tidak berlaku untuk tanggung jawab yang menurut hukum tidak boleh dibatasi, termasuk tanggung jawab atas pelanggaran pelindungan data pribadi karena kesengajaan atau pemrosesan di luar instruksi. `[PERLU DICEK AHLI HUKUM]`
+
+15.5. Pelanggan membebaskan Penyedia dari tuntutan pihak ketiga yang timbul karena konten atau Data Pelanggan, pelanggaran bagian 5, atau ketiadaan dasar pemrosesan yang sah bagi Pelanggan. Penyedia membebaskan Pelanggan dari tuntutan pihak ketiga bahwa Layanan melanggar hak kekayaan intelektual pihak itu. Pihak yang dituntut segera memberi tahu pihak lain dan bekerja sama dalam penanganannya.
 
 ## 16. Keadaan kahar
 
@@ -130,7 +138,7 @@ Tidak ada pihak yang boleh mengalihkan perjanjian ini tanpa persetujuan tertulis
 
 19.1. Perjanjian ini tunduk pada hukum Republik Indonesia.
 
-19.2. Sengketa diselesaikan lebih dulu secara musyawarah dalam `[30]` hari sejak pemberitahuan tertulis. Bila tidak tercapai, sengketa diselesaikan melalui `[FORUM SENGKETA]`.
+19.2. Sengketa diselesaikan lebih dulu secara musyawarah dalam `[30]` hari sejak pemberitahuan tertulis. Bila tidak tercapai, para pihak memilih domisili hukum yang tetap di Kepaniteraan Pengadilan Negeri Jakarta Timur.
 
 ## 20. Bahasa dan pemberitahuan
 
@@ -138,9 +146,15 @@ Tidak ada pihak yang boleh mengalihkan perjanjian ini tanpa persetujuan tertulis
 
 20.2. Pemberitahuan dikirim secara tertulis, termasuk lewat email, ke alamat di Formulir Pemesanan.
 
+20.3. Bila suatu ketentuan dinyatakan tidak sah atau tidak dapat dilaksanakan, ketentuan lain tetap berlaku, dan para pihak menggantinya dengan ketentuan sah yang paling mendekati maksudnya.
+
+20.4. Perjanjian ini menggantikan semua kesepakatan sebelumnya mengenai Layanan. Perubahan hanya sah bila tertulis, kecuali perubahan menurut bagian 3.2 dan 17.
+
 ---
 
-**Penyedia:** `[NAMA BADAN USAHA]` — nama, jabatan, tanda tangan, tanggal
+Dibuat dalam dua rangkap, masing-masing bermeterai Rp10.000 (atau e-meterai bila ditandatangani elektronik), dengan kekuatan hukum yang sama.
+
+**Penyedia:** PT Sailendra Dua Sejahtera — nama, jabatan, tanda tangan, tanggal
 
 **Pelanggan:** `[NAMA PELANGGAN]` — nama, jabatan, tanda tangan, tanggal
 
@@ -148,7 +162,8 @@ Tidak ada pihak yang boleh mengalihkan perjanjian ini tanpa persetujuan tertulis
 
 | | |
 |---|---|
-| Pelanggan | `[NAMA PELANGGAN]`, `[ALAMAT]`, NIB `[NIB PELANGGAN]` |
+| Pelanggan | `[NAMA PELANGGAN]`, `[ALAMAT PELANGGAN]`, NIB `[NIB PELANGGAN]` |
+| Penandatangan Pelanggan | `[NAMA, JABATAN]` |
 | Narahubung Pelanggan | `[NAMA, EMAIL]` |
 | Tanggal mulai | `[TANGGAL]` |
 | Fitur | `[daftar fitur yang diaktifkan]` |
