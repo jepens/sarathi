@@ -22,14 +22,14 @@ Gerbang tenant ke-2 (D43): Ketentuan Layanan dan DPA harus ditandatangani dengan
 
 ## Isian
 
-Sudah diisi (7 Desember): identitas Penyedia (nama, alamat, NIB, NPWP), email privasi `privacy@sailendra.co.id`, VPS Hostinger di Jakarta, rotasi log server, Pengadilan Negeri Jakarta Timur, dan region kirim Resend Tokyo.
+Sudah diisi (7 Desember): identitas Penyedia (nama, alamat, NIB, NPWP), email privasi `privacy@sailendra.co.id`, VPS Hostinger di Jakarta, rotasi log server, Pengadilan Negeri Jakarta Timur, dan region kirim Resend Tokyo. Biaya IJK Rp1.199.000 per bulan, Rp300.000 di bawah paket Cekat Pro yang dipakai IJK sekarang (D47). Biaya ditagih bulanan di muka, jangka kontrak 12 bulan, dan batas tanggung jawab sebesar biaya 12 bulan terakhir. Ketiga syarat terakhir ini usulan tim yang diterima pemilik.
 
 Belum diisi:
 
 | Isian | Dipakai di | Catatan |
 |---|---|---|
-| `[BIAYA]`, `[PERIODE TAGIHAN]`, `[JANGKA WAKTU]`, `[BATAS TANGGUNG JAWAB]` | Ketentuan bagian 8, 14, 15 dan Formulir Pemesanan | Masih dirundingkan pemilik |
 | `[KANAL DUKUNGAN]`, `[JAM KERJA]` | Ketentuan bagian 11 | |
+| Fitur dan batas pemakaian | Formulir Pemesanan | Untuk IJK, cakupan fitur mengikuti D41. Batas balasan AI per hari belum diputuskan |
 | `[NAMA]`, `[JABATAN]` penandatangan kedua pihak | pembukaan Ketentuan dan DPA | Penandatangan harus berwenang menurut anggaran dasar (lihat tinjauan butir 1) |
 | Data IJK: nama, alamat, NIB, narahubung, kontak insiden | Formulir Pemesanan, DPA bagian 18 | Diisi bersama IJK saat penandatanganan; nomor telepon tidak disimpan di repo |
 | `[TANGGAL BERLAKU]` | semua dokumen | |
@@ -131,7 +131,7 @@ Hal-hal berikut ditulis apa adanya di DPA Lampiran C, karena DPA tidak boleh men
 
 ## Langkah berikutnya
 
-1. Pemilik menyelesaikan isian biaya dan kontrak (riset harga sedang disiapkan) dan pendaftaran PSE.
+1. Pemilik menyelesaikan pendaftaran PSE serta isian yang tersisa: kanal dukungan, penandatangan, dan batas pemakaian di Formulir Pemesanan.
 2. Pemilik mengatur rotasi log di VPS (bagian di atas).
 3. Ahli hukum manusia meninjau keempat dokumen, terutama daftar pertanyaan di atas.
 4. Buat halaman `/privasi` dan `/ketentuan` dari versi final dalam PR kode kecil, lalu ganti tautan `href="#"` di footer `app/page.tsx` (menutup sisa 0.14).

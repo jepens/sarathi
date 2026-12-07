@@ -68,7 +68,7 @@ Ketentuan ini adalah perjanjian antara **PT Sailendra Dua Sejahtera**, beralamat
 
 ## 8. Biaya dan pembayaran
 
-8.1. Biaya Layanan: `[BIAYA]`, ditagih `[PERIODE TAGIHAN]`, dibayar dalam `[14]` hari sejak tagihan diterima.
+8.1. Biaya Layanan sebesar yang tercantum di Formulir Pemesanan, ditagih setiap bulan di muka, dibayar dalam `[14]` hari sejak tagihan diterima.
 
 8.2. Biaya belum termasuk pajak dan biaya Layanan Pihak Ketiga Pelanggan.
 
@@ -100,7 +100,7 @@ Bila aparat yang berwenang meminta Data Pelanggan, Penyedia memberi tahu Pelangg
 
 ## 14. Jangka waktu dan pengakhiran
 
-14.1. Perjanjian berlaku `[JANGKA WAKTU]` sejak tanggal mulai di Formulir Pemesanan dan diperpanjang otomatis untuk periode yang sama kecuali salah satu pihak memberi tahu sebaliknya paling lambat `[30]` hari sebelum berakhir.
+14.1. Perjanjian berlaku 12 (dua belas) bulan sejak tanggal mulai di Formulir Pemesanan dan diperpanjang otomatis untuk periode yang sama kecuali salah satu pihak memberi tahu sebaliknya paling lambat `[30]` hari sebelum berakhir.
 
 14.2. Masing-masing pihak boleh mengakhiri perjanjian dengan pemberitahuan tertulis bila pihak lain melanggar kewajiban pokok dan tidak memperbaikinya dalam `[30]` hari setelah ditegur.
 
@@ -116,7 +116,7 @@ Bila aparat yang berwenang meminta Data Pelanggan, Penyedia memberi tahu Pelangg
 
 15.2. Tidak ada pihak yang bertanggung jawab atas kerugian tidak langsung, kehilangan keuntungan, atau kehilangan peluang usaha.
 
-15.3. Total tanggung jawab masing-masing pihak dibatasi sebesar `[BATAS TANGGUNG JAWAB, misalnya biaya yang dibayar Pelanggan dalam 12 bulan terakhir]`.
+15.3. Total tanggung jawab masing-masing pihak dibatasi sebesar jumlah Biaya Layanan yang dibayar Pelanggan dalam 12 (dua belas) bulan sebelum kejadian yang menimbulkan tuntutan.
 
 15.4. Batas pada bagian 15.2 dan 15.3 tidak berlaku untuk tanggung jawab yang menurut hukum tidak boleh dibatasi, termasuk tanggung jawab atas pelanggaran pelindungan data pribadi karena kesengajaan atau pemrosesan di luar instruksi. `[PERLU DICEK AHLI HUKUM]`
 
@@ -168,6 +168,6 @@ Dibuat dalam dua rangkap, masing-masing bermeterai Rp10.000 (atau e-meterai bila
 | Tanggal mulai | `[TANGGAL]` |
 | Fitur | `[daftar fitur yang diaktifkan]` |
 | Batas pemakaian | `[misalnya jumlah balasan AI per hari]` |
-| Biaya | `[BIAYA]` |
-| Jangka waktu | `[JANGKA WAKTU]` |
+| Biaya | Rp1.199.000 (satu juta seratus sembilan puluh sembilan ribu rupiah) per bulan, belum termasuk pajak (bagian 8) |
+| Jangka waktu | 12 (dua belas) bulan sejak tanggal mulai, diperpanjang otomatis (bagian 14.1) |
 | Kuasa akses Layanan Pihak Ketiga | `[portofolio Meta, akun Zoom; nama orang yang diberi akses]` |
