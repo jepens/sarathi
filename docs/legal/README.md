@@ -22,14 +22,14 @@ Gerbang tenant ke-2 (D43): Ketentuan Layanan dan DPA harus ditandatangani dengan
 
 ## Isian
 
-Sudah diisi (7 Desember): identitas Penyedia (nama, alamat, NIB, NPWP), email privasi `privacy@sailendra.co.id`, VPS Hostinger di Jakarta, rotasi log server, Pengadilan Negeri Jakarta Timur, dan region kirim Resend Tokyo. Biaya IJK Rp1.199.000 per bulan, Rp300.000 di bawah paket Cekat Pro yang dipakai IJK sekarang (D47). Biaya ditagih bulanan di muka, jangka kontrak 12 bulan, dan batas tanggung jawab sebesar biaya 12 bulan terakhir. Ketiga syarat terakhir ini usulan tim yang diterima pemilik.
+Sudah diisi (7 Desember): identitas Penyedia (nama, alamat, NIB, NPWP), email privasi `privacy@sailendra.co.id`, VPS Hostinger di Jakarta, rotasi log server, Pengadilan Negeri Jakarta Timur, dan region kirim Resend Tokyo. Biaya IJK Rp1.199.000 per bulan, Rp300.000 di bawah paket Cekat Pro yang dipakai IJK sekarang (D47). Harga itu ditulis sebagai harga Mitra Awal dari harga normal Rp2.000.000 (lihat pertanyaan ahli hukum butir 9). Batas pemakaian IJK 100 balasan AI per hari. Biaya ditagih bulanan di muka, jangka kontrak 12 bulan, dan batas tanggung jawab sebesar biaya 12 bulan terakhir. Ketiga syarat terakhir ini usulan tim yang diterima pemilik.
 
 Belum diisi:
 
 | Isian | Dipakai di | Catatan |
 |---|---|---|
 | `[KANAL DUKUNGAN]`, `[JAM KERJA]` | Ketentuan bagian 11 | |
-| Fitur dan batas pemakaian | Formulir Pemesanan | Untuk IJK, cakupan fitur mengikuti D41. Batas balasan AI per hari belum diputuskan |
+| Daftar fitur | Formulir Pemesanan | Untuk IJK, cakupan fitur mengikuti D41 |
 | `[NAMA]`, `[JABATAN]` penandatangan kedua pihak | pembukaan Ketentuan dan DPA | Penandatangan harus berwenang menurut anggaran dasar (lihat tinjauan butir 1) |
 | Data IJK: nama, alamat, NIB, narahubung, kontak insiden | Formulir Pemesanan, DPA bagian 18 | Diisi bersama IJK saat penandatanganan; nomor telepon tidak disimpan di repo |
 | `[TANGGAL BERLAKU]` | semua dokumen | |
@@ -60,6 +60,7 @@ Tetap untuk ahli hukum manusia:
 6. **Batas tanggung jawab dan ganti rugi** (Ketentuan 15.3–15.5): apakah ganti rugi pihak ketiga perlu dibatasi juga, dan bagaimana kaitannya dengan tanggung jawab prosesor di luar instruksi (UU PDP Pasal 51)?
 7. **Klausula baku.** Ketentuan disusun untuk pelanggan badan usaha. Mohon konfirmasi bahwa larangan klausula baku UU 8/1999 Pasal 18 tidak berlaku karena Pelanggan bukan konsumen akhir.
 8. **Persetujuan lewat klik** untuk tenant berikutnya (PP 71/2019 Pasal 46, 47 ayat 3, 49): apa saja syarat agar sah?
+9. **Harga coret.** UU 8/1999 melarang menawarkan jasa seolah-olah memiliki potongan harga, dan melarang pernyataan menyesatkan tentang harga atau potongan harga (Pasal 9 ayat 1 huruf a, Pasal 10 huruf a dan d). Pelanggarannya diancam pidana (Pasal 62 ayat 1). Karena itu, harga normal Rp2.000.000 harus benar-benar berlaku, misalnya bagi pelanggan yang mendaftar setelah promo Mitra Awal berakhir. Apakah UU 8/1999 berlaku bagi pelanggan badan usaha yang memakai Layanan untuk usahanya sendiri?
 
 ## Pendaftaran PSE
 
@@ -131,9 +132,10 @@ Hal-hal berikut ditulis apa adanya di DPA Lampiran C, karena DPA tidak boleh men
 
 ## Langkah berikutnya
 
-1. Pemilik menyelesaikan pendaftaran PSE serta isian yang tersisa: kanal dukungan, penandatangan, dan batas pemakaian di Formulir Pemesanan.
+1. Pemilik menyelesaikan pendaftaran PSE serta isian yang tersisa: kanal dukungan, penandatangan, dan daftar fitur di Formulir Pemesanan.
 2. Pemilik mengatur rotasi log di VPS (bagian di atas).
-3. Ahli hukum manusia meninjau keempat dokumen, terutama daftar pertanyaan di atas.
-4. Buat halaman `/privasi` dan `/ketentuan` dari versi final dalam PR kode kecil, lalu ganti tautan `href="#"` di footer `app/page.tsx` (menutup sisa 0.14).
-5. Ketentuan Layanan dan DPA ditandatangani dengan IJK sebelum 4 Januari 2027.
-6. Setiap ada sub-pemroses atau fitur baru yang memproses data pribadi, perbarui `REGISTER_PEMROSESAN.md` dan beri tahu Pelanggan sesuai DPA bagian 10.
+3. Saat org IJK disiapkan, tim mengisi `org_quota_overrides.ai_replies_per_day = 100` untuk org itu. Tanpa isian ini berlaku batas bawaan 300 balasan per hari (`lib/quota/org-quota.ts`).
+4. Ahli hukum manusia meninjau keempat dokumen, terutama daftar pertanyaan di atas.
+5. Buat halaman `/privasi` dan `/ketentuan` dari versi final dalam PR kode kecil, lalu ganti tautan `href="#"` di footer `app/page.tsx` (menutup sisa 0.14).
+6. Ketentuan Layanan dan DPA ditandatangani dengan IJK sebelum 4 Januari 2027.
+7. Setiap ada sub-pemroses atau fitur baru yang memproses data pribadi, perbarui `REGISTER_PEMROSESAN.md` dan beri tahu Pelanggan sesuai DPA bagian 10.

@@ -167,7 +167,7 @@ Dibuat dalam dua rangkap, masing-masing bermeterai Rp10.000 (atau e-meterai bila
 | Narahubung Pelanggan | `[NAMA, EMAIL]` |
 | Tanggal mulai | `[TANGGAL]` |
 | Fitur | `[daftar fitur yang diaktifkan]` |
-| Batas pemakaian | `[misalnya jumlah balasan AI per hari]` |
-| Biaya | Rp1.199.000 (satu juta seratus sembilan puluh sembilan ribu rupiah) per bulan, belum termasuk pajak (bagian 8) |
+| Batas pemakaian | 100 (seratus) balasan AI per hari, dihitung pukul 00.00–24.00 WIB, termasuk follow-up AI. Setelah batas tercapai, AI tidak membalas sampai hari berikutnya; pesan tetap masuk dashboard dan dapat dibalas tim Pelanggan |
+| Biaya | Harga normal Rp2.000.000 per bulan. Bagi Pelanggan berlaku harga Mitra Awal **Rp1.199.000 (satu juta seratus sembilan puluh sembilan ribu rupiah) per bulan** selama langganan berjalan tanpa putus; perubahan harga tetap mengikuti bagian 8.3. Belum termasuk pajak (bagian 8) |
 | Jangka waktu | 12 (dua belas) bulan sejak tanggal mulai, diperpanjang otomatis (bagian 14.1) |
 | Kuasa akses Layanan Pihak Ketiga | `[portofolio Meta, akun Zoom; nama orang yang diberi akses]` |
