@@ -626,6 +626,17 @@ describe("Meta's 24-hour window and the send hours", () => {
         expect(sendMock).toHaveBeenCalledTimes(1);
     });
 
+    it('send hours left out of the config default to 08.00–20.00 WIB (D45)', async () => {
+        orgs = { [ORG_A]: { steps: [{ delay_min: 180, prompt: PROMPT_1 }] } };
+        seedChat(ORG_A, PHONE, '2030-06-03T18:59:00', '2030-06-03T19:00:00'); // due 22:00
+        at('2030-06-03T22:00:00');
+        await maybeSendAiFollowups(client().client);
+        expect(sendMock).not.toHaveBeenCalled();
+        at('2030-06-04T08:00:00');
+        await maybeSendAiFollowups(client().client);
+        expect(sendMock).toHaveBeenCalledTimes(1);
+    });
+
     it('a step due before the send hours waits until they open the same day', async () => {
         orgs = { [ORG_A]: ONE_STEP(180, { start: 8, end: 20 }) };
         seedChat(ORG_A, PHONE, '2030-06-03T01:59:00', '2030-06-03T02:00:00'); // due 05:00

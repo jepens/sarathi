@@ -334,7 +334,7 @@ File `lib/settings/org-features-config.mjs` uses zod (already a dependency) and 
 | meetings | `duration_min` 15..240 (default 40), `sales_emails[]` ≤5, `notify_wa[]` digits 8..15, ≤5, `notify_template` (default `meeting_notify`), `notify_lang` (default `id`) | SALES_NOTIFY_EMAIL, MEETING_NOTIFY_WHATSAPP/_TEMPLATE/_LANG, MEETING_DURATION_MIN |
 | zoom | `account_id`, `client_id`, `host_user` (email; `me` rejected), plus the Vault secret | ZOOM_ACCOUNT_ID/_CLIENT_ID/_CLIENT_SECRET/_HOST_USER |
 | digest | `to[]` 1..5, `hour` 0..23 (default 8), `template` (default `followup_digest`), `lang` (default `id`); `to` must not equal the org's display number | FOLLOWUP_DIGEST_TO/_HOUR/_TEMPLATE/_LANG |
-| ai_followups | `steps[1..2]` of `{delay_min 5..1380 (strictly increasing), prompt 1..2000}`, `handoff_after_last` (default false), `send_hours?` `{start, end}` WIB or null (only if K5 = b) | none |
+| ai_followups | `steps[1..2]` of `{delay_min 5..1380 (strictly increasing), prompt 1..2000}`, `handoff_after_last` (default false), `send_hours?` `{start, end}` WIB; left out = 8–20 WIB (D45), null = any time | none |
 
 Fields are optional at schema level so the seeded `{}` validates. A resolver returns env values only when `orgId === await getDefaultOrgId(svc)`; otherwise it returns null, which means skip or pending-link. `status` reports a non-default org with missing fields as "incomplete".
 
