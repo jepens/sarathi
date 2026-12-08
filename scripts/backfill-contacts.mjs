@@ -35,7 +35,7 @@ if (!url || !serviceKey || !openaiKey) {
 const CONFIRM = process.argv.includes('--confirm');
 const phoneArg = process.argv.find((a) => a.startsWith('--phone='));
 const PHONE_FILTER = phoneArg ? phoneArg.split('=')[1] : null;
-const MODEL = 'gpt-4o-mini';
+const MODEL = 'gpt-6-luna';
 const MAX_MESSAGES = 80; // cap transcript length per contact (cost guard)
 
 const sb = createClient(url, serviceKey, { auth: { persistSession: false } });
@@ -116,6 +116,7 @@ async function extract(transcript) {
     const resp = await openai.chat.completions.create({
         model: MODEL,
         temperature: 0,
+        reasoning_effort: 'none',
         messages: [
             { role: 'system', content: SYSTEM_PROMPT },
             { role: 'user', content: `Transkrip percakapan:\n\n${transcript}` },

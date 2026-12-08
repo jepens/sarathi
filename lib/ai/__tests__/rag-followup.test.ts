@@ -65,7 +65,7 @@ describe('follow-up mode', () => {
         expect(res.message).toBe('Halo kak, masih tertarik?');
         expect(h.create).toHaveBeenCalledTimes(1);
         const p = params();
-        expect(Object.keys(p)).toEqual(['model', 'messages', 'temperature']);
+        expect(Object.keys(p)).toEqual(['model', 'messages', 'temperature', 'reasoning_effort']);
         expect(p).not.toHaveProperty('tools');
         expect(p).not.toHaveProperty('tool_choice');
 
@@ -117,9 +117,11 @@ describe('the normal reply is unchanged without the option', () => {
     it('same parameters: the tools with tool_choice auto, the customer message last', async () => {
         await generateRAGResponse('masih ada?', HISTORY, PHONE, { orgId: ORG });
         const p = params();
-        expect(Object.keys(p)).toEqual(['model', 'messages', 'temperature', 'tools', 'tool_choice']);
-        expect(p.model).toBe('gpt-4o');
+        expect(Object.keys(p)).toEqual(['model', 'messages', 'temperature', 'reasoning_effort', 'tools', 'tool_choice']);
+        expect(p.model).toBe('gpt-6-luna');
         expect(p.temperature).toBe(0.3);
+        // Without it the API refuses function tools for this model.
+        expect(p.reasoning_effort).toBe('none');
         expect(p.tool_choice).toBe('auto');
         expect((p.tools as Array<{ function: { name: string } }>).map((t) => t.function.name)).toEqual(
             expect.arrayContaining(['save_lead_info', 'handoff_to_human', 'create_order', 'schedule_meeting']),

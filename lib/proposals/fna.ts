@@ -1,3 +1,4 @@
+import { chatRequest, SUMMARY_MODEL } from '@/lib/ai/models';
 import { getOpenAIApiKey } from '@/lib/settings/app-settings';
 import { getBusinessProfile } from '@/lib/settings/business-profile';
 import { SupabaseClient } from '@supabase/supabase-js';
@@ -134,11 +135,9 @@ export async function generateFnaSummary(
         const apiKey = await getOpenAIApiKey();
         const openai = new OpenAI({ apiKey });
 
-        const res = await openai.chat.completions.create({
-            model: 'gpt-4o-mini',
-            temperature: 0.2,
-            max_tokens: 400,
-            messages: [
+        const res = await openai.chat.completions.create(chatRequest(
+            SUMMARY_MODEL,
+            [
                 {
                     role: 'system',
                     content:
@@ -156,7 +155,8 @@ export async function generateFnaSummary(
                         `TRANSKRIP CHAT:\n${transcript || '(tidak ada)'}`,
                 },
             ],
-        });
+            { temperature: 0.2, maxTokens: 400 },
+        ));
 
         const summary = res.choices[0]?.message?.content?.trim();
         if (!summary) {

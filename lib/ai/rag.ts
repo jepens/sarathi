@@ -2,6 +2,7 @@ import { createServiceOrServerClient } from '@/lib/supabase/service';
 import OpenAI from 'openai';
 import { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
 import { getActiveSystemMessage } from './system-message';
+import { chatRequest, REPLY_MODEL, SUMMARY_MODEL } from './models';
 import { getBusinessProfile } from '@/lib/settings/business-profile';
 import { getOrgFeatures, type OrgFeature } from '@/lib/settings/org-features';
 import { redactForLog, redactPII } from '@/lib/utils/logger';
@@ -126,6 +127,12 @@ ${promptItem(`3. Tell the customer: "${promise}" — adjust the wording to your 
 `;
 }
 
+// How many rounds of tool calls one reply may take. The model sometimes needs a
+// result before its next call (the slot check before the booking, the lead
+// save before the hand-off), and the models after gpt-4o make such calls one
+// round at a time instead of all at once.
+export const MAX_TOOL_ROUNDS = 3;
+
 // A meeting tool the model calls while the org's meetings feature is off
 // (the tools are not offered then, so only a stray call gets here).
 const MEETINGS_OFF_RESULT = JSON.stringify({
@@ -166,11 +173,9 @@ async function summarizeConversation(
         .map((m) => `${m.role === 'user' ? 'Customer' : m.role === 'assistant' ? assistantName : 'System'}: ${m.content}`)
         .join('\n');
     try {
-        const res = await openai.chat.completions.create({
-            model: 'gpt-4o-mini',
-            temperature: 0.2,
-            max_tokens: 300,
-            messages: [
+        const res = await openai.chat.completions.create(chatRequest(
+            SUMMARY_MODEL,
+            [
                 {
                     role: 'system',
                     content:
@@ -180,7 +185,8 @@ async function summarizeConversation(
                 },
                 { role: 'user', content: transcript },
             ],
-        });
+            { temperature: 0.2, maxTokens: 300 },
+        ));
         return res.choices[0]?.message?.content?.trim() ?? '';
     } catch (err) {
         // Non-fatal: if summarisation fails we just proceed with recent turns.
@@ -695,40 +701,33 @@ ${wrapUntrustedContext(contextText)}
 
         const requestOpts = opts?.signal ? { signal: opts.signal } : undefined;
 
-        const runFirstCall = async () => {
+        // One model call over the conversation so far, with or without the tools.
+        const callModel = async (offerTools: boolean) => {
+            const request = {
+                ...chatRequest(REPLY_MODEL, apiMessages, { temperature: 0.3 }),
+                ...(offerTools ? toolParams : {}),
+            };
             if (safeEmitText) {
-                const runner = openai.chat.completions.stream(
-                    {
-                        model: 'gpt-4o',
-                        messages: apiMessages,
-                        temperature: 0.3,
-                        ...toolParams,
-                    },
-                    requestOpts
-                );
+                const runner = openai.chat.completions.stream(request, requestOpts);
                 runner.on('content', safeEmitText);
                 const finalCompletion = await runner.finalChatCompletion();
                 return finalCompletion.choices[0].message;
             }
-            const completion = await openai.chat.completions.create(
-                {
-                    model: 'gpt-4o',
-                    messages: apiMessages,
-                    temperature: 0.3,
-                    ...toolParams,
-                },
-                requestOpts
-            );
+            const completion = await openai.chat.completions.create(request, requestOpts);
             return completion.choices[0].message;
         };
 
-        let responseMessage = await runFirstCall();
+        let responseMessage = await callModel(true);
         // A successful handoff_to_human this turn → ask the caller to switch the
         // AI off for this chat once the reply is delivered (see RAGResponse).
         let handoffDone = false;
+        // The result of each call that succeeded this turn, by tool and arguments.
+        const succeeded = new Map<string, string>();
 
-        // Handle Tool Calls
-        if (responseMessage.tool_calls) {
+        // Handle Tool Calls. The tools stay on offer after a round, so the model
+        // can act on a result; the request after the last round offers none and
+        // has to be the reply.
+        for (let round = 1; responseMessage.tool_calls?.length; round++) {
             // Append the assistant's message with tool calls to history
             apiMessages.push(responseMessage);
 
@@ -736,6 +735,15 @@ ${wrapUntrustedContext(contextText)}
                 if (toolCall.type !== 'function') continue;
 
                 const functionName = toolCall.function.name;
+                // A call that already succeeded this turn is not run again (a
+                // second create_order would be a second order): the model gets
+                // the first result. A failed call may be retried.
+                const callKey = `${functionName} ${toolCall.function.arguments}`;
+                const earlierResult = succeeded.get(callKey);
+                if (earlierResult !== undefined) {
+                    apiMessages.push({ role: 'tool', tool_call_id: toolCall.id, content: earlierResult });
+                    continue;
+                }
                 const functionArgs = JSON.parse(toolCall.function.arguments);
                 let toolResult = '';
                 let toolOk = true;
@@ -894,6 +902,8 @@ ${wrapUntrustedContext(contextText)}
 
                 opts?.onToolStatus?.({ name: functionName, phase: 'done', ok: toolOk });
 
+                if (toolOk) succeeded.set(callKey, toolResult);
+
                 // Append tool result to history
                 apiMessages.push({
                     role: 'tool',
@@ -902,30 +912,8 @@ ${wrapUntrustedContext(contextText)}
                 });
             }
 
-            // Second OpenAI Call (to generate final answer based on tool results)
-            if (safeEmitText) {
-                const runner = openai.chat.completions.stream(
-                    {
-                        model: 'gpt-4o',
-                        messages: apiMessages,
-                        temperature: 0.3,
-                    },
-                    requestOpts
-                );
-                runner.on('content', safeEmitText);
-                const finalCompletion = await runner.finalChatCompletion();
-                responseMessage = finalCompletion.choices[0].message;
-            } else {
-                const secondCompletion = await openai.chat.completions.create(
-                    {
-                        model: 'gpt-4o',
-                        messages: apiMessages,
-                        temperature: 0.3,
-                    },
-                    requestOpts
-                );
-                responseMessage = secondCompletion.choices[0].message;
-            }
+            // Next OpenAI call, on the tool results: more tool calls, or the reply.
+            responseMessage = await callModel(round < MAX_TOOL_ROUNDS);
         }
 
         // A follow-up's empty answer stays empty: the caller then sends nothing.
