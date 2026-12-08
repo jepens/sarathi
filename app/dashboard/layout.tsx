@@ -5,6 +5,7 @@ import { NavProgress } from "@/components/nav-progress"
 import { NotificationProvider } from "@/components/notifications/notification-provider"
 import { CurrentOrgProvider } from "@/components/current-org-provider"
 import { OrgRealtimeProvider } from "@/components/realtime/org-realtime-provider"
+import { SwRegister } from "@/components/sw-register"
 import { redirect } from "next/navigation"
 import { requireOrgContext } from "@/lib/settings/org-context"
 import { getBusinessName } from "@/lib/settings/business-profile"
@@ -45,6 +46,11 @@ export default async function DashboardLayout({
             <OrgRealtimeProvider>
                 <NotificationProvider>
                     <div className="flex min-h-dvh flex-col bg-background md:flex-row">
+                        {/* Registered here, not in the root layout, so the
+                            public landing page never installs the app's
+                            service worker. Once registered at scope "/" it
+                            still controls the whole app origin. */}
+                        <SwRegister />
                         <NavProgress />
                         <Sidebar defaultCollapsed={sidebarCollapsed} businessName={businessName} />
                         <div className="flex min-w-0 flex-1 flex-col">

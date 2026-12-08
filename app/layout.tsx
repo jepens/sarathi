@@ -3,7 +3,6 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
-import { SwRegister } from "@/components/sw-register";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -17,6 +16,9 @@ export const metadata: Metadata = {
     title: "Sarathi",
     statusBarStyle: "default",
   },
+  // The app (login, dashboard) is not for search engines. The public landing
+  // page (app/(marketing)/page.tsx) overrides this with index: true.
+  robots: { index: false, follow: false },
 };
 
 // viewport-fit=cover so env(safe-area-inset-*) resolves to real values on
@@ -48,7 +50,6 @@ export default function RootLayout({
         >
           {children}
           <Toaster />
-          <SwRegister />
         </ThemeProvider>
       </body>
     </html>
