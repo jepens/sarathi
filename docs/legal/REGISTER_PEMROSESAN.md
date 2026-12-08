@@ -62,7 +62,7 @@ Aturan keamanan yang ditempel ke setiap prompt mewajibkan AI menjawab jujur seba
 | Sub-pemroses | Fungsi | Data | Lokasi | Catatan |
 |---|---|---|---|---|
 | Supabase | Database, autentikasi, penyimpanan berkas, realtime, Vault rahasia | Semua data di bagian 2 | Singapura (`ap-southeast-1`) | Peramban staf terhubung langsung, jadi IP staf terlihat |
-| OpenAI (API) | Model bahasa `gpt-4o`, `gpt-4o-mini` dan embedding `text-embedding-3-small` | Aktivitas #2, #3, #6, #8; isi KB dan produk; teks pencarian staf | Amerika Serikat | Menurut dokumentasi OpenAI, data API tidak dipakai melatih model secara bawaan, dan log pemantauan penyalahgunaan disimpan sampai 30 hari |
+| OpenAI (API) | Model bahasa `gpt-6-luna` dan embedding `text-embedding-3-small` | Aktivitas #2, #3, #6, #8; isi KB dan produk; teks pencarian staf | Amerika Serikat | Menurut dokumentasi OpenAI, data API tidak dipakai melatih model secara bawaan, dan log pemantauan penyalahgunaan disimpan sampai 30 hari |
 | Resend | Email proposal, undangan meeting, email login dan undangan akun (SMTP Supabase Auth), alarm operasional (tanpa data pribadi) | Aktivitas #6, #7, #13 | Data akun Resend di Amerika Serikat; email dikirim dari Tokyo, Jepang (`ap-northeast-1`) | Akun Resend milik Qissah (D44) |
 | Cloudflare (Turnstile) | Anti-bot di login dan lupa kata sandi | Aktivitas #14 | Global | Hanya pengguna dashboard |
 | Hostinger (VPS dengan Easypanel) | Server aplikasi dan log server | Semua data melintas; log #16 | Indonesia (Jakarta) | |

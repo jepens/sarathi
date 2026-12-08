@@ -48,7 +48,7 @@ Tidak ikut dirotasi:
    - Catat semua kunci API dan service account di organisasi dan proyek, lalu tandai kunci produksi (`sk-svcacct-…`).
    - Nilai OpenAI di versi lama `migrate_env_to_settings.sql` adalah kunci produksi yang sama dengan huruf pertama hilang, bukan kunci lain. Di hari H tetap hapus kunci lama lain yang tidak Anda pakai secara sadar.
    - Cek pemakaian per kunci, apakah ada aktivitas yang tidak dikenal. Kalau ada, simpan buktinya sebelum kunci dihapus.
-   - Cek pengaturan proyek: model yang diizinkan harus mencakup `gpt-4o`, `gpt-4o-mini` (ringkasan percakapan panjang dan ringkasan proposal) dan `text-embedding-3-small`. Cek juga batas belanja dan rate limit.
+   - Cek pengaturan proyek: model yang diizinkan harus mencakup `gpt-6-luna` (balasan AI, ringkasan percakapan panjang dan ringkasan proposal; sebelum 3.13 `gpt-4o` dan `gpt-4o-mini`) dan `text-embedding-3-small`. Cek juga batas belanja dan rate limit.
 4. **Pemakai lain:** pastikan tidak ada sistem lain yang memakai kedua kunci Komerce. Token ragAdmin dan App Secret sudah dikonfirmasi tidak dipakai sistem lain.
 5. **Easypanel**, service app → Environment: catat **nama** env yang ada, bukan nilainya.
    - `SHIPPING_COST_KOMERCE_API_KEY` dan `SHIPPING_DELIVERY_KOMERCE_API_KEY`, bila ada, dihapus di langkah 1.

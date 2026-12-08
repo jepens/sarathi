@@ -4,7 +4,7 @@
 // webhook behaviour) returns nothing (anon EXECUTE is revoked since migration
 // 0058, and documents/products are authenticated-only under RLS), whereas the
 // SERVICE ROLE key (the new behaviour) retrieves the org's curated KB. Then
-// runs a grounded GPT-4o answer so you can see Nindra actually citing the
+// runs a grounded answer (gpt-6-luna) so you can see Nindra actually citing the
 // knowledge base.
 //
 // match_documents is fail-closed per org since migration 0061: a call without
@@ -91,8 +91,9 @@ docs.slice(0, 6).forEach((d, i) =>
 // 3) Grounded answer using the retrieved context.
 const context = docs.map((d) => d.content).join('\n\n');
 const chat = await openai.chat.completions.create({
-    model: 'gpt-4o',
+    model: 'gpt-6-luna',
     temperature: 0.3,
+    reasoning_effort: 'none',
     messages: [
         {
             role: 'system',
