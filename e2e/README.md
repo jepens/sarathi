@@ -7,7 +7,7 @@ end-to-end**, complementing the Vitest unit/integration suite (Tier 0–2).
 
 | Spec | Proves |
 |---|---|
-| `landing.spec.ts` | App boots; Sarathi rebrand is live (wordmark + hero); CTA → `/login`; no uncaught page errors |
+| `landing.spec.ts` | App boots; the Qissah landing page is at `/` (wordmark + hero); primary CTA is a `wa.me` link; `Masuk` → `/login`; the page is indexable and links no PWA manifest while `/login` is `noindex`; no uncaught page errors |
 | `login.spec.ts` | Auth shell + login form render; submit gated until email+password filled; password show/hide toggle; `Lupa password?` → `/auth/forgot-password`, its submit gated until an email is typed |
 | `auth-gate.spec.ts` | Middleware redirects every `/dashboard*` route to `/login` when signed out; `/signup` → `/login` (single-tenant); `/auth/set-password` → `/login` when signed out; `/auth/confirm` without a token → `/login?error=confirm` with the link-error message |
 
