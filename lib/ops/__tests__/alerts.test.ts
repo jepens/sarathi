@@ -75,8 +75,8 @@ beforeEach(() => {
     fake = { rpcCalls: [], replies: {}, unsentCount: 0, failedJobs: 0 };
     h.send.mockReset();
     h.send.mockResolvedValue({ data: { id: 'email-1' }, error: null });
-    vi.stubEnv('OPS_ALERT_EMAIL', 'ops@example.com, Tim Sarathi <tim@example.com>');
-    vi.stubEnv('OPS_ALERT_FROM_EMAIL', 'Sarathi <alert@example.com>');
+    vi.stubEnv('OPS_ALERT_EMAIL', 'ops@example.com, Tim Qissah <tim@example.com>');
+    vi.stubEnv('OPS_ALERT_FROM_EMAIL', 'Qissah <alert@example.com>');
     vi.stubEnv('RESEND_API_KEY', 're_test_key');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -110,7 +110,7 @@ describe('maybeSendOpsAlerts', () => {
         expect(h.send).toHaveBeenCalledTimes(1);
         const mail = h.send.mock.calls[0][0];
         expect(mail.to).toEqual(['ops@example.com', 'tim@example.com']);
-        expect(mail.from).toBe('Sarathi <alert@example.com>');
+        expect(mail.from).toBe('Qissah <alert@example.com>');
         expect(mail.subject).toContain('Balasan AI gagal');
         expect(mail.text).toContain('Balasan AI gagal setelah semua percobaan: 2 kejadian');
         expect(mail.text).toContain('org: Sailendra (2)');
@@ -196,7 +196,7 @@ describe('opsAlertConfig', () => {
         expect(opsAlertConfig({ OPS_ALERT_EMAIL: 'ops@example.com', SAILENDRA_FROM_EMAIL: 'x@example.com', RESEND_API_KEY: 'k' })).toEqual({
             missing: 'OPS_ALERT_FROM_EMAIL',
         });
-        expect(opsAlertConfig({ OPS_ALERT_EMAIL: 'Tim Sarathi' })).toEqual({ missing: 'OPS_ALERT_EMAIL' });
+        expect(opsAlertConfig({ OPS_ALERT_EMAIL: 'Tim Qissah' })).toEqual({ missing: 'OPS_ALERT_EMAIL' });
     });
 });
 
@@ -214,7 +214,7 @@ describe('maybeSendOpsDailySummary', () => {
         expect(fake.rpcCalls[0]).toEqual({ fn: 'claim_ops_daily_summary', args: { p_since: '2026-10-17T17:00:00.000Z' } });
         expect(fake.rpcCalls[1]).toEqual({ fn: 'ops_events_summary', args: { p_since: '2026-10-17T01:00:00.000Z' } });
         const mail = h.send.mock.calls[0][0];
-        expect(mail.subject).toBe('[Sarathi] Ringkasan harian: tidak ada kejadian');
+        expect(mail.subject).toBe('[Qissah] Ringkasan harian: tidak ada kejadian');
         expect(mail.text).toContain('Kejadian operasional: tidak ada.');
         expect(mail.text).toContain('Job antrean gagal: tidak ada.');
     });
@@ -241,7 +241,7 @@ describe('daily summary when the events cannot be read', () => {
         fake.failedJobs = 3;
         expect(await runDaily(at)).toEqual({ sent: true });
         const mail = h.send.mock.calls[0][0];
-        expect(mail.subject).toBe('[Sarathi] Ringkasan harian: kejadian tidak bisa dibaca, 3 job gagal');
+        expect(mail.subject).toBe('[Qissah] Ringkasan harian: kejadian tidak bisa dibaca, 3 job gagal');
         expect(mail.text).toContain('Kejadian operasional: tidak bisa dibaca');
         expect(mail.text).not.toContain('tidak ada.');
     });
@@ -258,7 +258,7 @@ describe('daily summary content', () => {
             new Map([[ORG, 'Sailendra']]),
             NOW,
         );
-        expect(subject).toBe('[Sarathi] Ringkasan harian: 43 kejadian, 2 job gagal');
+        expect(subject).toBe('[Qissah] Ringkasan harian: 43 kejadian, 2 job gagal');
         expect(text).toContain('Balasan AI gagal setelah semua percobaan: 3');
         expect(text).toContain('tanda tangan tidak valid (403): 40 (5 belum dikirim lewat email)');
         expect(text).toContain('Job antrean gagal: 2.');

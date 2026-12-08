@@ -30,7 +30,7 @@ const BY_CODE = new Map<string, string>(Object.entries({
     session_expired: SESSION_ENDED,
     refresh_token_not_found: SESSION_ENDED,
     otp_expired: SESSION_ENDED,
-    user_banned: 'Akun ini dinonaktifkan. Hubungi tim Sarathi.',
+    user_banned: 'Akun ini dinonaktifkan. Hubungi tim Qissah.',
 }));
 
 /** The Indonesian message for an auth-js error (by `name`, `code`, then `status`). */

@@ -1,7 +1,7 @@
 // Provision a tenant: its org, its owner's auth user and the owner membership,
 // then Supabase Auth sends the owner the invite email (task 3.1 minimal,
 // docs/RUNBOOK_WA_TENANT_ONBOARDING.md). Until the platform-admin UI, the
-// Sarathi team runs this script.
+// Qissah team runs this script.
 //
 //   node --env-file=.env.local scripts/tenant-provision.mjs --expect-ref=<project ref> \
 //     --slug=<slug> --name="<business name>" --owner-email=<email> [--confirm]

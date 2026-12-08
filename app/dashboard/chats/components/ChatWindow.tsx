@@ -468,7 +468,7 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
 
         } catch (error) {
             console.error('Error sending message:', error);
-            toast.error('Gagal mengirim pesan. Coba lagi; kalau tetap gagal, hubungi tim Sarathi.', {
+            toast.error('Gagal mengirim pesan. Coba lagi; kalau tetap gagal, hubungi tim Qissah.', {
                 duration: 10_000,
             });
         } finally {
@@ -553,7 +553,7 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                 toast.error(
                     res.status < 500 && payload.error
                         ? payload.error
-                        : 'Gagal mengirim file. Coba lagi; kalau tetap gagal, hubungi tim Sarathi.',
+                        : 'Gagal mengirim file. Coba lagi; kalau tetap gagal, hubungi tim Qissah.',
                     { duration: 10_000 },
                 );
                 return;
@@ -565,7 +565,7 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
             await fetchChat();
         } catch (e) {
             console.error('Error sending media:', e);
-            toast.error('Gagal mengirim file. Coba lagi; kalau tetap gagal, hubungi tim Sarathi.', { duration: 10_000 });
+            toast.error('Gagal mengirim file. Coba lagi; kalau tetap gagal, hubungi tim Qissah.', { duration: 10_000 });
         } finally {
             setUploadingMedia(false);
         }

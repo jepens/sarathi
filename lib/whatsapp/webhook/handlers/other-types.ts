@@ -6,7 +6,7 @@ import type { MessageContext } from '@/lib/whatsapp/webhook/types';
 import { ingestRow, rowResult } from '@/lib/whatsapp/webhook/handlers/row';
 
 // Every message type without a handler of its own: a template's quick-reply
-// button, a button or list choice, a location, an order, a type Sarathi does
+// button, a button or list choice, a location, an order, a type Qissah does
 // not show. On either number it is stored as one readable line, without AI
 // (owner decision D23-4: unread, push, "Belum dibalas"; part 1 dropped them
 // silently on the main number), so no message a customer wrote is lost.

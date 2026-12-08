@@ -19,7 +19,7 @@ export default async function SetPasswordPage() {
         <AuthShell
             eyebrow="Akun"
             title="Buat password"
-            subtitle="Password ini dipakai untuk masuk ke Sarathi."
+            subtitle="Password ini dipakai untuk masuk ke Qissah."
         >
             <SetPasswordForm />
         </AuthShell>

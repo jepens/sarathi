@@ -420,7 +420,7 @@ export function zoomTokenRequest(cfg) {
 export function zoomTestMeeting(now) {
     const start = new Date(now.getTime() + 5 * 60_000);
     return {
-        topic: 'Uji Sarathi (zoom-test, langsung dihapus)',
+        topic: 'Uji Qissah (zoom-test, langsung dihapus)',
         type: 2,
         start_time: start.toISOString().replace(/\.\d{3}Z$/, 'Z'),
         duration: 15,
@@ -458,7 +458,7 @@ export function emailTestMessage(s) {
         from: s.from,
         to: [s.to],
         ...(s.replyTo ? { replyTo: s.replyTo } : {}),
-        subject: `Uji pengirim Sarathi: ${s.orgName}`,
+        subject: `Uji pengirim Qissah: ${s.orgName}`,
         text: [
             `Email uji dari scripts/org-features.mjs (email-test) untuk org ${s.orgName}, ${fmtTime(s.now)}.`,
             'Cek di header asli: SPF dan DKIM "pass".',

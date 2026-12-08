@@ -20,7 +20,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 //
 // Recipients: OPS_ALERT_EMAIL (comma-separated; "Name <address>" is accepted).
 // Sender: OPS_ALERT_FROM_EMAIL (required, no fallback; an address on a domain
-// verified in Resend, e.g. "Sarathi <alert@mail.qissah.id>"). Without a
+// verified in Resend, e.g. "Qissah <alert@mail.qissah.id>"). Without a
 // recipient, a sender or RESEND_API_KEY nothing is claimed or sent: the events
 // stay unsent (kept 30 days) and a warning is logged once an hour. Set the
 // variables in Easypanel before the deploy (a running container does not see
@@ -121,7 +121,7 @@ export function buildOpsAlertEmail(
     const byKind = new Map<string, OpsAlertGroup[]>();
     for (const g of groups) byKind.set(g.kind, [...(byKind.get(g.kind) ?? []), g]);
     const kinds = [...byKind.keys()].sort();
-    const lines: string[] = [`Peringatan operasional Sarathi, ${wib(now)}.`, ''];
+    const lines: string[] = [`Peringatan operasional Qissah, ${wib(now)}.`, ''];
     for (const kind of kinds) {
         const list = byKind.get(kind)!;
         const total = list.reduce((n, g) => n + Number(g.events), 0);
@@ -138,7 +138,7 @@ export function buildOpsAlertEmail(
         '',
         `Email berikutnya untuk jenis dan org yang sama paling cepat 1 jam lagi${daily.length > 0 ? ` (1 hari lagi untuk: ${daily.join('; ')})` : ''}. Kejadian dari 1-2 menit terakhir, dan kejadian di atas batas pencatatan per menit saat banjir, masuk email berikutnya; server yang restart bisa kehilangan sebagian hitungan yang sedang ditahan. Rincian: tabel ops_events (service role).`,
     );
-    const subject = `[Sarathi] Peringatan: ${kinds.map(label).join('; ')}`.slice(0, 200);
+    const subject = `[Qissah] Peringatan: ${kinds.map(label).join('; ')}`.slice(0, 200);
     return { subject, text: lines.join('\n') };
 }
 
@@ -231,7 +231,7 @@ export function buildOpsDailySummaryEmail(
     const byKind = new Map<string, SummaryRow[]>();
     for (const r of rows ?? []) byKind.set(r.kind, [...(byKind.get(r.kind) ?? []), r]);
     const total = (rows ?? []).reduce((n, r) => n + Number(r.events), 0);
-    const lines: string[] = [`Ringkasan harian operasional Sarathi, ${wib(now)} (24 jam terakhir).`, ''];
+    const lines: string[] = [`Ringkasan harian operasional Qissah, ${wib(now)} (24 jam terakhir).`, ''];
     if (rows === null) {
         lines.push('Kejadian operasional: tidak bisa dibaca (lihat log server).');
     } else if (total === 0) {
@@ -252,7 +252,7 @@ export function buildOpsDailySummaryEmail(
         `Email ini dikirim setiap hari mulai pukul 0${DAILY_HOUR_WIB}.00 WIB, juga saat semuanya normal. Bila suatu hari tidak datang, cron antrean (/api/queue/process) kemungkinan berhenti, dan bersamanya semua peringatan: periksa layanan cron di Easypanel.`,
     );
     const events = rows === null ? 'kejadian tidak bisa dibaca' : total === 0 ? 'tidak ada kejadian' : `${total} kejadian`;
-    const subject = `[Sarathi] Ringkasan harian: ${events}${failedJobs ? `, ${failedJobs} job gagal` : ''}`;
+    const subject = `[Qissah] Ringkasan harian: ${events}${failedJobs ? `, ${failedJobs} job gagal` : ''}`;
     return { subject, text: lines.join('\n') };
 }
 

@@ -535,7 +535,7 @@ describe('webhook gate: one-number routing', () => {
         ['interactive', { interactive: { type: 'list_reply', list_reply: { id: 'p2', title: 'Paket B' } } }, '🔘 Pilihan: Paket B', '🔘 Pilihan: Paket B'],
         // The address or coordinates stay in the message, not in the preview or the push.
         ['location', { location: { name: 'Kantor', latitude: -6.2, longitude: 106.8 } }, '📍 Lokasi: Kantor', '📍 Lokasi'],
-        ['unsupported', {}, 'Pesan jenis "unsupported" (isinya tidak ditampilkan di Sarathi)', 'Pesan jenis "unsupported" (isinya tidak ditampilkan di Sarathi)'],
+        ['unsupported', {}, 'Pesan jenis "unsupported" (isinya tidak ditampilkan di Qissah)', 'Pesan jenis "unsupported" (isinya tidak ditampilkan di Qissah)'],
     ])('process mode keeps a %s message to another number as one readable line', async (type, extra, content, preview) => {
         vi.stubEnv('WHATSAPP_OTHER_NUMBER_EVENTS', 'process');
         const { raw, wamid } = otherEvent(type, extra);
@@ -759,7 +759,7 @@ describe('webhook gate: nothing is written under the wrong org', () => {
             {
                 p_kind: 'webhook_unconfigured',
                 p_org: ORG,
-                p_detail: 'aplikasi tanpa nomor di Sarathi; webhook menjawab 503, Meta mengirim ulang',
+                p_detail: 'aplikasi tanpa nomor di Qissah; webhook menjawab 503, Meta mengirim ulang',
                 p_count: 1,
             },
         ]);

@@ -138,7 +138,7 @@ function numberName(other: OtherNumber): string {
 /** The note for the operators in a chat that received a store-only message. */
 export function otherNumberNotice(other: OtherNumber): string {
     return (
-        `Pesan dari kontak ini masuk ke ${numberName(other)}, nomor WhatsApp lain di WABA ini, bukan nomor utama Sarathi. ` +
+        `Pesan dari kontak ini masuk ke ${numberName(other)}, nomor WhatsApp lain di WABA ini, bukan nomor utama Qissah. ` +
         'AI tidak membalasnya. Balasan dari dashboard terkirim dari nomor utama, dan tanda 24 jam chat ini ikut pesan ke ' +
         'nomor lain itu: bila kontak belum mengirim pesan ke nomor utama dalam 24 jam terakhir, kirim template (pesan biasa ditolak Meta).'
     );

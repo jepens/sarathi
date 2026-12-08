@@ -1,7 +1,7 @@
 // Provision a tenant's own Meta app and WhatsApp number into Supabase Vault
 // (Fase 2 task 2.1c; owner decisions D6, D17, D29). Uses the service-role RPCs
 // of migration 0073 (wa_apps_vault). Until the platform-admin UI (3.1), the
-// Sarathi team runs this script.
+// Qissah team runs this script.
 //
 //   node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> --phase=...
 //
@@ -341,7 +341,7 @@ async function phaseVerify(db, opts) {
                 : 'the app is NOT subscribed to the WABA\'s webhooks: --phase=subscribe'
             : `subscriptions cannot be read: ${graphError(subs.status, subs.body)}`,
     );
-    report(creds.app.status === 'active', `app status in Sarathi: ${creds.app.status}`);
+    report(creds.app.status === 'active', `app status in Qissah: ${creds.app.status}`);
     if (failed) stop(1, `${failed} check(s) failed`);
     console.log('All checks passed.');
 }
@@ -398,7 +398,7 @@ async function phaseOffboard(db, opts) {
     }
     console.log(`Org: ${org.name}; app ${app?.id ?? '-'}; number ${num?.phone_number_id ?? '-'}`);
     console.log('This deletes the number and app rows and their Vault secrets. The client keeps its Meta app;');
-    console.log('remove the Sarathi callback URL there if the client leaves.');
+    console.log('remove the Qissah callback URL there if the client leaves.');
     if (!opts.confirm) {
         console.log('Dry-run: re-run with --confirm.');
         return;

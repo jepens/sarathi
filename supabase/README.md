@@ -1,6 +1,6 @@
 # supabase/
 
-Database source of truth for Sarathi: migrations, the pgTAP tenant-isolation
+Database source of truth for Qissah: migrations, the pgTAP tenant-isolation
 suite and a schema fingerprint of production. Tracker 1.1 / 1.2 / 1.14,
 audit KUA-1 / KUA-13.
 

@@ -1,6 +1,6 @@
 import { Space_Grotesk, JetBrains_Mono } from 'next/font/google';
 import { MessageSquare, Radio, ShieldCheck } from 'lucide-react';
-import { SarathiMark } from '@/components/sarathi-mark';
+import { QissahMark } from '@/components/landing/qissah-mark';
 
 // Same display + rail fonts as the landing hero, so the front door matches the
 // marketing site exactly.
@@ -147,13 +147,10 @@ export function AuthShell({
 function Wordmark() {
     return (
         <div className="relative z-10 flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-md border border-brand-brass/40 bg-brand-surface">
-                <SarathiMark className="h-[22px] w-[22px]" />
+            <span className="grid h-9 w-9 place-items-center rounded-md border border-brand-brass/40 bg-brand-surface text-brand-bone">
+                <QissahMark className="h-[22px] w-[22px]" />
             </span>
-            <span className="font-display text-lg font-semibold tracking-tight">Sarathi</span>
-            <span className="font-rail ml-0.5 text-[10px] tracking-[0.18em] text-brand-muted uppercase">
-                by Qissah
-            </span>
+            <span className="font-display text-lg font-semibold tracking-tight">Qissah</span>
         </div>
     );
 }

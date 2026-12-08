@@ -259,7 +259,7 @@ describe('part-1 pin matrix (synthesis section 7, as amended by D23 and C2_SPEC 
         h.db.sendCreds.delete(ORG);
         expect(await deliver(body)).toBe(503);
         expect(h.db.events()).toEqual([
-            { kind: 'webhook_unconfigured', org: ORG, detail: 'aplikasi tanpa nomor di Sarathi; webhook menjawab 503, Meta mengirim ulang', count: 1 },
+            { kind: 'webhook_unconfigured', org: ORG, detail: 'aplikasi tanpa nomor di Qissah; webhook menjawab 503, Meta mengirim ulang', count: 1 },
         ]);
         expect(h.db.ingests()).toEqual([]);
         // The router refuses an empty number id itself: '' would make every event another number's (C1-EQ-2).
@@ -421,7 +421,7 @@ describe('part-1 pin matrix (synthesis section 7, as amended by D23 and C2_SPEC 
             '🔘 Tombol: Ya',
             '🔘 Pilihan: Paket B',
             '📍 Lokasi: Kantor',
-            'Pesan jenis "unsupported" (isinya tidak ditampilkan di Sarathi)',
+            'Pesan jenis "unsupported" (isinya tidak ditampilkan di Qissah)',
         ]);
         expect(h.db.userRows().every((r) => r.metadata?.other_number === OTHER.ref)).toBe(true);
         expect(h.db.chat(A)).toMatchObject({ verified_phone: A, unread_count: 6 });
@@ -435,7 +435,7 @@ describe('part-1 pin matrix (synthesis section 7, as amended by D23 and C2_SPEC 
                 '🔘 Tombol: Ya',
                 '🔘 Pilihan: Paket B',
                 '📍 Lokasi',
-                'Pesan jenis "unsupported" (isinya tidak ditampilkan di Sarathi)',
+                'Pesan jenis "unsupported" (isinya tidak ditampilkan di Qissah)',
             ].sort(),
         );
         // A redelivery that gets past the pre-dedup meets the function's gate.

@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 // Platform (deployment-level) settings vs tenant settings (tracker 1.7, audit
 // KEA-9).
 //
-// public.platform_settings holds the configuration of the single Sarathi
+// public.platform_settings holds the configuration of the single Qissah
 // deployment: the default org of the service-role paths. It has RLS on and
 // NO policies, so only the service role can read or write it. (The legacy
 // WhatsApp verify token / URL rows and verify_webhook_token() were dropped by

@@ -7,13 +7,13 @@ import { Toaster } from "@/components/ui/sonner";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Sarathi — Asisten Event Organizer di WhatsApp",
-  description: "Dari chat WhatsApp, jadi acara ter-booking. Asisten AI untuk Event Organizer.",
-  applicationName: "Sarathi",
+  title: "Qissah",
+  description: "Asisten AI di WhatsApp untuk usaha jasa.",
+  applicationName: "Qissah",
   // Installable PWA niceties for iOS "Add to Home Screen".
   appleWebApp: {
     capable: true,
-    title: "Sarathi",
+    title: "Qissah",
     statusBarStyle: "default",
   },
   // The app (login, dashboard) is not for search engines. The public landing

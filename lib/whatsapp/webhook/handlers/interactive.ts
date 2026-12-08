@@ -16,7 +16,7 @@ export async function handleInteractiveMessage(ctx: MessageContext): Promise<Ite
     const interactive = message.interactive;
     if (!isRecord(interactive)) throw new MalformedPayloadError('pesan interaktif tanpa isi');
 
-    // A button or list choice (or a subtype Sarathi does not know): one
+    // A button or list choice (or a subtype Qissah does not know): one
     // readable line, without AI (D23-4).
     if (interactive.type !== 'nfm_reply') return handleOtherMessage(ctx);
     if (!isRecord(interactive.nfm_reply)) throw new MalformedPayloadError('kiriman form tanpa isi');

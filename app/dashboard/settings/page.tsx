@@ -41,7 +41,7 @@ export default async function SettingsPage({
     const businessProfile = access.ok
         ? await getBusinessProfile(access.supabase, access.orgId)
         : { ...GENERIC_BUSINESS_PROFILE };
-    // Every org's WhatsApp number is set up by the Sarathi team (Vault, 2.2d):
+    // Every org's WhatsApp number is set up by the Qissah team (Vault, 2.2d):
     // the page shows only whether it is active, never a URL or a token.
     const waConnected = orgId ? await orgWhatsAppConnected(orgId) : false;
 

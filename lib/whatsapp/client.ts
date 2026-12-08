@@ -295,7 +295,7 @@ export async function downloadWhatsAppMedia(creds: WaCreds, mediaId: string): Pr
         headers: {
             Authorization: `Bearer ${accessToken}`,
             // Neutral: the same code serves every tenant.
-            'User-Agent': 'Sarathi/1.0',
+            'User-Agent': 'Qissah/1.0',
         },
     });
     if (!binRes.ok) {

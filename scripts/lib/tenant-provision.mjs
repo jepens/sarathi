@@ -175,7 +175,7 @@ export function planOnboarding(s) {
             key: 'send-invite',
             text: user?.invited_at
                 ? 're-send the invite (the previous link stops working)'
-                : 'Supabase Auth sends the "Undangan ke Sarathi" email',
+                : 'Supabase Auth sends the "Undangan ke Qissah" email',
         });
     }
     return { refusal: null, steps };

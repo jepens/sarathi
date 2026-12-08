@@ -315,7 +315,7 @@ describe('email-test', () => {
         const now = new Date('2026-12-04T10:12:00Z');
         const msg = emailTestMessage({ from: 'Tim <tim@contoh.test>', replyTo: 'sales@contoh.test', to: 'uji@contoh.test', orgName: 'Contoh', now });
         expect(msg).toMatchObject({ from: 'Tim <tim@contoh.test>', to: ['uji@contoh.test'], replyTo: 'sales@contoh.test' });
-        expect(msg.subject).toBe('Uji pengirim Sarathi: Contoh');
+        expect(msg.subject).toBe('Uji pengirim Qissah: Contoh');
         expect(msg.text).toContain('2026-12-04 10:12 UTC');
         expect(emailTestMessage({ from: 'Tim <tim@contoh.test>', replyTo: null, to: 'uji@contoh.test', orgName: 'Contoh', now }))
             .not.toHaveProperty('replyTo');
