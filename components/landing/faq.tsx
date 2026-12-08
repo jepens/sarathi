@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react'
-import { Section, container, heading } from './launch-ui/section'
+import { Section, SectionHeader, cardBody, container, sectionBody } from './launch-ui/section'
 
 // The objections a business owner raises before trying an AI assistant on
 // their WhatsApp number. Laid out after Launch UI's FAQ (MIT, see
@@ -39,19 +39,19 @@ const questions = [
 export function Faq() {
     return (
         <Section id="tanya-jawab" className="scroll-mt-16">
-            <div className={`${container} flex flex-col items-center gap-8 sm:gap-12`}>
-                <h2 className={heading}>Tanya jawab</h2>
-                <div className="w-full max-w-[800px]">
+            <div className={container}>
+                <SectionHeader title="Tanya jawab" />
+                <div className={`${sectionBody} mx-auto max-w-3xl border-t border-border/15`}>
                     {questions.map((item) => (
                         <details key={item.q} className="group border-b border-border/15">
-                            <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-4 text-left text-base font-medium hover:underline sm:text-lg [&::-webkit-details-marker]:hidden">
+                            <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-left text-base leading-snug font-semibold hover:underline sm:text-lg sm:leading-snug [&::-webkit-details-marker]:hidden">
                                 {item.q}
                                 <ChevronDown
                                     aria-hidden="true"
                                     className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
                                 />
                             </summary>
-                            <p className="max-w-[660px] pb-5 leading-relaxed text-muted-foreground">{item.a}</p>
+                            <p className={`${cardBody} max-w-2xl pb-6`}>{item.a}</p>
                         </details>
                     ))}
                 </div>

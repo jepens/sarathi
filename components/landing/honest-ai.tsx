@@ -1,5 +1,5 @@
 import { Bot, Handshake, SearchX, ShieldCheck, UserCheck } from 'lucide-react'
-import { Section, container, glass, heading } from './launch-ui/section'
+import { Section, SectionHeader, card, cardBody, cardTitle, container, iconTile, sectionBody } from './launch-ui/section'
 
 // Each statement mirrors a rule the assistant runs under (lib/ai/guardrails.ts,
 // lib/ai/rag.ts) or a commitment in the draft terms (docs/legal). Worded as
@@ -30,33 +30,27 @@ const rules = [
 export function HonestAi() {
     return (
         <Section>
-            <div className={`${container} flex flex-col items-center gap-10 sm:gap-16`}>
-                <div className="flex max-w-2xl flex-col items-center gap-4 text-center">
-                    <h2 className={heading}>AI yang tahu batasnya</h2>
-                    <p className="text-muted-foreground sm:text-lg">
-                        Qissah diatur dengan batas yang sama di semua usaha, apa pun gaya bahasa yang Anda pilih
-                        untuk asisten Anda.
-                    </p>
-                </div>
+            <div className={container}>
+                <SectionHeader title="AI yang tahu batasnya">
+                    Qissah diatur dengan batas yang sama di semua usaha, apa pun gaya bahasa yang Anda pilih untuk
+                    asisten Anda.
+                </SectionHeader>
 
-                <ul className="grid w-full gap-4 sm:grid-cols-2">
+                <ul className={`${sectionBody} grid gap-4 sm:grid-cols-2 lg:gap-5`}>
                     {rules.map(({ icon: Icon, title, body }) => (
-                        <li key={title} className={`${glass.card} flex gap-5 rounded-2xl p-6 sm:p-8`}>
-                            <span
-                                aria-hidden="true"
-                                className={`${glass.raised} grid size-11 shrink-0 place-items-center rounded-xl text-q-kunyit`}
-                            >
-                                <Icon className="size-5 stroke-[1.25]" />
+                        <li key={title} className={`${card} flex gap-4 sm:gap-5`}>
+                            <span aria-hidden="true" className={iconTile}>
+                                <Icon />
                             </span>
                             <div>
-                                <h3 className="text-lg leading-tight font-semibold">{title}</h3>
-                                <p className="mt-2 leading-relaxed text-muted-foreground">{body}</p>
+                                <h3 className={cardTitle}>{title}</h3>
+                                <p className={`${cardBody} mt-2`}>{body}</p>
                             </div>
                         </li>
                     ))}
                 </ul>
 
-                <p className="flex items-center gap-3 rounded-2xl border border-q-kunyit/30 bg-q-kunyit/10 px-5 py-3 text-sm font-medium text-q-kunyit sm:rounded-full sm:text-base">
+                <p className="mx-auto mt-8 flex w-fit items-center gap-3 rounded-2xl border border-q-kunyit/30 bg-q-kunyit/10 px-5 py-3 text-[0.9375rem] font-medium text-q-kunyit sm:rounded-full">
                     <ShieldCheck aria-hidden="true" className="size-5 shrink-0 stroke-[1.5]" />
                     Data pelanggan Anda tidak kami pakai untuk melatih model AI.
                 </p>

@@ -14,15 +14,15 @@ const kinds = [
 
 export function Audience() {
     return (
-        <Section className="py-10 sm:py-12 md:py-14">
+        <Section className="py-10 sm:py-12 lg:py-14">
             <div className={`${container} flex flex-col items-center gap-6 text-center`}>
                 <p className="text-sm font-medium text-muted-foreground">
                     Untuk usaha jasa yang menerima pesanan lewat WhatsApp
                 </p>
                 <ul className="grid grid-cols-2 gap-x-8 gap-y-4 text-left sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-10">
                     {kinds.map(({ label, icon: Icon }) => (
-                        <li key={label} className="flex items-center gap-2 text-sm font-semibold sm:text-base">
-                            <Icon aria-hidden="true" className="size-5 stroke-[1.25] text-q-kunyit" />
+                        <li key={label} className="flex items-center gap-2.5 text-[0.9375rem] font-semibold">
+                            <Icon aria-hidden="true" className="size-5 shrink-0 stroke-[1.5] text-q-kunyit" />
                             {label}
                         </li>
                     ))}

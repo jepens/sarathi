@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Bricolage_Grotesque, Plus_Jakarta_Sans } from 'next/font/google'
 import { SITE_NAME } from '@/lib/site/config'
-import { container } from '@/components/landing/launch-ui/section'
 import { SiteHeader } from '@/components/landing/site-header'
 import { Hero } from '@/components/landing/hero'
 import { Audience } from '@/components/landing/audience'
@@ -62,9 +61,9 @@ export const viewport: Viewport = { themeColor: '#0b0e22' }
 export default function LandingPage() {
     return (
         <div className={`q-landing ${display.variable} ${body.variable} min-h-dvh antialiased`}>
-            {/* Dashed guides at the edges of the content width, as in Launch UI. */}
-            <div aria-hidden="true" className="pointer-events-none fixed inset-0 hidden min-[1320px]:block">
-                <div className={`${container} h-full border-x border-dashed border-border/10`} />
+            {/* Dashed guides one gutter outside the content width, as in Launch UI. */}
+            <div aria-hidden="true" className="pointer-events-none fixed inset-0 hidden xl:block">
+                <div className="mx-auto h-full w-full max-w-[76rem] border-x border-dashed border-border/10" />
             </div>
             <SiteHeader />
             <main>

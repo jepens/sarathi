@@ -1,7 +1,6 @@
 import { CONTACT_EMAIL, LEGAL_CITY, LEGAL_ENTITY, LOGIN_URL, SITE_NAME, waLink } from '@/lib/site/config'
-import { cn } from '@/lib/utils'
 import { Glow } from './launch-ui/glow'
-import { Section, container, heading } from './launch-ui/section'
+import { Section, SectionHeader, container } from './launch-ui/section'
 import { QissahWordmark } from './qissah-mark'
 import { WaButton } from './wa-button'
 
@@ -21,24 +20,30 @@ export function SiteFooter() {
     return (
         <>
             <Section className="group relative overflow-hidden">
-                <div className={`${container} relative z-10 flex flex-col items-center gap-6 text-center sm:gap-8`}>
-                    <h2 className={cn(heading, 'max-w-[640px]')}>
-                        Mulai juga dari <span className="whitespace-nowrap text-q-kunyit">satu chat.</span>
-                    </h2>
-                    <p className="max-w-lg text-muted-foreground sm:text-lg">
+                <div className={`${container} relative z-10 flex flex-col items-center`}>
+                    <SectionHeader
+                        title={
+                            <>
+                                Mulai juga dari <span className="whitespace-nowrap text-q-kunyit">satu chat.</span>
+                            </>
+                        }
+                        className="max-w-xl"
+                    >
                         Ceritakan usaha Anda. Kami jawab apakah Qissah cocok, dan membantu memasangnya bila cocok.
-                    </p>
-                    <WaButton source="penutup">Chat tim Qissah di WhatsApp</WaButton>
+                    </SectionHeader>
+                    <WaButton source="penutup" className="mt-8">
+                        Chat tim Qissah di WhatsApp
+                    </WaButton>
                 </div>
                 <div className="absolute top-0 left-0 h-full w-full translate-y-4 opacity-80 transition-all duration-500 ease-in-out group-hover:-translate-y-8 group-hover:opacity-100 motion-reduce:transition-none">
                     <Glow variant="bottom" />
                 </div>
             </Section>
 
-            <footer className="w-full bg-background px-4">
-                <div className={`${container} pt-12 pb-6`}>
-                    <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
-                        <div className="col-span-2 flex flex-col gap-4">
+            <footer className="w-full bg-background">
+                <div className={`${container} pt-14 pb-8`}>
+                    <div className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-[2fr_1fr_1fr]">
+                        <div className="col-span-2 flex flex-col gap-4 md:col-span-1">
                             <div>
                                 <QissahWordmark className="text-[1.5rem]" />
                             </div>
@@ -70,7 +75,7 @@ export function SiteFooter() {
                             </a>
                         </div>
                     </div>
-                    <div className="mt-10 flex flex-col gap-2 border-t border-border/15 pt-5 text-xs leading-relaxed text-muted-foreground md:flex-row md:justify-between md:gap-8">
+                    <div className="mt-12 flex flex-col gap-2 border-t border-border/15 pt-6 text-xs leading-relaxed text-muted-foreground md:flex-row md:justify-between md:gap-8">
                         <p>
                             {SITE_NAME} adalah layanan {LEGAL_ENTITY}, {LEGAL_CITY}.
                         </p>

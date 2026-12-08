@@ -1,7 +1,10 @@
 import { ClipboardList, MessageCircle, Sparkles, UserCheck } from 'lucide-react'
-import { Section, container, glass, heading } from './launch-ui/section'
+import { Section, SectionHeader, cardBody, container, glass, sectionBody, stepChip } from './launch-ui/section'
 
 // A real sequence, so it is numbered: this is the order things happen in.
+// Each card is a subgrid over three shared rows (number, title, text), so the
+// titles and the texts sit on the same lines across cards even when one title
+// wraps.
 const steps = [
     {
         icon: MessageCircle,
@@ -28,22 +31,19 @@ const steps = [
 export function HowItWorks() {
     return (
         <Section id="cara-kerja" className="scroll-mt-16">
-            <div className={`${container} flex flex-col items-center gap-10 sm:gap-16`}>
-                <h2 className={heading}>Yang terjadi saat chat masuk</h2>
-                <ol className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className={container}>
+                <SectionHeader title="Yang terjadi saat chat masuk" />
+                <ol className={`${sectionBody} grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5`}>
                     {steps.map(({ icon: Icon, title, body }, i) => (
-                        <li key={title} className={`${glass.card} flex flex-col gap-4 rounded-2xl p-6`}>
+                        <li key={title} className={`${glass.card} row-span-3 grid grid-rows-subgrid gap-0 rounded-2xl p-6`}>
                             <div className="flex items-center justify-between">
-                                <span
-                                    aria-hidden="true"
-                                    className="grid size-8 place-items-center rounded-full border border-q-kunyit/40 text-sm font-semibold text-q-kunyit"
-                                >
+                                <span aria-hidden="true" className={`${stepChip} border-q-kunyit/40 text-q-kunyit`}>
                                     {i + 1}
                                 </span>
-                                <Icon aria-hidden="true" className="size-5 stroke-[1.25] text-muted-foreground" />
+                                <Icon aria-hidden="true" className="size-5 stroke-[1.5] text-muted-foreground" />
                             </div>
-                            <h3 className="text-lg leading-tight font-semibold">{title}</h3>
-                            <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
+                            <h3 className="mt-5 text-[1.0625rem] leading-snug font-semibold">{title}</h3>
+                            <p className={`${cardBody} mt-2`}>{body}</p>
                         </li>
                     ))}
                 </ol>
