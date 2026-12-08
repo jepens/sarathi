@@ -3,6 +3,7 @@ import { sendWhatsAppMessage } from './client';
 import { resolveSendTarget } from './recipient';
 import { getOrgWhatsAppCreds, WhatsAppNotConfiguredError, type WaCreds } from './credentials';
 import { generateRAGResponse } from '@/lib/ai/rag';
+import { MAX_OFF_TOPIC_REPLIES } from '@/lib/ai/guardrails';
 import { whatsappLogger } from '@/lib/utils/logger';
 import { logSystemMessage } from '@/lib/whatsapp/history';
 import { describeErrorForOps, isWhatsAppTokenError, recordOpsEvent } from '@/lib/ops/events';
@@ -64,6 +65,28 @@ export const HANDOFF_MANUAL_MODE_NOTICE =
 // Operator-facing note logged for a question the AI passed to the team (ask_team).
 export function teamQuestionNotice(question: string): string {
     return `Pertanyaan pelanggan yang belum bisa dijawab AI: "${question}". Jawab pelanggan di chat ini (AI tetap aktif). Bila jawabannya berlaku umum, tambahkan ke Knowledge Base supaya AI bisa menjawabnya sendiri.`;
+}
+
+// Operator-facing notes of the off-topic rule (owner decision 2026-12-08): a
+// contact whose messages are not about the business leaves the leads, and
+// comes back with its first message that is.
+export const NOT_A_PROSPECT_NOTICE = `AI menandai kontak ini "Lainnya" (bukan prospek): ${MAX_OFF_TOPIC_REPLIES} pesan berturut-turut darinya tidak berkaitan dengan layanan. Kontak tidak masuk Leads, laporan dan follow-up, dan AI tidak membalas pesan seperti itu lagi sampai ada pesan tentang layanan. Bila keliru, ubah tipe kontak di halaman Kontak.`;
+export const BACK_TO_LEAD_NOTICE = 'Pesan terbaru kontak ini sudah tentang layanan: AI mengembalikan tipenya menjadi Lead.';
+
+/**
+ * How many of the AI's latest replies in a row answered a message that was not
+ * about the business (metadata.off_topic on the reply row). `rows` are the
+ * chat's messages, newest first; only the AI's own replies count.
+ */
+export function offTopicStreak(rows: ReadonlyArray<{ role: string; metadata?: unknown }>): number {
+    let streak = 0;
+    for (const row of rows) {
+        const meta = row.metadata !== null && typeof row.metadata === 'object' ? (row.metadata as Record<string, unknown>) : {};
+        if (row.role !== 'assistant' || meta.source !== 'ai') continue;
+        if (meta.off_topic !== true) break;
+        streak++;
+    }
+    return streak;
 }
 
 // Operator-facing note logged when the org has no WhatsApp number to reply from.
@@ -177,7 +200,7 @@ async function processConversation(jobs: QueueJob[], supabase: SupabaseClient): 
         // happened between enqueue and processing.
         const { data: chatRow } = await supabase
             .from('whatsapp_chats')
-            .select('ai_enabled')
+            .select('ai_enabled, contact_type, contact_type_locked, lead_stage')
             .eq('org_id', orgId)
             .eq('phone_number', phoneNumber)
             .maybeSingle();
@@ -317,8 +340,47 @@ async function processConversation(jobs: QueueJob[], supabase: SupabaseClient): 
         }
         const history = kept.map((msg) => ({ role: msg.role as 'user' | 'assistant', content: msg.content }));
 
+        // The off-topic rule (owner decision 2026-12-08) covers a contact that
+        // has not moved in the pipeline and whose type no person has set (a
+        // vendor is not covered either). For such a contact, count how many of
+        // the AI's latest replies in a row answered a message that was not
+        // about the business. A query of its own, so the count does not depend
+        // on how many messages came since. A failed read counts as none (the
+        // AI answers).
+        const offTopicCovered =
+            chatRow?.contact_type_locked !== true &&
+            chatRow?.contact_type !== 'vendor' &&
+            (!chatRow?.lead_stage || chatRow.lead_stage === 'new');
+        let offTopicReplies = 0;
+        if (offTopicCovered) {
+            const { data: lastAiReplies } = await supabase
+                .from('whatsapp_messages')
+                .select('role, metadata')
+                .eq('org_id', orgId)
+                .eq('phone_number', phoneNumber)
+                .eq('role', 'assistant')
+                .eq('metadata->>source', 'ai')
+                .order('created_at', { ascending: false })
+                .limit(MAX_OFF_TOPIC_REPLIES);
+            offTopicReplies = offTopicStreak((lastAiReplies ?? []) as { role: string; metadata?: unknown }[]);
+        }
+
         // Generate ONE AI response for the whole burst, scoped to the org.
-        const aiResponse = await generateRAGResponse(combinedMessage, history, phoneNumber, { orgId });
+        const aiResponse = await generateRAGResponse(combinedMessage, history, phoneNumber, {
+            orgId,
+            ...(offTopicCovered ? { offTopicReplies } : {}),
+        });
+
+        // Not about the business, and this contact already got its short
+        // answers: no reply (owner decision 2026-12-08). The jobs are closed
+        // with the reason. The customer's messages stay in the thread as
+        // unanswered, where an operator can still reply by hand.
+        if (aiResponse.offTopic === 'silent') {
+            const closeError = await markJobsCompleted(supabase, ids, 'off_topic: no reply');
+            if (closeError) whatsappLogger.error(`Closing the jobs of ${phoneNumber} without a reply (off-topic) failed`, closeError);
+            whatsappLogger.info(`Conversation ${phoneNumber} not answered — off-topic after ${offTopicReplies} short replies`);
+            return;
+        }
 
         // Resolve who to SEND to: a recovered real phone (verified_phone) when we
         // have one, else the CRM key itself (a phone, or a BSUID the send layer
@@ -358,7 +420,9 @@ async function processConversation(jobs: QueueJob[], supabase: SupabaseClient): 
 
             // metadata.source marks the AI's own reply: operator sends, templates
             // and the Flow confirmation are assistant rows without it, so the AI
-            // follow-ups can tell where the AI last answered.
+            // follow-ups can tell where the AI last answered. metadata.off_topic
+            // marks a short answer to a message that was not about the business
+            // (counted by offTopicStreak).
             const { error: replyErr } = await supabase.from('whatsapp_messages').insert({
                 org_id: orgId,
                 phone_number: phoneNumber,
@@ -367,7 +431,7 @@ async function processConversation(jobs: QueueJob[], supabase: SupabaseClient): 
                 wa_message_id: sendResult.waMessageId,
                 status: 'sent',
                 status_updated_at: nowIso(),
-                metadata: { source: 'ai' },
+                metadata: { source: 'ai', ...(aiResponse.offTopic === 'reply' ? { off_topic: true } : {}) },
             });
             if (replyErr) whatsappLogger.error(`Reply history write failed after sending to ${phoneNumber} (NOT resending)`, replyErr);
         } catch (histErr) {
@@ -380,6 +444,35 @@ async function processConversation(jobs: QueueJob[], supabase: SupabaseClient): 
         // stays on. Best-effort (logSystemMessage reports, never throws).
         for (const question of aiResponse.teamQuestions ?? []) {
             await logSystemMessage(orgId, phoneNumber, teamQuestionNotice(question));
+        }
+
+        // The off-topic rule, also only after the reply was delivered and
+        // best-effort. A contact that has now used up its short answers (so
+        // one misjudged message changes nothing) leaves the leads ("Lainnya":
+        // out of Leads, reports and follow-ups), unless a person set its type
+        // or it already moved in the pipeline. It is a lead again with its
+        // first message that is about the business. Each change is noted for
+        // the operators, without marking the chat as answered or not.
+        const usedUpShortAnswers = aiResponse.offTopic === 'reply' && offTopicReplies + 1 >= MAX_OFF_TOPIC_REPLIES;
+        if (usedUpShortAnswers || (!aiResponse.offTopic && offTopicReplies > 0)) {
+            try {
+                const toOther = usedUpShortAnswers;
+                let change = supabase
+                    .from('whatsapp_chats')
+                    .update({ contact_type: toOther ? 'other' : 'lead', updated_at: nowIso() })
+                    .eq('org_id', orgId)
+                    .eq('phone_number', phoneNumber)
+                    .eq('contact_type', toOther ? 'lead' : 'other')
+                    .eq('contact_type_locked', false);
+                if (toOther) change = change.or('lead_stage.is.null,lead_stage.eq.new');
+                const { data: changed, error: typeErr } = await change.select('phone_number');
+                if (typeErr) throw typeErr;
+                if (changed?.length) {
+                    await logSystemMessage(orgId, phoneNumber, toOther ? NOT_A_PROSPECT_NOTICE : BACK_TO_LEAD_NOTICE, { touchChat: false });
+                }
+            } catch (typeErr) {
+                whatsappLogger.error(`Failed to update the contact type of ${phoneNumber} after an off-topic turn (reply already sent)`, typeErr);
+            }
         }
 
         // Handoff: switch the AI off for this chat only NOW, after the handoff

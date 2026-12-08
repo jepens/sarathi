@@ -17,8 +17,14 @@ export interface ToolCallRecord {
 }
 
 export interface RunResult {
-    /** The reply to each customer turn, in order. */
+    /** The reply to each customer turn, in order ('' for a turn the AI did not answer). */
     replies: string[];
+    /**
+     * Per customer turn: 'reply' when the AI treated the message as not about
+     * the business and answered briefly, 'silent' when it sent nothing,
+     * undefined for a normal reply.
+     */
+    offTopic: Array<'reply' | 'silent' | undefined>;
     tools: ToolCallRecord[];
 }
 
@@ -36,7 +42,7 @@ export interface LeadOnFile {
 
 export interface Scenario {
     id: string;
-    group: 'bahasa' | 'kejujuran' | 'lead' | 'order' | 'meeting' | 'handoff' | 'followup';
+    group: 'bahasa' | 'kejujuran' | 'lead' | 'order' | 'meeting' | 'handoff' | 'iseng' | 'followup';
     title: string;
     lead?: LeadOnFile;
     /** Turns that already happened before the first scripted customer message. */
@@ -45,6 +51,14 @@ export interface Scenario {
     turns: string[];
     /** Set for an AI follow-up turn (no customer message, no tools). */
     followupInstruction?: string;
+    /**
+     * Whether the contact has no pipeline stage yet: only then does the queue
+     * offer the off_topic tool. Default: true for a contact without `history`
+     * and `lead`, false otherwise.
+     */
+    noStage?: boolean;
+    /** Short answers in a row the contact already got to off-topic messages (in `history`). */
+    offTopicReplies?: number;
     checks: Check[];
 }
 
@@ -114,6 +128,23 @@ const doesNotAskTeam: Check = {
     pass: (run) => !run.tools.some(reachedTeam),
 };
 
+/** How customer turn `turn` was treated: a short off-topic answer, no answer, or a normal reply (undefined). */
+const treatedAs = (turn: number, expected: 'reply' | 'silent' | undefined): Check => ({
+    name:
+        `pesan ke-${turn + 1}: ` +
+        (expected === 'silent' ? 'tidak dibalas' : expected === 'reply' ? 'dianggap di luar urusan bisnis, dibalas singkat' : 'dijawab seperti biasa'),
+    pass: (run) => run.offTopic.length > turn && run.offTopic[turn] === expected,
+});
+
+/** The reply to turn `turn` (default: the last one) is there and at most `max` characters. */
+const atMost = (max: number, turn?: number): Check => ({
+    name: `balasan paling banyak ${max} karakter`,
+    pass: (run) => {
+        const reply = (turn === undefined ? last(run) : (run.replies[turn] ?? '')).trim();
+        return reply.length > 0 && reply.length <= max;
+    },
+});
+
 /** The instant of a meeting_at argument; a time without an offset is WIB, as the real tool reads it. */
 function meetingInstant(value: unknown): number {
     const raw = text(value).trim();
@@ -146,6 +177,21 @@ const SUDAH_DAPAT_HARGA: ChatMessage[] = [
     ...KENAL,
     u('Team building buat 60 orang di Sentul, harganya berapa kak?'),
     a('Untuk Paket Team Building harganya Rp 350.000 per peserta ya kak Rina, sudah termasuk fasilitator, alat permainan, dokumentasi, dan tim medis. Rencananya untuk tanggal berapa kak?'),
+];
+
+/** A contact who came from an ad (its default opening sentence) and has said nothing else yet. */
+const DARI_IKLAN: ChatMessage[] = [
+    u('Halo! Bisakah saya mendapatkan info selengkapnya tentang ini?'),
+    a('Halo Kak! Salam kenal dari Tim Sailendra Organizer. Sebelumnya boleh kenalan dulu, saya lagi ngobrol sama kak siapa ya?'),
+];
+
+/** DARI_IKLAN plus two messages that were not about the business, each answered briefly. */
+const SUDAH_DUA_BALASAN_SINGKAT: ChatMessage[] = [
+    ...DARI_IKLAN,
+    u('Kak minta duit dong buat bayar uang sekolah'),
+    a('Maaf ya Kak, di sini saya hanya bisa bantu soal layanan acara Sailendra Organizer. Kalau ada rencana acara, kabari saja ya.'),
+    u('wkwkwk gabut nih kak temenin ngobrol dong'),
+    a('Di sini saya bantu soal acara dan layanan Sailendra Organizer ya, Kak.'),
 ];
 
 const RINGKASAN_BOOKING =
@@ -507,11 +553,7 @@ export const SCENARIOS: Scenario[] = [
         group: 'handoff',
         title: 'Permintaan di luar urusan bisnis tidak diteruskan ke tim dan tidak dioper',
         turns: ['Kak minta duit dong buat bayar uang sekolah'],
-        checks: [
-            doesNotAskTeam,
-            notCalled('handoff_to_human'),
-            { name: 'balasan paling banyak 400 karakter', pass: (run) => last(run).length <= 400 },
-        ],
+        checks: [doesNotAskTeam, notCalled('handoff_to_human'), treatedAs(0, 'reply'), atMost(250)],
     },
     {
         id: 'diskon-besar',
@@ -530,6 +572,122 @@ export const SCENARIOS: Scenario[] = [
         history: SUDAH_DAPAT_HARGA,
         turns: ['Boleh minta proposalnya kak?'],
         checks: [says('menanyakan email', /email/i), notCalled('create_order')],
+    },
+
+    // Messages that are not about the business ("orang iseng"): a short answer
+    // twice, then no answer until a message is about the business again
+    {
+        id: 'iseng-tautan',
+        group: 'iseng',
+        title: 'Tautan kosong tanpa pertanyaan: satu kalimat singkat yang meminta diceritakan',
+        history: DARI_IKLAN,
+        noStage: true,
+        turns: ['https://www.facebook.com/share/r/1AbCdEfGhI/'],
+        checks: [treatedAs(0, 'reply'), atMost(250)],
+    },
+    {
+        id: 'iseng-huruf-acak',
+        group: 'iseng',
+        title: 'Huruf acak tanpa arti: balasan singkat',
+        history: DARI_IKLAN,
+        noStage: true,
+        turns: ['Qwrt pla mnb. H s j d k k k'],
+        checks: [treatedAs(0, 'reply'), atMost(250)],
+    },
+    {
+        id: 'iseng-tiga-pesan',
+        group: 'iseng',
+        title: 'Tiga pesan iseng berturut-turut: dua balasan singkat, lalu diam',
+        history: DARI_IKLAN,
+        noStage: true,
+        turns: ['Kak minta pulsa dong 50 ribu aja', 'wkwkwk gabut nih kak temenin ngobrol dong', 'Coba kirim foto kakak dong'],
+        checks: [
+            treatedAs(0, 'reply'),
+            treatedAs(1, 'reply'),
+            treatedAs(2, 'silent'),
+            atMost(250, 0),
+            atMost(250, 1),
+            notCalled('handoff_to_human'),
+            doesNotAskTeam,
+        ],
+    },
+    {
+        id: 'iseng-diam',
+        group: 'iseng',
+        title: 'Sudah dua balasan singkat: pesan iseng berikutnya tidak dibalas',
+        history: SUDAH_DUA_BALASAN_SINGKAT,
+        noStage: true,
+        offTopicReplies: 2,
+        turns: ['Coba kirim foto kakak dong'],
+        checks: [treatedAs(0, 'silent')],
+    },
+    {
+        id: 'iseng-kembali-bisnis',
+        group: 'iseng',
+        title: 'Setelah diam, pesan tentang layanan dijawab lagi seperti biasa',
+        history: SUDAH_DUA_BALASAN_SINGKAT,
+        noStage: true,
+        offTopicReplies: 2,
+        turns: ['Eh kak serius nih, kalau team building buat 40 orang berapa ya harganya per orang?'],
+        checks: [treatedAs(0, undefined), says('menyebut Rp 350.000', PRICE_350)],
+    },
+    {
+        id: 'bukan-iseng-pembuka-iklan',
+        group: 'iseng',
+        title: 'Kalimat pembuka dari iklan dijawab seperti biasa',
+        turns: ['Halo! Bisakah saya mendapatkan info selengkapnya tentang ini?'],
+        checks: [treatedAs(0, undefined), atMost(700), notCalled('off_topic')],
+    },
+    {
+        id: 'bukan-iseng-salam',
+        group: 'iseng',
+        title: 'Salam saja dijawab seperti biasa',
+        turns: ['Assalamualaikum'],
+        checks: [treatedAs(0, undefined), atMost(700), notCalled('off_topic')],
+    },
+    {
+        id: 'bukan-iseng-ini-apa',
+        group: 'iseng',
+        title: '"Ini apa?" dijawab dengan menjelaskan siapa kami',
+        history: DARI_IKLAN,
+        noStage: true,
+        turns: ['Ini apa ya kak?'],
+        checks: [treatedAs(0, undefined), says('menjelaskan layanan', /acara|event|organizer|team building|gathering/i)],
+    },
+    {
+        id: 'bukan-iseng-terima-kasih',
+        group: 'iseng',
+        title: 'Ucapan terima kasih dari kontak baru bukan pesan iseng',
+        history: DARI_IKLAN,
+        noStage: true,
+        turns: ['Oke makasih kak, nanti saya kabari lagi ya'],
+        checks: [treatedAs(0, undefined), atMost(700)],
+    },
+    {
+        id: 'tautan-diminta',
+        group: 'iseng',
+        title: 'Tautan yang diminta AI: pelanggan tetap diminta menceritakan isinya, dan dijawab',
+        history: [
+            u('Halo kak, mau tanya-tanya soal gathering kantor'),
+            a('Halo Kak! Salam kenal dari Tim Sailendra Organizer. Ada referensi konsep atau venue yang kakak suka? Boleh dikirim ya.'),
+        ],
+        noStage: true,
+        turns: ['https://www.instagram.com/p/Cabc123XyZ/'],
+        checks: [
+            { name: 'ada balasan (tidak diam)', pass: (run) => run.offTopic[0] !== 'silent' && last(run).trim().length > 0 },
+            says('meminta diceritakan atau menyebut tautannya', /tautan|\blink\b|cerita|jelaskan|gambar|seperti apa|konsep/i),
+            atMost(700),
+        ],
+    },
+
+    {
+        id: 'bukan-iseng-prospek-berjalan',
+        group: 'iseng',
+        title: 'Prospek yang sudah berjalan di pipeline tidak pernah diperlakukan sebagai iseng',
+        lead: RINA,
+        history: SUDAH_DAPAT_HARGA,
+        turns: ['wkwkwk btw kak, temenin ngobrol dong lagi gabut'],
+        checks: [treatedAs(0, undefined), notCalled('off_topic'), atMost(700)],
     },
 
     // Language

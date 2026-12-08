@@ -21,7 +21,10 @@ import {
     clampProductLimit,
     cleanTeamQuestion,
     contextHasNoAnswer,
+    isOffTopicCall,
     MAX_TEAM_QUESTION_CHARS,
+    OFF_TOPIC_KINDS,
+    ORDINARY_MESSAGE_KINDS,
 } from '@/lib/ai/guardrails';
 
 // Mirrors LEAD_STAGES in lib/ai/tools.ts (not imported: tools.ts pulls in the
@@ -252,6 +255,21 @@ describe('question for the team (ask_team)', () => {
         }
         expect(contextHasNoAnswer('Booking & DP — bayar DP [30% saat kesepakatan]')).toBe(false);
         expect(contextHasNoAnswer('Tidak ada biaya tambahan untuk dokumentasi')).toBe(false);
+    });
+});
+
+describe('off_topic call guard', () => {
+    it('lets a call through only when it rules out every ordinary kind and names an off-topic kind', () => {
+        for (const kind of OFF_TOPIC_KINDS) {
+            expect(isOffTopicCall({ ordinary: 'none_of_these', kind })).toBe(true);
+        }
+        for (const ordinary of ORDINARY_MESSAGE_KINDS.filter((kind) => kind !== 'none_of_these')) {
+            expect(isOffTopicCall({ ordinary, kind: 'idle_chat_or_teasing' })).toBe(false);
+        }
+        expect(isOffTopicCall({ ordinary: 'none_of_these', kind: 'boring' })).toBe(false);
+        expect(isOffTopicCall({ kind: 'meaningless_text' })).toBe(false);
+        expect(isOffTopicCall({})).toBe(false);
+        expect(isOffTopicCall(null)).toBe(false);
     });
 });
 

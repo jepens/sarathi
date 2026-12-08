@@ -134,6 +134,37 @@ export function contextHasNoAnswer(contextAnswer: unknown): boolean {
     return /^[\s"'.-]*(none|tidak ada|nothing|n\/a)?[\s"'.-]*$/i.test(contextAnswer);
 }
 
+// --- Messages that are not about the business ------------------------------------
+
+// How many replies in a row a contact gets to messages that are not about the
+// business (the off_topic tool). After that the AI stays silent until a
+// message is about the business again (owner decision 2026-12-08).
+export const MAX_OFF_TOPIC_REPLIES = 2;
+
+// The only kinds of message off_topic is for; the model has to pick one.
+export const OFF_TOPIC_KINDS = [
+    'asks_for_money_or_favour',
+    'meaningless_text',
+    'unrequested_link_or_media',
+    'idle_chat_or_teasing',
+] as const;
+
+// What an ordinary message can be. The model has to say first which of these
+// the message is: only "none_of_these" lets an off_topic call through.
+export const ORDINARY_MESSAGE_KINDS = [
+    'greeting_thanks_or_goodbye',
+    'first_message_from_an_ad',
+    'asks_who_or_what_we_are',
+    'reply_to_something_you_asked',
+    'about_our_services',
+    'none_of_these',
+] as const;
+
+/** Whether an off_topic call rules out every ordinary kind of message and names an off-topic one. */
+export function isOffTopicCall(args: { ordinary?: unknown; kind?: unknown } | null | undefined): boolean {
+    return args?.ordinary === 'none_of_these' && (OFF_TOPIC_KINDS as readonly unknown[]).includes(args.kind);
+}
+
 // --- Conversation summary ------------------------------------------------------
 
 /**

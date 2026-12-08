@@ -27,6 +27,8 @@ import {
     humanStageLockedError,
     isHumanOnlyLeadStage,
     isSameMeetingInstant,
+    OFF_TOPIC_KINDS,
+    ORDINARY_MESSAGE_KINDS,
 } from './guardrails';
 
 export { AI_SETTABLE_LEAD_STAGES } from './guardrails';
@@ -295,6 +297,33 @@ export function buildTools(p: BusinessProfile, opts: { zoom: boolean }): ChatCom
                     },
                 },
                 required: ['meeting_at', 'notes'],
+                additionalProperties: false,
+            },
+            strict: true,
+        },
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'off_topic',
+            description:
+                `Use ONLY when nothing in the customer's newest message is about ${p.businessName} and the message is one of these four: (1) it asks for money, goods or a personal favour; (2) it is text with no meaning (random letters or words); (3) it is only a link, photo, sticker or file that you did not ask for, with no words about what they want; (4) it only wants to chat, tease or flirt, with no interest in our products or services. The result tells you what to do: answer with one short sentence, or write nothing. When in doubt, do not call it. Never for a greeting, a thank-you or a goodbye, a first message from an ad, a question about who or what this number is, a reply to something you asked (a link or photo you asked for included), or anything about our services, prices, dates, orders or meetings: those get a normal answer without this tool.`,
+            parameters: {
+                type: 'object',
+                properties: {
+                    ordinary: {
+                        type: 'string',
+                        enum: [...ORDINARY_MESSAGE_KINDS],
+                        description:
+                            'Fill this in FIRST: is the newest message one of these ordinary messages? Any of them means it is NOT off-topic and gets a normal answer, so do not call this tool. "none_of_these" only when it is none of them.',
+                    },
+                    kind: {
+                        type: 'string',
+                        enum: [...OFF_TOPIC_KINDS],
+                        description: 'Which of the four off-topic kinds it is. If none fits, do not call this tool.',
+                    },
+                },
+                required: ['ordinary', 'kind'],
                 additionalProperties: false,
             },
             strict: true,

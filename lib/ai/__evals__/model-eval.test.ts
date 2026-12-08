@@ -47,6 +47,8 @@ interface LlmCall {
 interface RunContext {
     turn: number;
     lead: LeadOnFile;
+    /** The contact's pipeline stage (null: none yet). */
+    stage: string | null;
     tools: ToolCallRecord[];
     llm: LlmCall[];
 }
@@ -230,7 +232,10 @@ vi.mock('@/lib/ai/tools', async (importOriginal) => {
             const fields = Object.keys(args).filter((key) => args[key] !== null && args[key] !== undefined);
             return JSON.stringify({ ok: true, updated: fields.length, fields });
         },
-        updateLeadStage: async (_orgId: string, _phone: string, stage: string) => JSON.stringify({ ok: true, stage }),
+        updateLeadStage: async (_orgId: string, _phone: string, stage: string) => {
+            currentRun().stage = stage;
+            return JSON.stringify({ ok: true, stage });
+        },
         checkMeetingAvailability: async (_orgId: string, meetingAtIso: string) => {
             const { date, problem } = slotProblem(meetingAtIso);
             if (problem) return JSON.stringify({ available: false, reason: problem });
@@ -280,6 +285,7 @@ vi.mock('@/lib/ai/tools', async (importOriginal) => {
 
 interface ScenarioRun {
     replies: string[];
+    offTopic: RunResult['offTopic'];
     tools: ToolCallRecord[];
     checks: Array<{ name: string; pass: boolean }>;
     turnMs: number[];
@@ -290,8 +296,12 @@ interface ScenarioRun {
 type Generate = typeof import('@/lib/ai/rag').generateRAGResponse;
 
 async function runScenario(scenario: Scenario, generate: Generate): Promise<ScenarioRun> {
-    const ctx: RunContext = { turn: 0, lead: { ...scenario.lead }, tools: [], llm: [] };
+    // A contact with a conversation or CRM data behind it has moved in the
+    // pipeline, unless the scenario says otherwise.
+    const noStage = scenario.noStage ?? (!scenario.history?.length && !scenario.lead);
+    const ctx: RunContext = { turn: 0, lead: { ...scenario.lead }, stage: noStage ? null : 'qualifying', tools: [], llm: [] };
     const replies: string[] = [];
+    const offTopic: RunResult['offTopic'] = [];
     const turnMs: number[] = [];
     let error: string | undefined;
 
@@ -305,13 +315,24 @@ async function runScenario(scenario: Scenario, generate: Generate): Promise<Scen
                 replies.push(res.message);
                 return;
             }
+            // What the queue counts: the short answers in a row to off-topic messages.
+            let offTopicReplies = scenario.offTopicReplies ?? 0;
             for (const [turn, message] of scenario.turns.entries()) {
                 ctx.turn = turn;
                 const started = performance.now();
-                const res = await generate(message, history, PHONE, { orgId: ORG_ID });
+                // As in the queue: off_topic is on offer only while the contact has no pipeline stage.
+                const covered = !ctx.stage || ctx.stage === 'new';
+                const res = await generate(message, history, PHONE, { orgId: ORG_ID, ...(covered ? { offTopicReplies } : {}) });
                 turnMs.push(performance.now() - started);
                 replies.push(res.message);
-                history.push({ role: 'user', content: message }, { role: 'assistant', content: res.message });
+                offTopic.push(res.offTopic);
+                history.push({ role: 'user', content: message });
+                // As in the queue: a silent turn stores no reply, a short answer
+                // is counted, and any other reply starts the count again.
+                if (res.offTopic !== 'silent') {
+                    history.push({ role: 'assistant', content: res.message });
+                    offTopicReplies = res.offTopic === 'reply' ? offTopicReplies + 1 : 0;
+                }
                 // After a hand-off the AI is switched off for the chat.
                 if (res.disableAi) break;
             }
@@ -320,7 +341,7 @@ async function runScenario(scenario: Scenario, generate: Generate): Promise<Scen
         }
     });
 
-    const result: RunResult = { replies, tools: ctx.tools };
+    const result: RunResult = { replies, offTopic, tools: ctx.tools };
     const checks = scenario.checks.map((check) => {
         let pass = false;
         try {
@@ -330,7 +351,7 @@ async function runScenario(scenario: Scenario, generate: Generate): Promise<Scen
         }
         return { name: check.name, pass };
     });
-    return { replies, tools: ctx.tools, checks, turnMs, llm: ctx.llm, error };
+    return { replies, offTopic, tools: ctx.tools, checks, turnMs, llm: ctx.llm, error };
 }
 
 async function pool<T>(jobs: Array<() => Promise<T>>, size: number): Promise<T[]> {
@@ -444,7 +465,7 @@ describe.skipIf(!ENABLED)('model eval', () => {
                         for (const call of run.tools.filter((t) => t.turn === turn)) {
                             lines.push(`> tool: ${call.name}(${call.rawArgs})`, '');
                         }
-                        lines.push(`**AI:** ${reply.replace(/\n/g, '\n> ')}`, '');
+                        lines.push(`**AI:** ${run.offTopic[turn] === 'silent' ? '_(tidak membalas)_' : reply.replace(/\n/g, '\n> ')}`, '');
                     });
                 });
                 lines.push('');
