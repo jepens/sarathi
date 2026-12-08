@@ -87,6 +87,9 @@ describe('meeting tools follow the meetings feature (D40)', () => {
         expect(tools).toEqual(expect.arrayContaining(['check_meeting_availability', 'schedule_meeting']));
         expect(system).toContain('check_meeting_availability');
         expect(system).toContain('schedule_meeting');
+        // A request for a meeting is the meeting flow, not a hand-off.
+        expect(system).toContain('is never a hand-off');
+        expect(system).toContain('neither is a request for an\n  online meeting (use the meeting tools above)');
         // Its fallback persona keeps the meeting flow (F10).
         expect(h.persona).toHaveBeenCalledWith(expect.anything(), DEFAULT_ORG, { meetings: true });
     });
@@ -99,6 +102,7 @@ describe('meeting tools follow the meetings feature (D40)', () => {
         expect(tools).toEqual(expect.arrayContaining(['save_lead_info', 'handoff_to_human', 'create_order']));
         expect(system).not.toContain('check_meeting_availability');
         expect(system).not.toContain('schedule_meeting');
+        expect(system).not.toContain('meeting tools');
         // Its fallback persona promises no meeting or calendar invite (F10).
         expect(h.persona).toHaveBeenCalledWith(expect.anything(), OTHER_ORG, { meetings: false });
     });
@@ -179,7 +183,8 @@ describe('a meeting tool called while the feature is off is refused at dispatch'
 
 describe('the meeting texts follow the zoom feature', () => {
     // Today's meeting block, verbatim: with zoom on (the default org) it must not change.
-    const LEGACY_MEETING_BLOCK = `• check_meeting_availability — BEFORE proposing or confirming a meeting time,
+    const LEGACY_MEETING_BLOCK = `• check_meeting_availability — a request for an online meeting, for any day
+  or time, starts here and is never a hand-off. BEFORE proposing or confirming a meeting time,
   call this with the specific datetime to make sure the slot is free (weekdays
   only, 10:00–22:00 WIB, no clash with a 15-minute buffer, max 4/day, max 1
   upcoming meeting per customer). If the result "available" is false, relay the

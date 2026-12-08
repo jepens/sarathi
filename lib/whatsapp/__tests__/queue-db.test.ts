@@ -26,6 +26,7 @@ import {
     HANDOFF_MANUAL_MODE_NOTICE,
     WHATSAPP_NOT_CONFIGURED_NOTICE,
     aiQuotaReachedNotice,
+    teamQuestionNotice,
 } from '@/lib/whatsapp/queue-db';
 import { generateRAGResponse } from '@/lib/ai/rag';
 import { sendWhatsAppMessage } from '@/lib/whatsapp/client';
@@ -738,6 +739,35 @@ describe('processQueue — history around the burst (tracker 3.4)', () => {
         await processQueue(fake.client);
         const [, history] = ragMock.mock.calls[0];
         expect(history).toEqual([{ role: 'assistant', content: 'jawaban lama' }]);
+    });
+});
+
+describe('processQueue — a question for the team is noted in the chat after the reply is sent', () => {
+    const QUESTION = 'Berapa biaya sewa helikopter untuk dokumentasi udara?';
+    const aiOff = (calls: FakeCall[]) =>
+        calls.some((c) => c.table === 'whatsapp_chats' && c.op === 'update' && (c.payload as Record<string, unknown>)?.ai_enabled === false);
+
+    it('sends the reply, logs a note with the question, and leaves the AI on', async () => {
+        ragMock.mockResolvedValueOnce({ message: 'Saya tanyakan ke tim dulu ya kak', sources: [], teamQuestions: [QUESTION] });
+        const fake = clientFor({ jobs: [job('j1', 'sewa helikopter berapa?', '2026-06-20T10:00:00.000Z')] });
+        await processQueue(fake.client);
+
+        expect(sendMock).toHaveBeenCalledTimes(1);
+        expect(queueUpdates(fake.calls, 'completed')).toHaveLength(1);
+        expect(teamQuestionNotice(QUESTION)).toContain(`"${QUESTION}"`);
+        expect(logSystemMock).toHaveBeenCalledTimes(1);
+        expect(logSystemMock).toHaveBeenCalledWith(ORG, PHONE, teamQuestionNotice(QUESTION));
+        expect(aiOff(fake.calls)).toBe(false);
+    });
+
+    it('a failed send re-queues the turn without a note', async () => {
+        ragMock.mockResolvedValueOnce({ message: 'Saya tanyakan ke tim dulu ya kak', sources: [], teamQuestions: [QUESTION] });
+        sendMock.mockRejectedValueOnce(new Error('Meta 500'));
+        const fake = clientFor({ jobs: [job('j1', 'sewa helikopter berapa?', '2026-06-20T10:00:00.000Z')] });
+        await processQueue(fake.client);
+
+        expect(queueUpdates(fake.calls, 'pending')).toHaveLength(1);
+        expect(logSystemMock).not.toHaveBeenCalled();
     });
 });
 

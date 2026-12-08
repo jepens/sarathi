@@ -19,6 +19,9 @@ import {
     customerMeetingLimitMessage,
     escapeLikePattern,
     clampProductLimit,
+    cleanTeamQuestion,
+    contextHasNoAnswer,
+    MAX_TEAM_QUESTION_CHARS,
 } from '@/lib/ai/guardrails';
 
 // Mirrors LEAD_STAGES in lib/ai/tools.ts (not imported: tools.ts pulls in the
@@ -228,6 +231,27 @@ describe('active meeting rule (mirrors migration 0059)', () => {
         expect(msg).toMatch(/JANGAN pesan meeting lain/);
         expect(msg).toMatch(/menjadwalkan ulang/);
         expect(customerMeetingLimitMessage(null)).not.toMatch(/ pada /);
+    });
+});
+
+describe('question for the team (ask_team)', () => {
+    it('becomes one trimmed line, capped', () => {
+        expect(cleanTeamQuestion('  Bisa bayar\npakai   kartu kredit? ')).toBe('Bisa bayar pakai kartu kredit?');
+        expect(cleanTeamQuestion('x'.repeat(MAX_TEAM_QUESTION_CHARS + 1))).toHaveLength(MAX_TEAM_QUESTION_CHARS);
+    });
+
+    it('is null when there is nothing to pass on', () => {
+        expect(cleanTeamQuestion(' \n ')).toBeNull();
+        expect(cleanTeamQuestion(undefined)).toBeNull();
+        expect(cleanTeamQuestion(42)).toBeNull();
+    });
+
+    it('goes to the team only when the model found no answer in the context', () => {
+        for (const none of ['NONE', ' none. ', '"NONE"', 'Tidak ada', 'N/A', '', '-', undefined, null]) {
+            expect(contextHasNoAnswer(none)).toBe(true);
+        }
+        expect(contextHasNoAnswer('Booking & DP — bayar DP [30% saat kesepakatan]')).toBe(false);
+        expect(contextHasNoAnswer('Tidak ada biaya tambahan untuk dokumentasi')).toBe(false);
     });
 });
 
