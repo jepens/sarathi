@@ -953,6 +953,21 @@ describe('processQueue — messages that are not about the business (off-topic r
         expect(logSystemMock).not.toHaveBeenCalled();
     });
 
+    it('a normal reply after fewer short answers than the limit leaves an "other" alone: this rule did not set it', async () => {
+        const fake = clientFor({
+            jobs: [job('j1', 'oke makasih kak', '2026-06-20T10:00:00.000Z')],
+            chat: { contact_type: 'other' },
+            history: [flagged(SHORT)],
+            typeChanged: true,
+        });
+        await processQueue(fake.client);
+
+        expect(ragMock.mock.calls[0][3]).toEqual({ orgId: ORG, offTopicReplies: 1 });
+        expect(sendMock).toHaveBeenCalledTimes(1);
+        expect(typeUpdates(fake.calls)).toHaveLength(0);
+        expect(logSystemMock).not.toHaveBeenCalled();
+    });
+
     it('a failed send of a short answer re-queues the turn and changes nothing', async () => {
         ragMock.mockResolvedValueOnce({ message: SHORT, sources: [], offTopic: 'reply' });
         sendMock.mockRejectedValueOnce(new Error('Meta 500'));

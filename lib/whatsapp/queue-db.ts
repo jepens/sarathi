@@ -450,11 +450,14 @@ async function processConversation(jobs: QueueJob[], supabase: SupabaseClient): 
         // best-effort. A contact that has now used up its short answers (so
         // one misjudged message changes nothing) leaves the leads ("Lainnya":
         // out of Leads, reports and follow-ups), unless a person set its type
-        // or it already moved in the pipeline. It is a lead again with its
-        // first message that is about the business. Each change is noted for
-        // the operators, without marking the chat as answered or not.
+        // or it already moved in the pipeline. It is a lead again with the
+        // first message that gets a normal answer, and only after a full run
+        // of short answers: with fewer, this rule never changed the type, so
+        // an "other" was set elsewhere (save_lead_info) and stays. Each change
+        // is noted for the operators, without marking the chat as answered or
+        // not.
         const usedUpShortAnswers = aiResponse.offTopic === 'reply' && offTopicReplies + 1 >= MAX_OFF_TOPIC_REPLIES;
-        if (usedUpShortAnswers || (!aiResponse.offTopic && offTopicReplies > 0)) {
+        if (usedUpShortAnswers || (!aiResponse.offTopic && offTopicReplies >= MAX_OFF_TOPIC_REPLIES)) {
             try {
                 const toOther = usedUpShortAnswers;
                 let change = supabase
