@@ -1,56 +1,81 @@
-import { CONTACT_EMAIL, LEGAL_CITY, LEGAL_ENTITY, LOGIN_URL, SITE_NAME } from '@/lib/site/config'
+import { CONTACT_EMAIL, LEGAL_CITY, LEGAL_ENTITY, LOGIN_URL, SITE_NAME, waLink } from '@/lib/site/config'
+import { cn } from '@/lib/utils'
+import { Glow } from './launch-ui/glow'
+import { Section, container, heading } from './launch-ui/section'
 import { QissahWordmark } from './qissah-mark'
 import { WaButton } from './wa-button'
 
-// Closing call to action, then the footer. Privacy and terms links are added
-// once the documents in docs/legal are final; there is no placeholder link.
+const pages = [
+    { href: '#cara-kerja', label: 'Cara kerja' },
+    { href: '#fitur', label: 'Fitur' },
+    { href: '#mulai', label: 'Cara mulai' },
+    { href: '#tanya-jawab', label: 'Tanya jawab' },
+] as const
+
+const link = 'text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline'
+
+// Closing call to action, then the footer, both after Launch UI's (MIT, see
+// launch-ui/LICENSE.md). Privacy and terms links are added once the documents
+// in docs/legal are final; there is no placeholder link.
 export function SiteFooter() {
     return (
         <>
-            <section className="border-t">
-                <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
-                    <h2 className="q-display max-w-3xl text-[length:clamp(2.5rem,6.4vw,4.5rem)] font-bold leading-[1]">
-                        Mulai juga dari <span className="q-mark whitespace-nowrap">satu chat.</span>
+            <Section className="group relative overflow-hidden">
+                <div className={`${container} relative z-10 flex flex-col items-center gap-6 text-center sm:gap-8`}>
+                    <h2 className={cn(heading, 'max-w-[640px]')}>
+                        Mulai juga dari <span className="whitespace-nowrap text-q-kunyit">satu chat.</span>
                     </h2>
-                    <p className="mt-6 max-w-lg text-lg leading-relaxed text-q-ink-soft">
+                    <p className="max-w-lg text-muted-foreground sm:text-lg">
                         Ceritakan usaha Anda. Kami jawab apakah Qissah cocok, dan membantu memasangnya bila cocok.
                     </p>
-                    <WaButton source="penutup" className="mt-9">
-                        Chat tim Qissah di WhatsApp
-                    </WaButton>
+                    <WaButton source="penutup">Chat tim Qissah di WhatsApp</WaButton>
                 </div>
-            </section>
+                <div className="absolute top-0 left-0 h-full w-full translate-y-4 opacity-80 transition-all duration-500 ease-in-out group-hover:-translate-y-8 group-hover:opacity-100 motion-reduce:transition-none">
+                    <Glow variant="bottom" />
+                </div>
+            </Section>
 
-            <footer className="border-t">
-                <div className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-10 sm:px-8 md:flex-row md:items-start md:justify-between">
-                    <div className="max-w-md">
-                        <p>
-                            <QissahWordmark className="text-[1.5rem]" />
-                        </p>
-                        <p className="mt-4 text-sm leading-relaxed text-q-ink-soft">
-                            {SITE_NAME} adalah layanan {LEGAL_ENTITY}, {LEGAL_CITY}.
-                        </p>
-                        <p className="mt-2 text-xs leading-relaxed text-q-ink-soft">
-                            WhatsApp adalah merek dagang WhatsApp LLC. {SITE_NAME} tidak berafiliasi dengan Meta.
-                        </p>
-                    </div>
-                    <ul className="flex flex-col gap-3 text-sm font-semibold">
-                        <li>
-                            <a href={LOGIN_URL} className="underline-offset-4 hover:text-q-nila hover:underline">
-                                Masuk ke dashboard
+            <footer className="w-full bg-background px-4">
+                <div className={`${container} pt-12 pb-6`}>
+                    <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
+                        <div className="col-span-2 flex flex-col gap-4">
+                            <div>
+                                <QissahWordmark className="text-[1.5rem]" />
+                            </div>
+                            <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+                                Asisten AI di nomor WhatsApp usaha Anda, untuk usaha jasa yang menerima pesanan lewat
+                                chat.
+                            </p>
+                        </div>
+                        <div className="flex flex-col gap-3">
+                            <h3 className="text-sm font-semibold">Halaman</h3>
+                            {pages.map((page) => (
+                                <a key={page.href} href={page.href} className={link}>
+                                    {page.label}
+                                </a>
+                            ))}
+                        </div>
+                        <div className="flex flex-col gap-3">
+                            <h3 className="text-sm font-semibold">Kontak</h3>
+                            <a href={waLink('footer')} target="_blank" rel="noopener noreferrer" className={link}>
+                                Chat di WhatsApp
                             </a>
-                        </li>
-                        {CONTACT_EMAIL && (
-                            <li>
-                                <a
-                                    href={`mailto:${CONTACT_EMAIL}`}
-                                    className="underline-offset-4 hover:text-q-nila hover:underline"
-                                >
+                            {CONTACT_EMAIL && (
+                                <a href={`mailto:${CONTACT_EMAIL}`} className={link}>
                                     {CONTACT_EMAIL}
                                 </a>
-                            </li>
-                        )}
-                    </ul>
+                            )}
+                            <a href={LOGIN_URL} className={link}>
+                                Masuk ke dashboard
+                            </a>
+                        </div>
+                    </div>
+                    <div className="mt-10 flex flex-col gap-2 border-t border-border/15 pt-5 text-xs leading-relaxed text-muted-foreground md:flex-row md:justify-between md:gap-8">
+                        <p>
+                            {SITE_NAME} adalah layanan {LEGAL_ENTITY}, {LEGAL_CITY}.
+                        </p>
+                        <p>WhatsApp adalah merek dagang WhatsApp LLC. {SITE_NAME} tidak berafiliasi dengan Meta.</p>
+                    </div>
                 </div>
             </footer>
         </>

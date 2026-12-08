@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next'
-import { Bricolage_Grotesque, Instrument_Serif, Plus_Jakarta_Sans } from 'next/font/google'
+import { Bricolage_Grotesque, Plus_Jakarta_Sans } from 'next/font/google'
 import { SITE_NAME } from '@/lib/site/config'
+import { container } from '@/components/landing/launch-ui/section'
 import { SiteHeader } from '@/components/landing/site-header'
 import { Hero } from '@/components/landing/hero'
+import { Audience } from '@/components/landing/audience'
 import { HowItWorks } from '@/components/landing/how-it-works'
 import { Features } from '@/components/landing/features'
 import { HonestAi } from '@/components/landing/honest-ai'
@@ -13,23 +15,18 @@ import { SiteFooter } from '@/components/landing/site-footer'
 // The public landing page, served at "/" (on qissah.id in production; see
 // lib/site/host-routing.ts). The (marketing) folder is a route group holding
 // only this page, so its metadata and Open Graph image stay off the app's
-// routes. A server component with no client JavaScript of its own.
+// routes. A server component with no client JavaScript of its own. The layout
+// is adapted from the Launch UI template (MIT, components/landing/launch-ui).
 
 // Judul: Bricolage Grotesque, with the optical-size and width axes so display
-// sizes can be drawn slightly condensed. Isi: Plus Jakarta Sans. Catatan
-// pinggir: Instrument Serif italic. All self-hosted by next/font.
+// sizes can be drawn slightly condensed. Isi: Plus Jakarta Sans. Both
+// self-hosted by next/font.
 const display = Bricolage_Grotesque({
     subsets: ['latin'],
     axes: ['opsz', 'wdth'],
     variable: '--font-q-display',
 })
 const body = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-q-body' })
-const note = Instrument_Serif({
-    subsets: ['latin'],
-    weight: '400',
-    style: 'italic',
-    variable: '--font-q-note',
-})
 
 const title = `${SITE_NAME}: asisten AI di WhatsApp untuk usaha jasa`
 const description =
@@ -58,16 +55,21 @@ export const metadata: Metadata = {
     twitter: { card: 'summary_large_image', title, description },
 }
 
-// The page has one fixed light palette, so the browser chrome matches "kertas"
-// whatever the device theme.
-export const viewport: Viewport = { themeColor: '#f7f8fc' }
+// The page has one fixed dark palette, so the browser chrome matches "malam"
+// (--q-malam) whatever the device theme.
+export const viewport: Viewport = { themeColor: '#0b0e22' }
 
 export default function LandingPage() {
     return (
-        <div className={`q-landing ${display.variable} ${body.variable} ${note.variable} min-h-dvh antialiased`}>
+        <div className={`q-landing ${display.variable} ${body.variable} min-h-dvh antialiased`}>
+            {/* Dashed guides at the edges of the content width, as in Launch UI. */}
+            <div aria-hidden="true" className="pointer-events-none fixed inset-0 hidden min-[1320px]:block">
+                <div className={`${container} h-full border-x border-dashed border-border/10`} />
+            </div>
             <SiteHeader />
             <main>
                 <Hero />
+                <Audience />
                 <HowItWorks />
                 <Features />
                 <HonestAi />

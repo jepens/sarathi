@@ -1,34 +1,27 @@
 import type { ReactNode } from 'react'
 import { MessageCircle } from 'lucide-react'
 import { waLink } from '@/lib/site/config'
-
-const tones = {
-    // On paper.
-    ink: 'bg-q-ink text-q-paper hover:bg-q-nila',
-    // On the ink band.
-    paper: 'bg-q-paper text-q-ink hover:bg-q-kunyit',
-} as const
+import { cn } from '@/lib/utils'
 
 const sizes = {
-    sm: 'h-10 gap-1.5 px-4 text-sm',
-    lg: 'h-13 gap-2.5 px-7 text-base',
+    sm: 'h-9 gap-1.5 px-4 text-sm',
+    lg: 'h-12 gap-2.5 px-6 text-base',
 } as const
 
 /**
  * The page's one action: open a WhatsApp chat with the team. `source` names
  * the button in the prefilled message (see waLink). A generic chat glyph, not
- * the WhatsApp logo, per WhatsApp's brand guidelines.
+ * the WhatsApp logo, per WhatsApp's brand guidelines. Styled after Launch UI's
+ * default button, in the page's one accent.
  */
 export function WaButton({
     source,
     children,
-    tone = 'ink',
     size = 'lg',
-    className = '',
+    className,
 }: {
     source: string
     children: ReactNode
-    tone?: keyof typeof tones
     size?: keyof typeof sizes
     className?: string
 }) {
@@ -37,9 +30,13 @@ export function WaButton({
             href={waLink(source)}
             target="_blank"
             rel="noopener noreferrer"
-            className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold transition-colors ${tones[tone]} ${sizes[size]} ${className}`}
+            className={cn(
+                'inline-flex shrink-0 items-center justify-center rounded-lg bg-linear-to-b from-primary to-primary/75 font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90',
+                sizes[size],
+                className,
+            )}
         >
-            <MessageCircle aria-hidden="true" className={size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'} />
+            <MessageCircle aria-hidden="true" className={size === 'sm' ? 'size-4' : 'size-5'} />
             {children}
         </a>
     )

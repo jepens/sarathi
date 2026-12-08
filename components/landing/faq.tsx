@@ -1,5 +1,10 @@
+import { ChevronDown } from 'lucide-react'
+import { Section, container, heading } from './launch-ui/section'
+
 // The objections a business owner raises before trying an AI assistant on
-// their WhatsApp number. Native <details>: no script, works with the keyboard.
+// their WhatsApp number. Laid out after Launch UI's FAQ (MIT, see
+// launch-ui/LICENSE.md) but with native <details>: no script, works with the
+// keyboard.
 const questions = [
     {
         q: 'Apakah nomor WhatsApp saya harus ganti?',
@@ -33,26 +38,24 @@ const questions = [
 
 export function Faq() {
     return (
-        <section id="tanya-jawab" className="scroll-mt-16 border-t">
-            <div className="mx-auto grid max-w-6xl gap-x-12 gap-y-8 px-5 py-16 sm:px-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:py-24">
-                <h2 className="q-display text-[length:clamp(2rem,4.6vw,3.25rem)] font-bold leading-[1.04]">Tanya jawab</h2>
-                <div className="q-faq border-b">
+        <Section id="tanya-jawab" className="scroll-mt-16">
+            <div className={`${container} flex flex-col items-center gap-8 sm:gap-12`}>
+                <h2 className={heading}>Tanya jawab</h2>
+                <div className="w-full max-w-[800px]">
                     {questions.map((item) => (
-                        <details key={item.q} className="group border-t">
-                            <summary className="flex items-start justify-between gap-6 py-5">
-                                <span className="q-display text-xl font-bold leading-snug">{item.q}</span>
-                                <span
+                        <details key={item.q} className="group border-b border-border/15">
+                            <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-4 text-left text-base font-medium hover:underline sm:text-lg [&::-webkit-details-marker]:hidden">
+                                {item.q}
+                                <ChevronDown
                                     aria-hidden="true"
-                                    className="q-faq-sign mt-0.5 text-2xl leading-none text-q-nila"
-                                >
-                                    +
-                                </span>
+                                    className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+                                />
                             </summary>
-                            <p className="max-w-2xl pb-6 leading-relaxed text-q-ink-soft">{item.a}</p>
+                            <p className="max-w-[660px] pb-5 leading-relaxed text-muted-foreground">{item.a}</p>
                         </details>
                     ))}
                 </div>
             </div>
-        </section>
+        </Section>
     )
 }
