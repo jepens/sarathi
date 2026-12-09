@@ -83,7 +83,7 @@ export function LoginForm({ initialError }: { initialError?: string | null }) {
                     <Label htmlFor="password">Password</Label>
                     <Link
                         href="/auth/forgot-password"
-                        className="text-xs text-brand-muted transition-colors hover:text-brand-gold"
+                        className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
                     >
                         Lupa password?
                     </Link>

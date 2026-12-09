@@ -48,7 +48,10 @@ export function Turnstile({ onToken }: { onToken: (token: string) => void }) {
             if (cancelled || !containerRef.current || !window.turnstile || widgetId.current) return;
             widgetId.current = window.turnstile.render(containerRef.current, {
                 sitekey: SITE_KEY,
-                theme: 'auto',
+                // The auth pages are dark whatever the device theme, and the
+                // widget spans the form like the fields around it.
+                theme: 'dark',
+                size: 'flexible',
                 callback: (token: string) => onTokenRef.current(token),
                 'expired-callback': () => onTokenRef.current(''),
                 'error-callback': () => onTokenRef.current(''),

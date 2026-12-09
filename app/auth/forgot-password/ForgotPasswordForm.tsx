@@ -74,7 +74,7 @@ export function ForgotPasswordForm() {
                 <FormAlert kind="success">{SENT}</FormAlert>
                 <Link
                     href="/login"
-                    className="inline-block text-sm text-brand-gold hover:underline"
+                    className="inline-block text-sm text-q-kunyit underline-offset-4 hover:underline"
                 >
                     Kembali ke halaman masuk
                 </Link>
@@ -91,7 +91,7 @@ export function ForgotPasswordForm() {
                 <Input
                     id="email"
                     type="email"
-                    placeholder="kamu@bisnis.co.id"
+                    placeholder="nama@bisnis.co.id"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     autoComplete="email"

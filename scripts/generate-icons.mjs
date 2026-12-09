@@ -83,9 +83,11 @@ writeFileSync('public/icon-192x192.png', icon(192, { scale: 0.74 }));
 writeFileSync('public/icon-512x512.png', icon(512, { scale: 0.74 }));
 // Maskable: the mark stays inside the safe zone (the middle 80%).
 writeFileSync('public/icon-512-maskable.png', icon(512, { scale: 0.6 }));
-writeFileSync('public/apple-icon.png', icon(180, { scale: 0.74 }));
+// iPhone home screen. It lives in app/, not public/: Next's app router only
+// adds the <link rel="apple-touch-icon"> for app/apple-icon.png.
+writeFileSync('app/apple-icon.png', icon(180, { scale: 0.74 }));
 // Browser tab. Next's app router wires app/icon.png and app/favicon.ico.
 writeFileSync('app/icon.png', icon(512, { scale: 0.8, rounded: true }));
 writeFileSync('app/favicon.ico', ico([16, 32, 48], { scale: 0.8, rounded: true }));
 
-console.log('Generated Qissah icons in public/, app/icon.png and app/favicon.ico');
+console.log('Generated Qissah icons in public/, app/icon.png, app/apple-icon.png and app/favicon.ico');

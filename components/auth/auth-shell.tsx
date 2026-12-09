@@ -1,34 +1,28 @@
-import { Space_Grotesk, JetBrains_Mono } from 'next/font/google';
-import { MessageSquare, Radio, ShieldCheck } from 'lucide-react';
-import { QissahMark } from '@/components/landing/qissah-mark';
+import type { Viewport } from 'next';
+import { MessageSquare, ShieldCheck } from 'lucide-react';
+import { qissahFontVariables } from '@/lib/site/fonts';
+import { QissahWordmark } from '@/components/landing/qissah-mark';
+import { Glow } from '@/components/landing/launch-ui/glow';
+import { eyebrow as eyebrowText, glass } from '@/components/landing/launch-ui/section';
 
-// Same display + rail fonts as the landing hero, so the front door matches the
-// marketing site exactly.
-const spaceGrotesk = Space_Grotesk({
-    subsets: ['latin'],
-    weight: ['400', '500', '600', '700'],
-    variable: '--font-display',
-});
-const jetbrainsMono = JetBrains_Mono({
-    subsets: ['latin'],
-    weight: ['400', '500', '600'],
-    variable: '--font-mono',
-});
+// The auth pages wear the landing page's identity, taken from the same sources
+// rather than copied: the `.q-landing` scope in app/globals.css (palette, theme
+// tokens, focus ring), the shared fonts and the Launch UI surfaces. Someone who
+// follows "Masuk" from qissah.id stays in one place visually.
 
-// Signature: a compact live pipeline rail — the EO's ops board — echoing the
-// landing's hero. Stage colors match the dashboard's pipeline.
-const RAIL: { label: string; count: number; color: string; active?: boolean }[] = [
-    { label: 'Quoted', count: 5, color: '#FBBF24' },
-    { label: 'Booked', count: 2, color: '#22D3EE', active: true },
-    { label: 'Won', count: 6, color: '#34D399' },
+// Each auth page exports this as its `viewport`: the pages are night-blue
+// (--q-malam) whatever the device theme, so the browser chrome is too.
+export const authViewport: Viewport = { themeColor: '#0b0e22' };
+
+// What is behind the door: the lead pipeline, with three of the dashboard's own
+// stage names (PipelineBoard). Counts and the name are examples, as on the
+// landing page; the newest lead matches the conversation shown there.
+const STAGES: { label: string; count: number; active?: boolean }[] = [
+    { label: 'New', count: 3, active: true },
+    { label: 'Quoted', count: 5 },
+    { label: 'Booked', count: 2 },
 ];
-const RAIL_MAX = 6;
-
-const gridWash = {
-    backgroundImage:
-        'linear-gradient(var(--brand-brass) 1px, transparent 1px), linear-gradient(90deg, var(--brand-brass) 1px, transparent 1px)',
-    backgroundSize: '46px 46px',
-};
+const STAGE_MAX = 5;
 
 export function AuthShell({
     eyebrow,
@@ -43,60 +37,61 @@ export function AuthShell({
 }) {
     return (
         <main
-            className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} min-h-screen bg-brand-ink text-brand-bone selection:bg-brand-gold/25 lg:grid lg:grid-cols-[1.05fr_0.95fr]`}
+            className={`q-landing ${qissahFontVariables} min-h-dvh antialiased lg:grid lg:grid-cols-[1.05fr_0.95fr]`}
         >
             {/* ── Brand panel (lg+) ─────────────────────────────────────── */}
-            <aside className="relative hidden overflow-hidden border-r border-brand-brass/20 p-10 lg:flex lg:flex-col lg:justify-between xl:p-14">
-                <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.04]" style={gridWash} />
+            <aside className="relative hidden overflow-hidden border-r border-border/10 p-10 lg:flex lg:flex-col lg:justify-between xl:p-14">
+                <Glow variant="bottom" className="opacity-70" />
 
-                <Wordmark />
+                <QissahWordmark className="relative z-10 self-start text-[1.6rem]" />
 
                 <div className="relative z-10 max-w-md">
-                    <h1 className="font-display text-[clamp(2rem,3.3vw,3rem)] leading-[1.05] font-bold tracking-tight">
-                        Dari chat WhatsApp,{' '}
-                        <span className="text-brand-gold">jadi acara ter-booking.</span>
-                    </h1>
+                    {/* The brand line, not the page title: the title is in the form panel. */}
+                    <p className="q-display bg-linear-to-r from-foreground to-muted-foreground bg-clip-text text-[length:clamp(2.25rem,3.6vw,3.5rem)] leading-[1.05] font-semibold text-transparent">
+                        Setiap pesanan berawal dari{' '}
+                        <span className="whitespace-nowrap text-q-kunyit">satu chat.</span>
+                    </p>
 
-                    {/* Live pipeline rail */}
-                    <div className="mt-8 overflow-hidden rounded-xl border border-brand-brass/30 bg-brand-surface shadow-[0_30px_80px_-30px_rgba(0,0,0,0.85)]">
-                        <div className="flex items-center justify-between border-b border-brand-brass/20 px-4 py-3">
-                            <span className="font-rail text-[11px] tracking-[0.22em] text-brand-muted uppercase">
-                                Pipeline
-                                <span className="ml-1.5 tracking-normal text-brand-muted/60 normal-case">
-                                    / Lead
-                                </span>
-                            </span>
-                            <span className="font-rail inline-flex items-center gap-2 text-[11px] tracking-[0.18em] text-[#34D399] uppercase">
-                                <Radio className="cue-live h-3.5 w-3.5" /> Live
-                            </span>
+                    <figure
+                        aria-label="Ilustrasi pipeline Qissah: calon pesanan dari WhatsApp dikelompokkan per tahap"
+                        className={`${glass.raised} mt-10 overflow-hidden rounded-2xl bg-background/80 text-sm shadow-2xl`}
+                    >
+                        <div className="flex items-center justify-between gap-3 border-b border-border/10 px-5 py-3.5">
+                            <p className={eyebrowText}>Pipeline</p>
+                            <p className="text-xs text-muted-foreground">Ilustrasi</p>
                         </div>
 
                         <ul>
-                            {RAIL.map((s) => (
+                            {STAGES.map((s) => (
                                 <li
                                     key={s.label}
-                                    className={`relative flex items-center gap-3 border-b border-brand-brass/10 px-4 py-2.5 last:border-b-0 ${s.active ? 'bg-brand-gold/[0.06]' : ''
-                                        }`}
+                                    className={`relative flex items-center gap-3 border-b border-border/10 px-5 py-3 ${
+                                        s.active ? 'bg-q-kunyit/[0.07]' : ''
+                                    }`}
                                 >
                                     {s.active && (
-                                        <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-brand-gold" />
+                                        <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-q-kunyit" />
                                     )}
                                     <span
-                                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                                        style={{ backgroundColor: s.color, boxShadow: `0 0 10px ${s.color}66` }}
+                                        aria-hidden="true"
+                                        className={`size-2 shrink-0 rounded-full ${s.active ? 'bg-q-kunyit' : 'bg-foreground/30'}`}
                                     />
-                                    <span className="font-rail w-20 shrink-0 text-sm tracking-[0.06em] uppercase">
-                                        {s.label}
-                                    </span>
-                                    <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-brand-ink">
+                                    <span className="w-16 shrink-0 font-medium">{s.label}</span>
+                                    <span
+                                        aria-hidden="true"
+                                        className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/10"
+                                    >
                                         <span
-                                            className="absolute inset-y-0 left-0 rounded-full"
-                                            style={{ width: `${(s.count / RAIL_MAX) * 100}%`, backgroundColor: s.color }}
+                                            className={`absolute inset-y-0 left-0 rounded-full ${
+                                                s.active ? 'bg-q-kunyit' : 'bg-foreground/35'
+                                            }`}
+                                            style={{ width: `${(s.count / STAGE_MAX) * 100}%` }}
                                         />
                                     </span>
                                     <span
-                                        className="font-rail w-5 shrink-0 text-right text-sm font-medium"
-                                        style={{ color: s.color }}
+                                        className={`w-5 shrink-0 text-right font-semibold tabular-nums ${
+                                            s.active ? 'text-q-kunyit' : ''
+                                        }`}
                                     >
                                         {s.count}
                                     </span>
@@ -104,53 +99,43 @@ export function AuthShell({
                             ))}
                         </ul>
 
-                        <div className="flex items-center gap-3 border-t border-brand-brass/20 px-4 py-3">
-                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-[#34D399]/15">
-                                <MessageSquare className="h-3.5 w-3.5 text-[#34D399]" />
+                        <div className="flex items-center gap-3 px-5 py-3.5">
+                            <span
+                                aria-hidden="true"
+                                className="grid size-8 shrink-0 place-items-center rounded-lg bg-q-kunyit/15 text-q-kunyit"
+                            >
+                                <MessageSquare className="size-4" />
                             </span>
                             <div className="min-w-0 flex-1">
-                                <p className="font-rail text-[10px] tracking-[0.16em] text-brand-muted uppercase">
-                                    Lead baru dari WhatsApp
-                                </p>
-                                <p className="truncate text-sm">Budi · Employee Gathering 300 pax</p>
+                                <p className="text-xs text-muted-foreground">Calon pesanan baru dari WhatsApp</p>
+                                <p className="truncate font-medium">Dinda · Dekorasi lamaran, 14 Februari</p>
                             </div>
-                            <span className="font-rail shrink-0 text-[10px] tracking-[0.18em] text-[#22D3EE] uppercase">
-                                → Booked
+                            <span className="shrink-0 rounded-full border border-q-kunyit/40 bg-q-kunyit/15 px-2 py-0.5 text-[0.7rem] leading-4 font-semibold text-q-kunyit">
+                                New
                             </span>
                         </div>
-                    </div>
+                    </figure>
                 </div>
 
-                <div className="font-rail relative z-10 flex items-center gap-2 text-[11px] tracking-[0.18em] text-brand-muted uppercase">
-                    <ShieldCheck className="h-3.5 w-3.5 text-brand-gold" /> Akses khusus akun terdaftar
-                </div>
+                <p className={`${eyebrowText} relative z-10 flex items-center gap-2`}>
+                    <ShieldCheck aria-hidden="true" className="size-4 text-q-kunyit" /> Akses khusus akun terdaftar
+                </p>
             </aside>
 
             {/* ── Form panel ────────────────────────────────────────────── */}
-            <div className="flex min-h-screen flex-col justify-center px-6 py-12 sm:px-10">
+            <div className="flex min-h-dvh flex-col justify-center px-6 py-12 sm:px-10">
                 <div className="mx-auto w-full max-w-sm">
-                    <div className="mb-9 lg:hidden">
-                        <Wordmark />
+                    <div className="mb-10 lg:hidden">
+                        <QissahWordmark className="text-[1.6rem]" />
                     </div>
 
-                    <p className="font-rail text-[11px] tracking-[0.22em] text-brand-gold uppercase">{eyebrow}</p>
-                    <h2 className="font-display mt-2.5 text-3xl font-bold tracking-tight">{title}</h2>
-                    <p className="mt-2 text-sm text-brand-muted">{subtitle}</p>
+                    <p className="text-xs font-semibold tracking-[0.14em] text-q-kunyit uppercase">{eyebrow}</p>
+                    <h1 className="q-display mt-3 text-3xl font-semibold">{title}</h1>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{subtitle}</p>
 
                     <div className="mt-8">{children}</div>
                 </div>
             </div>
         </main>
-    );
-}
-
-function Wordmark() {
-    return (
-        <div className="relative z-10 flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-md border border-brand-brass/40 bg-brand-surface text-brand-bone">
-                <QissahMark className="h-[22px] w-[22px]" />
-            </span>
-            <span className="font-display text-lg font-semibold tracking-tight">Qissah</span>
-        </div>
     );
 }

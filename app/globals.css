@@ -7,7 +7,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-inter);
-  /* Sarathi brand tokens (Kanaka & Nila) — values defined in :root below.
+  /* Earlier brand tokens (Kanaka & Nila) — values defined in :root below.
      Exposed as utilities: bg-brand-gold, text-brand-indigo, border-brand-brass… */
   --color-brand-ink: var(--brand-ink);
   --color-brand-surface: var(--brand-surface);
@@ -60,11 +60,11 @@
 
 :root {
   --radius: 0.5rem;
-  /* ── Sarathi brand tokens (Kanaka & Nila) ──────────────────────────
-     Identity colors for the always-dark marketing/auth surfaces (and,
-     later, the dashboard "cockpit"). Same value in light & dark — they're
-     brand constants, not theme-reactive UI tokens. The Krishna/sarathi
-     palette: nila (indigo) + heritage gold on night ink. */
+  /* ── Earlier brand tokens (Kanaka & Nila) ──────────────────────────
+     The palette of the product's previous name. Still read by the dashboard
+     (logo chip in components/brand.tsx, onboarding checklist); the landing
+     and auth pages use the Qissah tokens below. Same value in light & dark:
+     constants, not theme-reactive UI tokens. */
   --brand-ink: #0b0b0e;        /* base malam */
   --brand-surface: #16161c;    /* kartu / panel */
   --brand-bone: #f4f1e9;       /* teks terang */
@@ -74,10 +74,9 @@
   --brand-indigo: #4f46e5;     /* Nila — sais / AI */
   --brand-indigo-lit: #818cf8; /* state aktif / teks indigo on-dark */
   /* ── Qissah brand tokens ──────────────────────────────────────────
-     Identity of the public landing page (app/(marketing)): a night-blue
-     page lit by ONE accent, turmeric. Brand constants, the same whatever the
-     device theme. The app itself still uses the --brand-* set above until it
-     is renamed. */
+     Identity of the public pages (landing and auth): a night-blue page lit
+     by ONE accent, turmeric. Brand constants, the same whatever the device
+     theme. The dashboard still uses the --brand-* set above. */
   --q-malam: #0b0e22;  /* malam — latar halaman */
   --q-kunyit: #ffc940; /* kunyit — aksen: tombol utama, ikon, inti pendar */
   --q-senja: #f08a24;  /* senja — pendar lebar di belakang kunyit */
@@ -158,45 +157,16 @@
   }
 }
 
-/* ── Auth shell type helpers (components/auth/auth-shell.tsx) ─────────
-   The --font-display / --font-mono vars are set on the auth wrapper
-   via next/font, so these utilities are inert everywhere else (no effect
-   on the dashboard or other pages). Kept as plain CSS rather than
-   styled-jsx: styled-jsx's scoped hash classes caused an SSR/client
-   hydration mismatch under Turbopack + the React Compiler. */
-.font-display {
-  font-family: var(--font-display), sans-serif;
-}
-.font-rail {
-  font-family: var(--font-mono), monospace;
-  font-variant-numeric: tabular-nums;
-}
-@keyframes cuePulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.4;
-  }
-}
-.cue-live {
-  animation: cuePulse 1.8s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .cue-live {
-    animation: none;
-  }
-}
-
-/* ── Qissah landing page (app/(marketing), components/landing) ────────
+/* ── Qissah public pages: landing (app/(marketing), components/landing) and
+   auth (components/auth/auth-shell.tsx) ───────────────────────────────
    Layout and surfaces are adapted from Launch UI (MIT, see
    components/landing/launch-ui/LICENSE.md). Everything is scoped to
-   .q-landing, the page wrapper, which also carries the next/font variables. */
+   .q-landing, the page wrapper, which also carries the next/font variables
+   (lib/site/fonts.ts). */
 
-/* The page has one fixed dark palette. next-themes sets an inline
+/* These pages have one fixed dark palette. next-themes sets an inline
    color-scheme on <html> and the body takes the app's theme background, so
-   pin both while the landing page is on screen: a visitor in light mode must
+   pin both while such a page is on screen: a visitor in light mode must
    not get light scrollbars or a white overscroll around a dark page. */
 html:has(.q-landing) {
   color-scheme: dark !important;

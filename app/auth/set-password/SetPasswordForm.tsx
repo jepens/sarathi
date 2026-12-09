@@ -58,7 +58,7 @@ export function SetPasswordForm() {
                     autoComplete="new-password"
                     invalid={tooShort}
                 />
-                <p className={`text-xs ${tooShort ? 'text-[#F87171]' : 'text-brand-muted'}`}>
+                <p className={`text-xs ${tooShort ? 'text-[#F87171]' : 'text-muted-foreground'}`}>
                     Minimal {MIN_PASSWORD_LENGTH} karakter, berisi huruf dan angka.
                 </p>
             </div>
