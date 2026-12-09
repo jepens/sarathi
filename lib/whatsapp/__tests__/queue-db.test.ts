@@ -27,7 +27,11 @@ import {
     WHATSAPP_NOT_CONFIGURED_NOTICE,
     aiQuotaReachedNotice,
     teamQuestionNotice,
+    offTopicStreak,
+    NOT_A_PROSPECT_NOTICE,
+    BACK_TO_LEAD_NOTICE,
 } from '@/lib/whatsapp/queue-db';
+import { MAX_OFF_TOPIC_REPLIES } from '@/lib/ai/guardrails';
 import { generateRAGResponse } from '@/lib/ai/rag';
 import { sendWhatsAppMessage } from '@/lib/whatsapp/client';
 import { getOrgWhatsAppCreds, WhatsAppNotConfiguredError } from '@/lib/whatsapp/credentials';
@@ -84,6 +88,10 @@ interface Scenario {
     historyWriteError?: boolean;
     /** The chat summary upsert after the reply answers with an error. */
     chatWriteError?: boolean;
+    /** More columns of the chat row (contact_type, contact_type_locked, lead_stage). */
+    chat?: Record<string, unknown>;
+    /** The contact-type update of the off-topic rule matches the row (default: no row). */
+    typeChanged?: boolean;
 }
 
 // Build a fake client whose resolver answers each table/op the pipeline touches.
@@ -93,7 +101,10 @@ function clientFor(s: Scenario) {
         const p = (payload ?? {}) as Record<string, unknown>;
 
         if (table === 'whatsapp_chats' && op === 'select' && single === 'maybe') {
-            return { data: { ai_enabled: s.aiEnabled ?? true } };
+            return { data: { ai_enabled: s.aiEnabled ?? true, ...(s.chat ?? {}) } };
+        }
+        if (table === 'whatsapp_chats' && op === 'update' && 'contact_type' in p) {
+            return { data: s.typeChanged ? [{ phone_number: PHONE }] : [], error: null };
         }
         if (table === 'whatsapp_messages' && op === 'select') {
             // The query requests order('created_at', { ascending: false }), so a
@@ -767,6 +778,209 @@ describe('processQueue — a question for the team is noted in the chat after th
         await processQueue(fake.client);
 
         expect(queueUpdates(fake.calls, 'pending')).toHaveLength(1);
+        expect(logSystemMock).not.toHaveBeenCalled();
+    });
+});
+
+describe('processQueue — messages that are not about the business (off-topic rule)', () => {
+    const SHORT = 'Maaf ya kak, di sini kami bantu soal layanan.';
+    const flagged = (content: string): HistRow => ({ role: 'assistant', content, metadata: { source: 'ai', off_topic: true } });
+    const typeUpdates = (calls: FakeCall[]) =>
+        calls.filter((c) => c.table === 'whatsapp_chats' && c.op === 'update' && 'contact_type' in ((c.payload ?? {}) as Record<string, unknown>));
+    const messageReads = (calls: FakeCall[]) => calls.filter((c) => c.table === 'whatsapp_messages' && c.op === 'select');
+    const replyRows = (calls: FakeCall[]) => calls.filter((c) => c.table === 'whatsapp_messages' && c.op === 'insert');
+
+    it("counts the short answers in a row, from the AI's newest reply back", () => {
+        const ai = (offTopic?: boolean) => ({ role: 'assistant', metadata: { source: 'ai', ...(offTopic ? { off_topic: true } : {}) } });
+        expect(offTopicStreak([])).toBe(0);
+        expect(offTopicStreak([ai(true), ai(true), ai()])).toBe(2);
+        expect(offTopicStreak([ai(), ai(true)])).toBe(0);
+        // Only the AI's own replies count: a customer message, an operator's
+        // message or a follow-up in between changes nothing.
+        expect(
+            offTopicStreak([
+                { role: 'assistant', metadata: null },
+                ai(true),
+                { role: 'user' },
+                { role: 'assistant', metadata: { source: 'ai_followup' } },
+                ai(true),
+            ]),
+        ).toBe(2);
+    });
+
+    it("passes the count to the AI, read from the AI's own latest replies", async () => {
+        const fake = clientFor({
+            jobs: [job('j1', 'temenin ngobrol dong', '2026-06-20T10:00:00.000Z')],
+            history: [{ role: 'user', content: 'minta uang dong' }, flagged(SHORT)],
+        });
+        await processQueue(fake.client);
+
+        expect(ragMock.mock.calls[0][3]).toEqual({ orgId: ORG, offTopicReplies: 1 });
+        const reads = messageReads(fake.calls);
+        expect(reads).toHaveLength(2);
+        expect(reads[1].filters).toEqual([
+            ['eq', 'org_id', ORG],
+            ['eq', 'phone_number', PHONE],
+            ['eq', 'role', 'assistant'],
+            ['eq', 'metadata->>source', 'ai'],
+        ]);
+        expect(reads[1].limitN).toBe(MAX_OFF_TOPIC_REPLIES);
+    });
+
+    it('does not cover a contact that moved in the pipeline, a vendor, or a type set by a person', async () => {
+        for (const chat of [{ lead_stage: 'qualifying' }, { contact_type: 'vendor' }, { contact_type: 'other', contact_type_locked: true }]) {
+            ragMock.mockClear();
+            const fake = clientFor({
+                jobs: [job('j1', 'halo lagi', '2026-06-20T10:00:00.000Z')],
+                chat,
+                history: [flagged(SHORT), flagged(SHORT)],
+                typeChanged: true,
+            });
+            await processQueue(fake.client);
+
+            // No count: the AI gets no off_topic tool for this contact.
+            expect(ragMock.mock.calls[0][3]).toEqual({ orgId: ORG });
+            expect(messageReads(fake.calls)).toHaveLength(1);
+            expect(typeUpdates(fake.calls)).toHaveLength(0);
+        }
+        expect(logSystemMock).not.toHaveBeenCalled();
+    });
+
+    it('covers a lead whose stage is still "new"', async () => {
+        const fake = clientFor({ jobs: [job('j1', 'halo', '2026-06-20T10:00:00.000Z')], chat: { contact_type: 'lead', lead_stage: 'new' } });
+        await processQueue(fake.client);
+        expect(ragMock.mock.calls[0][3]).toEqual({ orgId: ORG, offTopicReplies: 0 });
+    });
+
+    it('silent: nothing is sent or stored, and the jobs are closed with the reason', async () => {
+        ragMock.mockResolvedValueOnce({ message: '', sources: [], offTopic: 'silent' });
+        const fake = clientFor({
+            jobs: [job('j1', 'kirim foto dong', '2026-06-20T10:00:00.000Z')],
+            history: [flagged(SHORT), flagged(SHORT)],
+        });
+        await processQueue(fake.client);
+
+        expect(ragMock.mock.calls[0][3]).toEqual({ orgId: ORG, offTopicReplies: 2 });
+        expect(sendMock).not.toHaveBeenCalled();
+        const completed = queueUpdates(fake.calls, 'completed');
+        expect(completed).toHaveLength(1);
+        expect((completed[0].payload as Record<string, unknown>).error_message).toBe('off_topic: no reply');
+        expect(replyRows(fake.calls)).toHaveLength(0);
+        expect(fake.calls.some((c) => c.table === 'whatsapp_chats' && (c.op === 'upsert' || c.op === 'update'))).toBe(false);
+        expect(logSystemMock).not.toHaveBeenCalled();
+    });
+
+    it('the first short answer is stored as one, and the contact keeps its type', async () => {
+        ragMock.mockResolvedValueOnce({ message: SHORT, sources: [], offTopic: 'reply' });
+        const fake = clientFor({ jobs: [job('j1', 'minta uang dong', '2026-06-20T10:00:00.000Z')], typeChanged: true });
+        await processQueue(fake.client);
+
+        expect(sendMock.mock.calls[0][2]).toBe(SHORT);
+        expect((replyRows(fake.calls)[0].payload as Record<string, unknown>).metadata).toEqual({ source: 'ai', off_topic: true });
+        expect(typeUpdates(fake.calls)).toHaveLength(0);
+        expect(logSystemMock).not.toHaveBeenCalled();
+    });
+
+    it('the last short answer makes the contact "other" (only an unlocked lead without a stage) and notes it', async () => {
+        ragMock.mockResolvedValueOnce({ message: SHORT, sources: [], offTopic: 'reply' });
+        const fake = clientFor({
+            jobs: [job('j1', 'temenin ngobrol dong', '2026-06-20T10:00:00.000Z')],
+            history: [{ role: 'user', content: 'minta uang dong' }, flagged(SHORT)],
+            typeChanged: true,
+        });
+        await processQueue(fake.client);
+
+        expect((replyRows(fake.calls)[0].payload as Record<string, unknown>).metadata).toEqual({ source: 'ai', off_topic: true });
+        const updates = typeUpdates(fake.calls);
+        expect(updates).toHaveLength(1);
+        expect(updates[0].payload).toEqual({ contact_type: 'other', updated_at: expect.any(String) });
+        expect(updates[0].filters).toEqual([
+            ['eq', 'org_id', ORG],
+            ['eq', 'phone_number', PHONE],
+            ['eq', 'contact_type', 'lead'],
+            ['eq', 'contact_type_locked', false],
+            ['or', 'lead_stage.is.null,lead_stage.eq.new', undefined],
+        ]);
+        // Only after the reply was sent.
+        const completedIdx = fake.calls.findIndex(
+            (c) => c.table === 'message_queue' && (c.payload as Record<string, unknown>)?.status === 'completed'
+        );
+        expect(fake.calls.indexOf(updates[0])).toBeGreaterThan(completedIdx);
+        expect(NOT_A_PROSPECT_NOTICE).toContain(MAX_OFF_TOPIC_REPLIES + ' pesan berturut-turut');
+        expect(logSystemMock).toHaveBeenCalledTimes(1);
+        expect(logSystemMock).toHaveBeenCalledWith(ORG, PHONE, NOT_A_PROSPECT_NOTICE, { touchChat: false });
+    });
+
+    it('no note when the type did not change (already "other", or the row no longer qualifies)', async () => {
+        ragMock.mockResolvedValueOnce({ message: SHORT, sources: [], offTopic: 'reply' });
+        const fake = clientFor({ jobs: [job('j1', 'temenin ngobrol dong', '2026-06-20T10:00:00.000Z')], history: [flagged(SHORT)] });
+        await processQueue(fake.client);
+
+        expect(typeUpdates(fake.calls)).toHaveLength(1);
+        expect(logSystemMock).not.toHaveBeenCalled();
+    });
+
+    it('a normal reply after short answers makes the contact a lead again and notes it', async () => {
+        const fake = clientFor({
+            jobs: [job('j1', 'team building 40 orang berapa?', '2026-06-20T10:00:00.000Z')],
+            chat: { contact_type: 'other' },
+            history: [flagged(SHORT), flagged(SHORT)],
+            typeChanged: true,
+        });
+        await processQueue(fake.client);
+
+        expect(ragMock.mock.calls[0][3]).toEqual({ orgId: ORG, offTopicReplies: 2 });
+        expect(sendMock).toHaveBeenCalledTimes(1);
+        expect((replyRows(fake.calls)[0].payload as Record<string, unknown>).metadata).toEqual({ source: 'ai' });
+        const updates = typeUpdates(fake.calls);
+        expect(updates).toHaveLength(1);
+        expect(updates[0].payload).toEqual({ contact_type: 'lead', updated_at: expect.any(String) });
+        expect(updates[0].filters).toEqual([
+            ['eq', 'org_id', ORG],
+            ['eq', 'phone_number', PHONE],
+            ['eq', 'contact_type', 'other'],
+            ['eq', 'contact_type_locked', false],
+        ]);
+        expect(logSystemMock).toHaveBeenCalledTimes(1);
+        expect(logSystemMock).toHaveBeenCalledWith(ORG, PHONE, BACK_TO_LEAD_NOTICE, { touchChat: false });
+    });
+
+    it('a normal reply without earlier short answers never touches the contact type', async () => {
+        const fake = clientFor({ jobs: [job('j1', 'halo', '2026-06-20T10:00:00.000Z')], typeChanged: true });
+        await processQueue(fake.client);
+
+        expect(typeUpdates(fake.calls)).toHaveLength(0);
+        expect(logSystemMock).not.toHaveBeenCalled();
+    });
+
+    it('a normal reply after fewer short answers than the limit leaves an "other" alone: this rule did not set it', async () => {
+        const fake = clientFor({
+            jobs: [job('j1', 'oke makasih kak', '2026-06-20T10:00:00.000Z')],
+            chat: { contact_type: 'other' },
+            history: [flagged(SHORT)],
+            typeChanged: true,
+        });
+        await processQueue(fake.client);
+
+        expect(ragMock.mock.calls[0][3]).toEqual({ orgId: ORG, offTopicReplies: 1 });
+        expect(sendMock).toHaveBeenCalledTimes(1);
+        expect(typeUpdates(fake.calls)).toHaveLength(0);
+        expect(logSystemMock).not.toHaveBeenCalled();
+    });
+
+    it('a failed send of a short answer re-queues the turn and changes nothing', async () => {
+        ragMock.mockResolvedValueOnce({ message: SHORT, sources: [], offTopic: 'reply' });
+        sendMock.mockRejectedValueOnce(new Error('Meta 500'));
+        const fake = clientFor({
+            jobs: [job('j1', 'temenin ngobrol dong', '2026-06-20T10:00:00.000Z')],
+            history: [flagged(SHORT)],
+            typeChanged: true,
+        });
+        await processQueue(fake.client);
+
+        expect(queueUpdates(fake.calls, 'pending')).toHaveLength(1);
+        expect(replyRows(fake.calls)).toHaveLength(0);
+        expect(typeUpdates(fake.calls)).toHaveLength(0);
         expect(logSystemMock).not.toHaveBeenCalled();
     });
 });

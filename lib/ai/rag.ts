@@ -21,6 +21,8 @@ import {
     checkAiLeadStage,
     cleanTeamQuestion,
     contextHasNoAnswer,
+    isOffTopicCall,
+    MAX_OFF_TOPIC_REPLIES,
     PROMPT_SECURITY_RULES,
     sanitizeHistory,
     wrapUntrustedContext,
@@ -43,6 +45,11 @@ export interface RAGResponse {
     // notes them in the chat for the operators, also only AFTER this reply is
     // delivered, so a retried turn does not note them twice.
     teamQuestions?: string[];
+    // Set when the model reported the customer's message as not about the
+    // business (off_topic). 'reply': `message` is the short answer, which the
+    // caller counts. 'silent': the contact already got MAX_OFF_TOPIC_REPLIES
+    // such answers in a row, so `message` is empty and the caller sends nothing.
+    offTopic?: 'reply' | 'silent';
 }
 
 interface Document {
@@ -360,6 +367,15 @@ export interface RAGStreamOpts {
      * normal reply, unchanged.
      */
     followupInstruction?: string;
+    /**
+     * Set by the queue for a contact that may be treated as off-topic (no
+     * pipeline stage yet, type not set by a person): how many of the AI's
+     * latest replies in a row to it answered a message that was not about the
+     * business. The model then gets the off_topic tool and its instruction,
+     * and from MAX_OFF_TOPIC_REPLIES on another such message gets no reply
+     * (RAGResponse.offTopic 'silent'). Absent: no off_topic tool.
+     */
+    offTopicReplies?: number;
 }
 
 // The last message of a follow-up turn: the customer has not replied, so the
@@ -387,6 +403,9 @@ export async function generateRAGResponse(
 ): Promise<RAGResponse> {
     try {
         const followupInstruction = opts.followupInstruction;
+        // The off_topic tool and its instruction are on only for a contact the
+        // queue passes a count for (RAGStreamOpts.offTopicReplies).
+        const offTopicOn = !!phoneNumber && opts.offTopicReplies !== undefined && followupInstruction === undefined;
         // 1. Generate embedding for the user's message (a follow-up without a
         // customer message to search by retrieves nothing).
         const queryEmbedding =
@@ -587,7 +606,21 @@ ${meetingsEnabled ? `• check_meeting_availability — a request for an online 
   someone when you do not know an answer. Small talk and requests that have
   nothing to do with the business are not passed on.
 
-• handoff_to_human — call ONLY when the customer (1) explicitly asks to talk to
+${offTopicOn ? `• off_topic — ONLY when nothing in the customer's newest message is about
+  ${profile.businessName} and the message is one of these four: (1) it asks for
+  money, goods or a personal favour; (2) it is text with no meaning (random
+  letters or words); (3) it is only a link, photo, sticker or file that you did
+  not ask for, with no words about what they want; (4) it only wants to chat,
+  tease or flirt, with no interest in our products or services. Call off_topic
+  and do what its result says: answer with one short sentence, or write
+  nothing. When in doubt, do not call it. A greeting, a thank-you or a goodbye
+  ("oke makasih, nanti saya kabari"), the first
+  message of someone who came from an ad ("info", "halo, bisa minta info?"), a
+  question about who or what this number is, a reply to something you asked (a
+  link or photo you asked for included), and anything about our services,
+  prices, dates, orders or meetings are answered as usual, without this tool.
+
+` : ''}• handoff_to_human — call ONLY when the customer (1) explicitly asks to talk to
   a person instead of you, (2) is negotiating beyond your authority (heavy
   discount, custom scope), or (3) is frustrated. A question you cannot answer
   is not a reason to hand off (use ask_team)${meetingsEnabled ? ', and neither is a request for an\n  online meeting (use the meeting tools above)' : ''}. After this tool runs, ${profile.handoffPhone ? `share ${profile.handoffName}'s WhatsApp number ${profile.handoffPhone} in your reply` : `let the customer know ${profile.handoffName} will follow up`} and stop pushing the sale. Automatic replies are switched off
@@ -704,7 +737,8 @@ ${wrapUntrustedContext(contextText)}
             (t) =>
                 t.type !== 'function' ||
                 ((phoneNumber || !phoneScopedTools.has(t.function.name)) &&
-                    (meetingsEnabled || !meetingTools.has(t.function.name)))
+                    (meetingsEnabled || !meetingTools.has(t.function.name)) &&
+                    (offTopicOn || t.function.name !== 'off_topic'))
         );
         // A follow-up turn offers no tools at all (the parameters are left out).
         const toolParams = followupInstruction !== undefined ? {} : { tools, tool_choice: 'auto' as const };
@@ -744,6 +778,8 @@ ${wrapUntrustedContext(contextText)}
         let handoffDone = false;
         // The questions passed to the team this turn (ask_team), each once.
         const teamQuestions: string[] = [];
+        // The model reported this turn's message as not about the business.
+        let offTopic = false;
         // The result of each call that succeeded this turn, by tool and arguments.
         const succeeded = new Map<string, string>();
 
@@ -917,6 +953,39 @@ ${wrapUntrustedContext(contextText)}
                             next: 'The team sees this question in the chat and answers there. Tell the customer, then keep helping.',
                         });
                     }
+                } else if (functionName === 'off_topic') {
+                    // Nothing is written here either: the caller counts the
+                    // reply and re-types the contact once it is delivered.
+                    if (!offTopicOn) {
+                        toolResult = JSON.stringify({ ok: false, error: 'off_topic is not available for this contact.' });
+                        toolOk = false;
+                    } else if (!isOffTopicCall(functionArgs)) {
+                        // The model itself called the message an ordinary one
+                        // (or named no off-topic kind): a normal answer.
+                        toolResult = JSON.stringify({
+                            ok: false,
+                            off_topic: false,
+                            error: 'An ordinary message is NOT off-topic. Answer it as usual.',
+                        });
+                        toolOk = false;
+                    } else if ((opts.offTopicReplies ?? 0) >= MAX_OFF_TOPIC_REPLIES) {
+                        // This contact already got its short answers: no reply
+                        // this time, and no further model call.
+                        opts?.onToolStatus?.({ name: functionName, phase: 'done', ok: true });
+                        return { message: '', sources: [], offTopic: 'silent' };
+                    } else {
+                        offTopic = true;
+                        // A link or file may be a real customer's reference: the
+                        // short answer says honestly that it cannot be opened.
+                        const say =
+                            functionArgs.kind === 'unrequested_link_or_media'
+                                ? 'you cannot open links or files here, so ask them to say in a few words what they need'
+                                : `here you help with ${profile.businessName}'s services, and they are welcome to ask about those`;
+                        toolResult = JSON.stringify({
+                            ok: true,
+                            next: `Answer with ONE short, friendly sentence in the customer's language: ${say}. Nothing more: no second sentence, no list, no other tool call.`,
+                        });
+                    }
                 } else if (functionName === 'create_order') {
                     // create_order is privileged — phoneNumber MUST come from the
                     // server-side context, never from the model. The executor in
@@ -989,6 +1058,7 @@ ${wrapUntrustedContext(contextText)}
             sources: sources,
             ...(handoffDone ? { disableAi: true } : {}),
             ...(teamQuestions.length > 0 ? { teamQuestions } : {}),
+            ...(offTopic ? { offTopic: 'reply' as const } : {}),
         };
 
     } catch (error) {

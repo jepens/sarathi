@@ -613,7 +613,7 @@ describe.skipIf(!ENABLED)('webhook against a local Supabase stack (PR-C2 end to 
 
         // The burst has settled: processQueue answers it once.
         await drainNow();
-        expect(vi.mocked(generateRAGResponse).mock.calls).toEqual([['Halo, masih buka?', [], A, { orgId: ORG }]]);
+        expect(vi.mocked(generateRAGResponse).mock.calls).toEqual([['Halo, masih buka?', [], A, { orgId: ORG, offTopicReplies: 0 }]]);
         expect(sendsTo(A)).toEqual([[SENT_FROM(), A, AI_REPLY]]);
         const after = await messagesOf(A);
         expect(after.map((m) => [m.role, m.content, m.wa_message_id, m.status])).toEqual([
@@ -1408,7 +1408,7 @@ describe.skipIf(!ENABLED)('webhook against a local Supabase stack (PR-C2 end to 
                     { role: 'assistant', content: AI_REPLY },
                 ],
                 R,
-                { orgId: ORG },
+                { orgId: ORG, offTopicReplies: 0 },
             ],
         ]);
         await settle();

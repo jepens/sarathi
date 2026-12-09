@@ -786,7 +786,7 @@ describe('the queue drain and the AI', () => {
         await settle();
         expect(await deliver(delivery([change({ contacts: [contactOf(A)], messages: [textMsg(A, 'wamid.utama', 'pertanyaan')] })]))).toBe(200);
         await settle();
-        expect(vi.mocked(generateRAGResponse).mock.calls).toEqual([['pertanyaan', [], A, { orgId: ORG }]]);
+        expect(vi.mocked(generateRAGResponse).mock.calls).toEqual([['pertanyaan', [], A, { orgId: ORG, offTopicReplies: 0 }]]);
     });
 
     it('a text with U+0000 and a lone surrogate is stored and queued clean (every parameter sanitised)', async () => {

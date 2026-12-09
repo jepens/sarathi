@@ -757,7 +757,7 @@ describe('part-1 pin matrix (synthesis section 7, as amended by D23 and C2_SPEC 
         expect(await deliver(one(text(A, 'wamid.p23', 'pertanyaan baru')))).toBe(200);
         await settle();
         expect(vi.mocked(generateRAGResponse).mock.calls).toEqual([
-            ['pertanyaan baru', [{ role: 'user', content: 'pertanyaan lama' }, { role: 'assistant', content: 'jawaban lama' }], A, { orgId: ORG }],
+            ['pertanyaan baru', [{ role: 'user', content: 'pertanyaan lama' }, { role: 'assistant', content: 'jawaban lama' }], A, { orgId: ORG, offTopicReplies: 0 }],
         ]);
         expect(h.db.userRows().every((r) => r.wa_message_id !== null)).toBe(true);
     });
