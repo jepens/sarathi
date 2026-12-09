@@ -300,7 +300,7 @@ con public.orders orders_org_customer_phone_fkey FOREIGN KEY (org_id, customer_p
 con public.orders orders_org_id_fkey FOREIGN KEY (org_id) REFERENCES organizations(id)
 con public.orders orders_pkey PRIMARY KEY (id)
 con public.org_features org_features_config_check CHECK (((jsonb_typeof(config) = 'object'::text) AND (pg_column_size(config) <= 16384)))
-con public.org_features org_features_feature_check CHECK ((feature = ANY (ARRAY['email'::text, 'proposals'::text, 'meetings'::text, 'zoom'::text, 'digest'::text, 'ai_followups'::text, 'voice_notes'::text])))
+con public.org_features org_features_feature_check CHECK ((feature = ANY (ARRAY['email'::text, 'proposals'::text, 'meetings'::text, 'zoom'::text, 'digest'::text, 'ai_followups'::text, 'voice_notes'::text, 'photo_reading'::text])))
 con public.org_features org_features_note_check CHECK ((char_length(note) <= 500))
 con public.org_features org_features_org_id_fkey FOREIGN KEY (org_id) REFERENCES organizations(id) ON DELETE RESTRICT
 con public.org_features org_features_pkey PRIMARY KEY (org_id, feature)
