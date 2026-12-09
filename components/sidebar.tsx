@@ -241,6 +241,11 @@ type SidebarProps = React.HTMLAttributes<HTMLDivElement> & {
  */
 export function Sidebar({ className, defaultCollapsed = false, businessName }: SidebarProps) {
     const [collapsed, setCollapsed] = useState(defaultCollapsed)
+    // The inbox is an edge-to-edge workspace (see app/dashboard/chats/page.tsx):
+    // there the nav is always the icon rail, as in WhatsApp Web, and exactly one
+    // screen tall so a long menu scrolls inside the rail instead of moving the
+    // conversation. The saved wide/narrow choice still applies everywhere else.
+    const railOnly = usePathname().startsWith("/dashboard/chats")
 
     const toggle = useCallback(() => {
         setCollapsed((c) => {
@@ -254,6 +259,9 @@ export function Sidebar({ className, defaultCollapsed = false, businessName }: S
     // setState lives in a keydown handler (not the effect body), so it stays clear
     // of the repo's no-setState-in-effect rule.
     useEffect(() => {
+        // No toggle while the rail is fixed: it would flip the saved choice
+        // with nothing to show for it.
+        if (railOnly) return
         const onKey = (e: KeyboardEvent) => {
             if (e.key.toLowerCase() === "b" && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault()
@@ -262,17 +270,24 @@ export function Sidebar({ className, defaultCollapsed = false, businessName }: S
         }
         window.addEventListener("keydown", onKey)
         return () => window.removeEventListener("keydown", onKey)
-    }, [toggle])
+    }, [toggle, railOnly])
+
+    const isCollapsed = railOnly || collapsed
 
     return (
         <aside
             className={cn(
-                "hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-in-out md:flex md:min-h-dvh",
-                collapsed ? "w-16" : "w-64",
+                "hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-in-out md:flex",
+                railOnly ? "md:h-dvh" : "md:min-h-dvh",
+                isCollapsed ? "w-16" : "w-64",
                 className
             )}
         >
-            <SidebarNav collapsed={collapsed} onToggleCollapse={toggle} businessName={businessName} />
+            <SidebarNav
+                collapsed={isCollapsed}
+                onToggleCollapse={railOnly ? undefined : toggle}
+                businessName={businessName}
+            />
         </aside>
     )
 }

@@ -34,6 +34,7 @@ import { HighlightedText } from './HighlightedText';
 import { QuotedMessage } from './QuotedMessage';
 import { ChatLabelsBar } from './ChatLabelsBar';
 import { ChatMediaPlayer } from './ChatMediaPlayer';
+import { formatClock, formatDayLabel } from '@/lib/whatsapp/chat-time';
 import {
     applyQuickReplyVars,
     parseSlashQuery,
@@ -952,7 +953,7 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                         <div key={date} className="flex flex-col space-y-4">
                             <div className="flex justify-center sticky top-2">
                                 <span className="bg-[var(--wa-panel)] shadow-sm rounded-lg px-3 py-1 text-xs text-[var(--wa-text-muted)] font-medium">
-                                    {new Date(date).toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                                    {formatDayLabel(new Date(date))}
                                 </span>
                             </div>
                             {msgs.map((msg) => {
@@ -1136,7 +1137,7 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                                         )}
                                         <div className="flex items-center justify-end gap-1 mt-1 text-[10px] text-[var(--wa-text-muted)]">
                                             <span>
-                                                {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                {formatClock(new Date(msg.created_at))}
                                             </span>
                                             {isOutbound && <MessageStatusIcon status={msg.status ?? null} />}
                                         </div>

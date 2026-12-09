@@ -19,11 +19,21 @@ function ChatsInbox() {
         // conversation (with a back button in the header) once a chat is picked.
         // Two panes side-by-side from md up. Height uses dvh and subtracts the
         // mobile top bar (3.5rem) + main padding so the composer never sits under
-        // the browser chrome / keyboard; on md+ only the desktop p-8 (4rem).
-        <div className="wa-inbox flex h-[calc(100dvh-5.5rem)] overflow-hidden rounded-lg border bg-background shadow-sm md:h-[calc(100dvh-4rem)]">
+        // the browser chrome / keyboard.
+        //
+        // From md up the inbox is the whole work area, as in WhatsApp Web: no
+        // frame, edge to edge, full height. `data-fullbleed` is what tells the
+        // dashboard layout to drop its page padding (see app/dashboard/layout.tsx).
+        // The list keeps a steady width (36%, between 20rem and 27.5rem): wide
+        // enough at laptop sizes for the four filter chips on one line, while
+        // the conversation gets the rest of a wide screen.
+        <div
+            data-fullbleed
+            className="wa-inbox flex h-[calc(100dvh-5.5rem)] overflow-hidden rounded-lg border bg-background shadow-sm md:h-dvh md:rounded-none md:border-0 md:shadow-none"
+        >
             <div
                 className={cn(
-                    'w-full flex-shrink-0 border-r bg-muted/10 md:w-1/3',
+                    'w-full flex-shrink-0 border-r bg-muted/10 md:w-[clamp(20rem,36%,27.5rem)]',
                     selectedPhone ? 'hidden md:block' : 'block'
                 )}
             >

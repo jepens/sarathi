@@ -5,12 +5,21 @@ import { createClient } from '@/lib/supabase/client';
 import { useCurrentOrgId } from '@/components/current-org-provider';
 import { useOrgRefetch } from '@/components/realtime/org-realtime-provider';
 import { Input } from '@/components/ui/input';
-import { Search, Clock, Store, UserRound, X } from 'lucide-react';
+import { Search, Clock, Store, UserRound, Tag, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ContactTypeBadge } from '@/components/dashboard/ContactTypeBadge';
 import { LabelBadge } from '@/components/dashboard/LabelBadge';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+    DropdownMenu,
+    DropdownMenuCheckboxItem,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { sortLabels, type Label } from '@/lib/labels';
+import { formatChatListTime } from '@/lib/whatsapp/chat-time';
 
 interface Chat {
     phone_number: string;
@@ -43,6 +52,37 @@ function needsReply(chat: { last_message_at: string | null; last_inbound_at: str
     return new Date(chat.last_message_at).getTime() <= new Date(chat.last_inbound_at).getTime();
 }
 
+// The quick filters above the list, as in WhatsApp ("Semua", "Belum dibaca"),
+// plus the two questions a team inbox asks all day: who is waiting on us, and
+// which chats has the team taken over from the AI. All three are read from
+// columns the list already loads.
+type QuickFilter = 'all' | 'unread' | 'needs_reply' | 'manual';
+
+const QUICK_FILTERS: { id: QuickFilter; label: string; title?: string }[] = [
+    { id: 'all', label: 'Semua' },
+    { id: 'unread', label: 'Belum dibaca' },
+    { id: 'needs_reply', label: 'Perlu dibalas', title: 'Pesan terakhir dari pelanggan dan belum dibalas' },
+    { id: 'manual', label: 'Manual', title: 'AI dimatikan untuk chat ini, dibalas tim' },
+];
+
+function matchesQuickFilter(chat: Chat, filter: QuickFilter): boolean {
+    if (filter === 'unread') return chat.unread_count > 0;
+    if (filter === 'needs_reply') return needsReply(chat);
+    if (filter === 'manual') return chat.ai_enabled === false;
+    return true;
+}
+
+const EMPTY_BY_FILTER: Record<QuickFilter, string> = {
+    all: 'Tidak ada chat yang cocok.',
+    unread: 'Tidak ada chat yang belum dibaca.',
+    needs_reply: 'Tidak ada chat yang menunggu balasan.',
+    manual: 'Tidak ada chat yang ditangani manual.',
+};
+
+const CHIP = 'whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] leading-5 transition-colors';
+const CHIP_OFF = 'bg-[var(--wa-search)] text-[var(--wa-text-muted)] hover:text-[var(--wa-text)]';
+const CHIP_ON = 'bg-emerald-500/15 font-medium text-emerald-700 dark:text-emerald-300';
+
 interface ChatListProps {
     selectedPhone: string | null;
     onSelect: (phone: string) => void;
@@ -57,6 +97,7 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
     const [labels, setLabels] = useState<Label[]>([]);
     const [labelsByPhone, setLabelsByPhone] = useState<Map<string, Label[]>>(new Map());
     const [activeLabelId, setActiveLabelId] = useState<string | null>(null);
+    const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
     const supabase = createClient();
     // The org of the tab's live channel: every read below is scoped to it
     // (RLS admits the member's orgs; this keeps lists and events in step).
@@ -147,8 +188,14 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
     const effectiveLabelId =
         activeLabelId && labels.some((l) => l.id === activeLabelId) ? activeLabelId : null;
 
+    const activeLabel = labels.find((l) => l.id === effectiveLabelId) ?? null;
+
     const q = search.toLowerCase();
     const filteredChats = chats.filter((chat) => {
+        // Under "Belum dibaca" the open chat stays in the list: opening it
+        // marks it read, and a row that vanishes while being read is jarring.
+        const keepOpenChat = quickFilter === 'unread' && chat.phone_number === selectedPhone;
+        if (!keepOpenChat && !matchesQuickFilter(chat, quickFilter)) return false;
         if (effectiveLabelId) {
             const rowLabels = labelsByPhone.get(chat.phone_number);
             if (!rowLabels || !rowLabels.some((l) => l.id === effectiveLabelId)) return false;
@@ -160,21 +207,23 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
         );
     });
 
-    function formatTime(dateString: string) {
-        const date = new Date(dateString);
-        const now = new Date();
-        const isToday = date.toDateString() === now.toDateString();
+    // Counts on the chips are of the whole inbox, not of the current search.
+    const chipCounts: Partial<Record<QuickFilter, number>> = {
+        unread: chats.filter((c) => c.unread_count > 0).length,
+        needs_reply: chats.filter(needsReply).length,
+    };
 
-        if (isToday) {
-            return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        }
-        return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-    }
+    const filtersActive = quickFilter !== 'all' || effectiveLabelId !== null || search !== '';
+    const resetFilters = () => {
+        setQuickFilter('all');
+        setActiveLabelId(null);
+        setSearch('');
+    };
 
     return (
         <div className="flex flex-col h-full bg-[var(--wa-list)]">
-            <div className="p-3 border-b bg-[var(--wa-panel)] flex-shrink-0">
-                <div className="relative">
+            <div className="flex flex-shrink-0 items-center gap-2 bg-[var(--wa-panel)] px-3 pt-3 pb-1">
+                <div className="relative min-w-0 flex-1">
                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-[var(--wa-text-muted)]" />
                     <Input
                         placeholder="Cari nama atau nomor"
@@ -184,43 +233,74 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                         onChange={(e) => setSearch(e.target.value)}
                     />
                 </div>
-            </div>
-
-            {labels.length > 0 && (
-                <div className="flex items-center gap-1.5 overflow-x-auto border-b bg-[var(--wa-panel)] px-3 py-2 flex-shrink-0">
-                    {labels.map((l) => {
-                        const active = effectiveLabelId === l.id;
-                        return (
+                {/* Labels are the org's own, so their number is open-ended:
+                    one button that opens the list, beside the search field,
+                    keeps the chip row below to the four fixed filters. */}
+                {labels.length > 0 && (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
                             <button
-                                key={l.id}
                                 type="button"
-                                onClick={() => setActiveLabelId(active ? null : l.id)}
-                                aria-pressed={active}
+                                aria-label={activeLabel ? `Label ${activeLabel.name}, ganti label` : 'Saring menurut label'}
                                 className={cn(
-                                    'shrink-0 rounded-full transition',
-                                    active
-                                        ? 'ring-2 ring-emerald-500'
-                                        : effectiveLabelId
-                                          ? 'opacity-50 hover:opacity-100'
-                                          : 'hover:opacity-80',
+                                    'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] transition-colors',
+                                    activeLabel ? CHIP_ON : CHIP_OFF,
                                 )}
                             >
-                                <LabelBadge label={l} size="xs" />
+                                <Tag className="h-4 w-4 shrink-0" />
+                                <span className="max-w-24 truncate">{activeLabel ? activeLabel.name : 'Label'}</span>
+                                <ChevronDown className="h-3.5 w-3.5 shrink-0" />
                             </button>
-                        );
-                    })}
-                    {effectiveLabelId && (
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="max-h-72 w-56 overflow-y-auto">
+                            {labels.map((l) => (
+                                <DropdownMenuCheckboxItem
+                                    key={l.id}
+                                    checked={effectiveLabelId === l.id}
+                                    onCheckedChange={(checked) => setActiveLabelId(checked ? l.id : null)}
+                                >
+                                    <LabelBadge label={l} />
+                                </DropdownMenuCheckboxItem>
+                            ))}
+                            {activeLabel && (
+                                <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem onSelect={() => setActiveLabelId(null)}>
+                                        Semua label
+                                    </DropdownMenuItem>
+                                </>
+                            )}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )}
+            </div>
+
+            {/* On a phone the row scrolls sideways under the thumb. With a
+                mouse that scroll is hard to reach, so from md up it wraps: a
+                filter pushed out of view would be a filter nobody finds. */}
+            <div
+                role="group"
+                aria-label="Saring chat"
+                className="flex flex-shrink-0 items-center gap-1.5 overflow-x-auto border-b bg-[var(--wa-panel)] px-3 py-2 [scrollbar-width:none] md:flex-wrap md:overflow-x-visible"
+            >
+                {QUICK_FILTERS.map((f) => {
+                    const active = quickFilter === f.id;
+                    const count = chipCounts[f.id] ?? 0;
+                    return (
                         <button
+                            key={f.id}
                             type="button"
-                            onClick={() => setActiveLabelId(null)}
-                            className="shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-[var(--wa-text-muted)] hover:text-[var(--wa-text)]"
+                            title={f.title}
+                            aria-pressed={active}
+                            onClick={() => setQuickFilter(f.id)}
+                            className={cn(CHIP, active ? CHIP_ON : CHIP_OFF)}
                         >
-                            <X className="h-3 w-3" />
-                            Hapus filter
+                            {f.label}
+                            {count > 0 && <span className="ml-1.5 tabular-nums">{count > 99 ? '99+' : count}</span>}
                         </button>
-                    )}
-                </div>
-            )}
+                    );
+                })}
+            </div>
 
             <div className="flex-1 overflow-y-auto">
                 {loading ? (
@@ -236,10 +316,31 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                         ))}
                     </div>
                 ) : filteredChats.length === 0 ? (
-                    <div className="p-4 text-center text-sm text-muted-foreground">
-                        {chats.length === 0
-                            ? 'Belum ada chat. Pesan pelanggan ke nomor WhatsApp bisnis Anda akan muncul di sini.'
-                            : 'Tidak ada chat yang cocok.'}
+                    <div className="p-6 text-center text-sm text-muted-foreground">
+                        {chats.length === 0 ? (
+                            'Belum ada chat. Pesan pelanggan ke nomor WhatsApp bisnis Anda akan muncul di sini.'
+                        ) : (
+                            <>
+                                <p>
+                                    {search !== ''
+                                        ? 'Tidak ada chat yang cocok dengan pencarian.'
+                                        : !effectiveLabelId
+                                          ? EMPTY_BY_FILTER[quickFilter]
+                                          : quickFilter === 'all'
+                                            ? 'Tidak ada chat dengan label ini.'
+                                            : 'Tidak ada chat yang cocok dengan label dan filter ini.'}
+                                </p>
+                                {filtersActive && (
+                                    <button
+                                        type="button"
+                                        onClick={resetFilters}
+                                        className="mt-2 font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-400"
+                                    >
+                                        Tampilkan semua chat
+                                    </button>
+                                )}
+                            </>
+                        )}
                     </div>
                 ) : (
                     <div>
@@ -274,7 +375,7 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                                         <span className="flex items-center gap-1 shrink-0">
                                             {reply && <span className="h-2 w-2 rounded-full bg-emerald-500" aria-label="Belum dibalas" />}
                                             <span className={cn("text-[12px]", reply ? "text-emerald-600 font-semibold" : "text-[var(--wa-text-muted)]")}>
-                                                {formatTime(chat.last_message_at)}
+                                                {formatChatListTime(new Date(chat.last_message_at))}
                                             </span>
                                         </span>
                                     </div>

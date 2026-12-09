@@ -55,7 +55,10 @@ export default async function DashboardLayout({
                         <Sidebar defaultCollapsed={sidebarCollapsed} businessName={businessName} />
                         <div className="flex min-w-0 flex-1 flex-col">
                             <MobileNav businessName={businessName} />
-                            <main className="flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:p-8">
+                            {/* A page whose root carries `data-fullbleed`
+                                (the inbox) fills the area edge to edge from
+                                md up; every other page keeps the padding. */}
+                            <main className="flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:p-8 md:has-[>[data-fullbleed]]:p-0">
                                 {children}
                             </main>
                         </div>
