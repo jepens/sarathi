@@ -14,8 +14,3 @@
 #    migration is applied to production with apply_migration, refresh
 #    production.txt and delete these lines in the same commit.
 #
-
-# pending production apply: 0077_org_features_voice_notes
-# D52 (voice note transcripts per org): the list of accepted features gains voice_notes; an expand migration, safe before or after the code deploy; applied only with the owner's approval (D1); delete this block when production.txt is refreshed after 0077.
-< con public.org_features org_features_feature_check CHECK ((feature = ANY (ARRAY['email'::text, 'proposals'::text, 'meetings'::text, 'zoom'::text, 'digest'::text, 'ai_followups'::text])))
-> con public.org_features org_features_feature_check CHECK ((feature = ANY (ARRAY['email'::text, 'proposals'::text, 'meetings'::text, 'zoom'::text, 'digest'::text, 'ai_followups'::text, 'voice_notes'::text])))
