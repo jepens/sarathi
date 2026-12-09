@@ -2,6 +2,7 @@
 
 > Status: **Rencana disetujui** (konsep, palet, mark, cakupan terkunci) — siap Fase 0.
 > Tanggal: 2026-06-20. Menggantikan nama produk "Helat" (lihat sejarah: Sailendra Assistant → Helat → Sarathi).
+> **Catatan 2026-12-09:** nama produk kini **Qissah** (keputusan D50 di [SAAS_PROGRESS.md](SAAS_PROGRESS.md)). Dokumen ini disimpan sebagai catatan rebrand sebelumnya: nama dan tandanya sudah berganti, palet warna aplikasinya masih dipakai.
 
 ## Keputusan terkunci
 

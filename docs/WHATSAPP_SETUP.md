@@ -1,6 +1,6 @@
 # WhatsApp Business API Integration Guide
 
-Since Fase 2 (task 2.2d) the Sarathi team connects each client's WhatsApp number ("Dikelola tim Sarathi"). No WhatsApp credential is an environment variable of the app any more (only the optional switches `WHATSAPP_OTHER_NUMBER_EVENTS` and `WHATSAPP_DEBOUNCE_SECONDS` stay env, see `.env.example`):
+Since Fase 2 (task 2.2d) the Qissah team connects each client's WhatsApp number ("Dikelola tim Qissah"). No WhatsApp credential is an environment variable of the app any more (only the optional switches `WHATSAPP_OTHER_NUMBER_EVENTS` and `WHATSAPP_DEBOUNCE_SECONDS` stay env, see `.env.example`):
 
 - the app secret and the System User token live in Supabase Vault, stored with `scripts/wa-provision.mjs`;
 - every Meta app has its own webhook URL, `https://<app domain>/api/webhook/whatsapp/<webhook_key>`, and its own verify token. The bare `/api/webhook/whatsapp` answers 404.
@@ -11,7 +11,7 @@ The full onboarding checklist for a new client (paperwork, Meta portfolio, templ
 
 1. **Meta assets**: a Business-type app with the WhatsApp product, a WhatsApp Business Account (WABA) and a verified number.
 2. **System User**: an admin System User that has the app and the WABA assigned, with a permanent token that has `whatsapp_business_messaging` and `whatsapp_business_management`.
-3. **The org** exists in Sarathi (you need its id).
+3. **The org** exists in Qissah (you need its id).
 4. **Operator `.env.local`** with `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `NEXT_PUBLIC_APP_URL` (used to print the callback URL).
 
 ## Step 1: Collect the IDs
@@ -62,7 +62,7 @@ node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> -
      deliver the event (BSUID-change continuity is simply inactive — low risk).
 5. Subscribe the app to the WABA's webhooks: `--phase=subscribe --org=<org uuid>` (dry-run, then `--confirm`)
 
-"Require App Secret" (App Settings > Advanced > Security; owner decision D33): since migration 0075 and the build that reads it, every Graph API call Sarathi makes with the app's token carries an `appsecret_proof`, computed in the database from the app secret in Vault (the secret does not leave the database on the send path). Turn the switch on for an app **only** once 0075 is applied, that build is deployed and real sends from the app were verified (text, media, template, inbound media). Before that, every send would fail.
+"Require App Secret" (App Settings > Advanced > Security; owner decision D33): since migration 0075 and the build that reads it, every Graph API call Qissah makes with the app's token carries an `appsecret_proof`, computed in the database from the app secret in Vault (the secret does not leave the database on the send path). Turn the switch on for an app **only** once 0075 is applied, that build is deployed and real sends from the app were verified (text, media, template, inbound media). Before that, every send would fail.
 
 ## Step 5: Verify
 
@@ -70,7 +70,7 @@ node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> -
 node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> --phase=verify --org=<org uuid>
 ```
 
-Read-only. With the Vault token and an `appsecret_proof` it checks that the number answers (which also proves the stored app secret belongs to the token's app), that the WABA lists the number, and that the app is subscribed. Then Settings → WhatsApp of the org shows "Dikelola tim Sarathi · Terhubung".
+Read-only. With the Vault token and an `appsecret_proof` it checks that the number answers (which also proves the stored app secret belongs to the token's app), that the WABA lists the number, and that the app is subscribed. Then Settings → WhatsApp of the org shows "Dikelola tim Qissah · Terhubung".
 
 ## Step 6: Test the Integration
 

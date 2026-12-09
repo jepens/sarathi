@@ -1,8 +1,8 @@
-# Ketentuan Layanan Sarathi
+# Ketentuan Layanan Qissah
 
 > **DRAF — perlu ditinjau ahli hukum, bukan nasihat hukum.** Versi `[TANGGAL BERLAKU]`.
 
-Ketentuan ini adalah perjanjian antara **PT Sailendra Dua Sejahtera**, beralamat di Jl. Bougenvile Blok IW No. 15, RT 6/RW 5, Kelurahan Kelapa Dua Wetan, Kecamatan Ciracas, Kota Jakarta Timur 13730, NIB 0220001180547, NPWP 93.911.096.1-061.000, dalam hal ini diwakili oleh `[NAMA]` selaku `[JABATAN]` ("**Penyedia**"), dan badan usaha yang memakai Sarathi sebagaimana tercantum dalam Formulir Pemesanan, diwakili oleh pejabat yang berwenang menurut anggaran dasarnya ("**Pelanggan**").
+Ketentuan ini adalah perjanjian antara **PT Sailendra Dua Sejahtera**, beralamat di Jl. Bougenvile Blok IW No. 15, RT 6/RW 5, Kelurahan Kelapa Dua Wetan, Kecamatan Ciracas, Kota Jakarta Timur 13730, NIB 0220001180547, NPWP 93.911.096.1-061.000, dalam hal ini diwakili oleh `[NAMA]` selaku `[JABATAN]` ("**Penyedia**"), dan badan usaha yang memakai Qissah sebagaimana tercantum dalam Formulir Pemesanan, diwakili oleh pejabat yang berwenang menurut anggaran dasarnya ("**Pelanggan**").
 
 ## 1. Penerimaan
 
@@ -14,7 +14,7 @@ Ketentuan ini adalah perjanjian antara **PT Sailendra Dua Sejahtera**, beralamat
 
 ## 2. Definisi
 
-- **Layanan**: Sarathi, asisten WhatsApp berbasis AI beserta dashboard di `app.qissah.id`, termasuk fitur opsional yang diaktifkan untuk Pelanggan.
+- **Layanan**: Qissah, asisten WhatsApp berbasis AI beserta dashboard di `app.qissah.id`, termasuk fitur opsional yang diaktifkan untuk Pelanggan.
 - **Pengguna**: karyawan atau pihak lain yang diberi akses dashboard oleh Pelanggan.
 - **Pelanggan Akhir**: orang yang berkomunikasi dengan Pelanggan melalui WhatsApp yang terhubung ke Layanan.
 - **Data Pelanggan**: semua data yang dimasukkan ke Layanan oleh atau untuk Pelanggan, termasuk percakapan dengan Pelanggan Akhir, data prospek, pesanan, dan dokumen basis pengetahuan.
@@ -80,7 +80,7 @@ Masing-masing pihak menjaga kerahasiaan informasi pihak lain yang diterimanya ka
 
 ## 10. Hak kekayaan intelektual
 
-10.1. Penyedia memiliki seluruh hak atas Layanan, perangkat lunak, dan merek Sarathi dan Qissah.
+10.1. Penyedia memiliki seluruh hak atas Layanan, perangkat lunak, dan merek Qissah.
 
 10.2. Pelanggan memiliki Data Pelanggan dan konten yang diunggahnya. Pelanggan memberi Penyedia izin terbatas untuk memproses Data Pelanggan semata-mata untuk menyediakan Layanan sesuai DPA.
 

@@ -1,7 +1,7 @@
 # Flow "Brief Acara" — Sailendra Organizer
 
 Draft WhatsApp Flow pertama untuk lead qualification: calon klien mengisi brief acara
-terstruktur langsung di dalam chat WhatsApp, hasilnya masuk ke webhook Sarathi sebagai
+terstruktur langsung di dalam chat WhatsApp, hasilnya masuk ke webhook Qissah sebagai
 data JSON yang siap dipetakan ke lead di CRM.
 
 **File Flow JSON:** `flow-brief-acara.json` (2 layar, 9 field, 4 wajib)
@@ -55,7 +55,7 @@ kualitas pesan ✅ (nomor +62 813-4994-9907 berperingkat **Tinggi**).
 Catatan: setelah publish, flow tidak bisa diedit lagi — Meta akan membuatkan salinan
 draft baru jika ingin mengubah (flow ID berubah).
 
-## Mengirim flow dari Sarathi (Cloud API)
+## Mengirim flow dari Qissah (Cloud API)
 
 Dalam 24-jam window, kirim sebagai pesan interaktif tipe `flow`:
 
@@ -96,7 +96,7 @@ lalu kirim lewat `sendTemplateMessage` seperti biasa.
 untuk ditinjau 13 Agu 2026, status *Sedang ditinjau*. Body 4 paragraf (termasuk ajakan
 membalas chat agar jalur Nindra tetap terbuka), footer "Sailendra Organizer", tombol Flow
 **"Isi Brief Acara"** → **flow v2** (`1790632228793903`), layar awal Brief Acara.
-Setelah disetujui Meta, kirim dari Sarathi:
+Setelah disetujui Meta, kirim dari Qissah:
 `sendTemplateMessage(creds, { templateName: 'brief_acara_sailendra_v2', language: 'id', to })`,
 dengan `creds = await getOrgWhatsAppCreds(orgId)` (kredensial nomor org, sejak 2.2b).
 

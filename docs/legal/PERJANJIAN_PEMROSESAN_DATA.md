@@ -7,7 +7,7 @@ Perjanjian ini dibuat antara:
 1. **`[NAMA PELANGGAN]`**, beralamat di `[ALAMAT PELANGGAN]`, dalam hal ini diwakili oleh `[NAMA]` selaku `[JABATAN]` ("**Pengendali**"); dan
 2. **PT Sailendra Dua Sejahtera**, beralamat di Jl. Bougenvile Blok IW No. 15, RT 6/RW 5, Kelurahan Kelapa Dua Wetan, Kecamatan Ciracas, Kota Jakarta Timur 13730, NIB 0220001180547, NPWP 93.911.096.1-061.000, dalam hal ini diwakili oleh `[NAMA]` selaku `[JABATAN]` ("**Prosesor**"),
 
-sebagai bagian dari Ketentuan Layanan Sarathi ("**Ketentuan**") antara para pihak.
+sebagai bagian dari Ketentuan Layanan Qissah ("**Ketentuan**") antara para pihak.
 
 ## 1. Definisi
 

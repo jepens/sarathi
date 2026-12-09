@@ -1,4 +1,4 @@
-# Dokumen hukum Sarathi (tugas 3.8)
+# Dokumen hukum Qissah (tugas 3.8)
 
 > **DRAF — perlu ditinjau ahli hukum, bukan nasihat hukum.** Disusun tim dari kode dan riset regulasi per 7 Desember 2026, lalu ditinjau awal oleh asisten AI (bukan advokat). Sebelum ditandatangani, dokumen harus diperiksa ahli hukum manusia. Isi dalam `[KURUNG SIKU]` belum diputuskan. Fakta regulasi dikutip dari sumber sekunder dan perlu dicek terhadap teks resmi.
 
@@ -15,8 +15,8 @@ Gerbang tenant ke-2 (D43): Ketentuan Layanan dan DPA harus ditandatangani dengan
 
 ## Peran para pihak
 
-- **Penyedia** = PT Sailendra Dua Sejahtera (D30), mengoperasikan Sarathi dengan merek Qissah di `qissah.id`. Server aplikasi di VPS Hostinger, Jakarta.
-- **Pelanggan** = badan usaha yang memakai Sarathi (contoh: IJK). Untuk data pelanggan akhirnya, Pelanggan adalah **pengendali** dan Penyedia adalah **prosesor**.
+- **Penyedia** = PT Sailendra Dua Sejahtera (D30), mengoperasikan Qissah di `qissah.id`. Server aplikasi di VPS Hostinger, Jakarta.
+- **Pelanggan** = badan usaha yang memakai Qissah (contoh: IJK). Untuk data pelanggan akhirnya, Pelanggan adalah **pengendali** dan Penyedia adalah **prosesor**.
 - Untuk data akun pengguna dashboard, data keamanan login, dan log operasional, Penyedia adalah **pengendali**.
 - Sailendra sendiri (org 1) berada di badan usaha yang sama dengan Penyedia, jadi tidak perlu DPA untuk org 1.
 
@@ -72,7 +72,7 @@ Supaya isian pendaftaran sama dengan isi Register, gunakan data berikut:
 
 | Isian pendaftaran | Isi |
 |---|---|
-| Sistem dan URL | Sarathi di `app.qissah.id` |
+| Sistem dan URL | Qissah di `app.qissah.id`. Nama produk berganti dari Sarathi pada 8 Desember 2026 (D50); bila pendaftaran sudah diajukan dengan nama lama, nama sistemnya perlu diperbarui |
 | Fungsi | Asisten WhatsApp berbasis AI dan dashboard CRM untuk usaha |
 | Data pribadi yang diproses | Register bagian 2 |
 | Lokasi pemrosesan dan penyimpanan | Indonesia (server aplikasi, Hostinger Jakarta); Singapura (database Supabase); Amerika Serikat (OpenAI, data akun Resend); Jepang (pengiriman email Resend) |

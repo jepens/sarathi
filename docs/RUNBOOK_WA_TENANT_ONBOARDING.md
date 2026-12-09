@@ -1,10 +1,10 @@
 # Runbook: onboarding tenant
 
-Langkah tim Sarathi untuk menyiapkan tenant baru. Bagian 1 (tugas 3.1) membuat akun pemilik dan org-nya. Bagian 2 (tugas 2.9) menghubungkan nomor WhatsApp klien: aplikasi Meta, nomor, webhook, uji kirim, rotasi, offboarding dan gladi.
+Langkah tim Qissah untuk menyiapkan tenant baru. Bagian 1 (tugas 3.1) membuat akun pemilik dan org-nya. Bagian 2 (tugas 2.9) menghubungkan nomor WhatsApp klien: aplikasi Meta, nomor, webhook, uji kirim, rotasi, offboarding dan gladi.
 
 ## 1. Akun & org (3.1)
 
-`scripts/tenant-provision.mjs` membuat org, user auth pemilik (belum aktif, tanpa password), dan keanggotaan `owner`, lalu memeriksa hasilnya. Setelah itu Supabase Auth mengirim email "Undangan ke Sarathi" lewat SMTP proyek. Pemilik mengklik link, membuat password di `/auth/set-password`, lalu masuk ke dashboard org-nya.
+`scripts/tenant-provision.mjs` membuat org, user auth pemilik (belum aktif, tanpa password), dan keanggotaan `owner`, lalu memeriksa hasilnya. Setelah itu Supabase Auth mengirim email "Undangan ke Qissah" lewat SMTP proyek. Pemilik mengklik link, membuat password di `/auth/set-password`, lalu masuk ke dashboard org-nya.
 
 - Tidak ada link, token, atau password yang lewat skrip, terminal, Claude, atau chat. Semua output skrip menyamarkan email (`b•••@t•••.co.id`).
 - Keanggotaan dibuat oleh skrip, bukan oleh trigger 0060, jadi tidak ada migrasi. Trigger 0060 tidak pernah melihat org untuk user yang dibuat lewat Admin API.
@@ -14,12 +14,12 @@ Langkah tim Sarathi untuk menyiapkan tenant baru. Bagian 1 (tugas 3.1) membuat a
 0. **Deploy**: merge PR; Easypanel men-deploy otomatis sekitar 2 menit setelah merge ke `main` (dikonfirmasi pemilik 2026-12-01), jadi env yang dibutuhkan PR diisi sebelum merge. Cek build id. Cek juga bahwa `/auth/forgot-password` tampil dan `/auth/set-password` mengalihkan ke `/login` saat belum login. Template email baru diganti setelah ini, karena template itu butuh kode baru.
 1. **Authentication → Emails → SMTP Settings**:
    - Custom SMTP harus aktif: Resend dengan domain terverifikasi (SPF, DKIM, DMARC).
-   - Nama pengirim `Sarathi`, dengan alamat di domain yang dipilih. Domain Sailendra hanya untuk gladi; sebelum tenant ke-2 pakai domain netral (D28).
+   - Nama pengirim `Qissah`, dengan alamat di domain yang dipilih. Domain Sailendra hanya untuk gladi; sebelum tenant ke-2 pakai domain netral (D28).
    - Di Resend, matikan **click tracking** dan **open tracking** untuk domain itu.
    - Tanpa custom SMTP, undangan dan reset ke alamat klien gagal dengan `email_address_not_authorized`.
 2. **Authentication → Emails → Templates**:
-   - Tempel `supabase/templates/invite.html` ke "Invite user", dengan subjek `Undangan ke Sarathi`.
-   - Tempel `supabase/templates/recovery.html` ke "Reset Password", dengan subjek `Atur ulang password Sarathi`.
+   - Tempel `supabase/templates/invite.html` ke "Invite user", dengan subjek `Undangan ke Qissah`.
+   - Tempel `supabase/templates/recovery.html` ke "Reset Password", dengan subjek `Atur ulang password Qissah`.
    - Link di kedua template langsung menuju `/auth/confirm?token_hash=...&type=invite|recovery`, tanpa halaman perantara.
    - Pastikan tidak ada `{{ .ConfirmationURL }}` atau kata "Sailendra" di template (tracker 2.11).
 3. **Authentication → URL Configuration**:
@@ -39,7 +39,7 @@ Langkah tim Sarathi untuk menyiapkan tenant baru. Bagian 1 (tugas 3.1) membuat a
 7. **Authentication → Rate Limits**: catat batas email per jam dan jeda minimum per user, untuk menjawab pertanyaan klien selama pilot.
 8. **Easypanel**: pastikan `NEXT_PUBLIC_APP_URL` dan `NEXT_PUBLIC_TURNSTILE_SITE_KEY` diset sebagai nilai build-time.
 9. **Authentication → Users**: pastikan tidak ada user yang dibuat sejak 2026-10-15 yang tertinggal tanpa org.
-10. **Uji asap**: logout, lalu pakai `Lupa password?` dengan akun sendiri. Email Sarathi harus datang; buat password baru, pastikan mendarat di `/dashboard`, lalu login lagi dengan password itu. Baru setelah ini tenant pertama dijalankan.
+10. **Uji asap**: logout, lalu pakai `Lupa password?` dengan akun sendiri. Email Qissah harus datang; buat password baru, pastikan mendarat di `/dashboard`, lalu login lagi dengan password itu. Baru setelah ini tenant pertama dijalankan.
 11. **`.env.local` operator** (file yang sama dengan `wa-provision`): `NEXT_PUBLIC_SUPABASE_URL` produksi, dan key service-role atau `sb_secret_`.
 
 ### Onboarding satu tenant
@@ -51,7 +51,7 @@ Langkah tim Sarathi untuk menyiapkan tenant baru. Bagian 1 (tugas 3.1) membuat a
    Output-nya rencana langkah (org, user, keanggotaan, cek, undangan). Untuk gladi lokal, pakai `--expect-ref=local-54321`.
 3. **Pemilik menyetujui (atau menjalankan sendiri)** perintah yang sama dengan `--confirm`. Hasil yang benar: `Check: OK`, `Invite: sent ...`, dan `Org id: <uuid>`. Catat org id itu.
 4. **Kabari klien lewat WhatsApp**:
-   - Cari email "Undangan ke Sarathi", termasuk di folder spam.
+   - Cari email "Undangan ke Qissah", termasuk di folder spam.
    - Klik "Buat password", lalu buat password minimal 8 karakter yang berisi huruf dan angka.
    - Link-nya hanya bisa dipakai sekali dan akan kedaluwarsa.
 5. **Jalankan dry-run lagi** (tanpa `--confirm`): baris Owner harus berbunyi `accepted`, diikuti `Nothing to do`.
@@ -99,7 +99,7 @@ Mulai sejak awal: tinjauan Meta bisa makan beberapa hari.
 1. **Dokumen**: perjanjian, DPA, dan kuasa tertulis untuk anggota tim yang disebut namanya (D6, tracker 3.8).
 2. **Portofolio bisnis Meta milik klien** (verifikasi bisnis disarankan), dengan metode pembayaran di WABA. Meta menagih klien langsung.
 3. **Akses tim**: klien menambahkan anggota tim ke portofolionya, dengan akses ke aplikasi dan WABA. Pakai akun pribadi dengan 2FA, jangan pernah password bersama.
-4. **Nomor**: tidak aktif di aplikasi WhatsApp atau WhatsApp Business (tanpa coexistence). Tim membuat atau menautkan WABA, menambah dan memverifikasi nomor, mengajukan nama tampilan dan menyetel PIN 2FA. PIN disimpan klien (Sarathi tidak menyimpannya) dan tidak dikirim lewat chat. Nomor yang belum terdaftar di Cloud API terlihat dari gagalnya uji teks di langkah 8.
+4. **Nomor**: tidak aktif di aplikasi WhatsApp atau WhatsApp Business (tanpa coexistence). Tim membuat atau menautkan WABA, menambah dan memverifikasi nomor, mengajukan nama tampilan dan menyetel PIN 2FA. PIN disimpan klien (Qissah tidak menyimpannya) dan tidak dikirim lewat chat. Nomor yang belum terdaftar di Cloud API terlihat dari gagalnya uji teks di langkah 8.
 5. **Aplikasi** tipe **Business** dengan produk **WhatsApp**, dibuat tim di portofolio klien.
    - Setel aplikasi ke mode **Live**. Syaratnya URL kebijakan privasi (tracker 3.8), ikon dan kategori. Di mode Development, sebagian webhook tidak dikirim Meta.
    - Versi API default aplikasi: v25.0, sama dengan kode.
@@ -137,7 +137,7 @@ Mulai sejak awal: tinjauan Meta bisa makan beberapa hari.
    Hasil yang benar: `Added number <uuid>. Next: --phase=verify.`
 5. **Pemilik mengisi webhook di Meta**: App Dashboard klien → **WhatsApp → Configuration** → **Edit** di Webhook.
    - Isi **Callback URL** dan **Verify Token** dari langkah 3, lalu klik **Verify and Save**.
-   - Subscribe field `messages` (wajib), dan `user_id_update` kalau sudah muncul di daftar. Field lain belum diproses Sarathi.
+   - Subscribe field `messages` (wajib), dan `user_id_update` kalau sudah muncul di daftar. Field lain belum diproses Qissah.
 6. **Claude menghubungkan aplikasi ke WABA**: dry-run, lalu `--confirm` setelah pemilik setuju.
    ```
    node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> --phase=subscribe --org=<org id>
@@ -149,7 +149,7 @@ Mulai sejak awal: tinjauan Meta bisa makan beberapa hari.
    ```
    Hasil yang benar: empat baris `OK`, lalu `All checks passed.`
 8. **Uji kirim bersama klien**.
-   - Klien membuka **Settings → WhatsApp**: "Dikelola tim Sarathi" dengan status **Terhubung**.
+   - Klien membuka **Settings → WhatsApp**: "Dikelola tim Qissah" dengan status **Terhubung**.
    - Tim bukan anggota org klien (D9), jadi klien yang login ke dashboard-nya. HP tim berperan sebagai pelanggan.
    - Minta klien mengisi **Profil Bisnis** dan **Knowledge Base** dulu, karena AI bisa langsung membalas.
    - Mulai dengan teks dari HP tim ke nomor klien, karena teks dan media keluar hanya bisa dikirim dalam 24 jam setelah pesan pelanggan. Pesan itu harus muncul di **WhatsApp Inbox** klien, bukan di inbox Sailendra. Balasan AI datang dari nomor klien, dan status terkirim/dibaca muncul di pesan keluar.
@@ -190,14 +190,14 @@ Ikuti "Rotating a Secret" di `docs/WHATSAPP_SETUP.md`. `--phase=rotate` selalu d
 - Untuk mengganti token tanpa jeda, dibutuhkan System User kedua.
 
 ### Offboarding (klien berhenti)
-1. **Hapus Callback URL Sarathi** di aplikasi Meta klien (**WhatsApp → Configuration**) selagi tim masih punya akses. Kalau akses tim sudah tidak ada, klien yang menghapusnya.
+1. **Hapus Callback URL Qissah** di aplikasi Meta klien (**WhatsApp → Configuration**) selagi tim masih punya akses. Kalau akses tim sudah tidak ada, klien yang menghapusnya.
 2. **Claude menjalankan dry-run**, lalu pemilik menyetujui perintah yang sama dengan `--confirm`:
    ```
    node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> --phase=offboard --org=<org id>
    ```
    Skrip menghapus baris nomor dan aplikasi beserta secret-nya di Vault. Hasil yang benar: `Offboarded.` Aplikasi Meta, WABA, nomor dan template tetap milik klien.
    Bila org punya fitur opsional, jalankan juga `scripts/org-features.mjs --phase=offboard --org=<org id>` dengan cara yang sama (lihat **Fitur opsional (D40)**).
-3. **Keluarkan anggota tim** dari portofolio klien. Sarankan klien juga menghapus System User yang dibuat untuk Sarathi.
+3. **Keluarkan anggota tim** dari portofolio klien. Sarankan klien juga menghapus System User yang dibuat untuk Qissah.
 4. **Ekspor data klien** belum tersedia (tracker 5.3). Data chat tetap ada, dan akun pemilik klien tetap bisa login (belum ada penonaktifan; 5.3).
 
 Untuk tenant uji, ikuti **Bersih-bersih tenant uji** di bagian 1.

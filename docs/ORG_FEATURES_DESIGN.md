@@ -1,6 +1,6 @@
 # Desain: fitur opsional per org (`org_features`), IJK sebagai tenant ke-2 (target Januari 2027)
 
-Status: **rencana final 2026-11-30**, dipilih dari dua desain yang bersaing (penilaian dan cangkokannya tidak disalin ke sini). Keputusan pemilik dicatat di `docs/SAAS_PROGRESS.md` sebagai D40–D45, termasuk jawaban bagian 4: K1 = (a) Cekat diperpanjang 3 Des dan 3 Jan (D41); K2 = (a) akun Zoom IJK sendiri dan K3 = (a) akun Resend platform dengan `mail.qissah.id` (D44); K5 = (b) jam kirim 08.00–20.00 WIB (D45); K6 = (a) **keenam fitur harus lulus uji** sebelum hari H (D41), bukan rekomendasi (b) di bawah. K4 (kalimat janji AI untuk IJK) menunggu jawaban sales IJK; kalimatnya disimpan di pengaturan `proposals`, jadi bisa diganti tanpa kode. Domain dan merek: D42 (`app.qissah.id`, "Sarathi by Qissah"). PR-2 = migrasi 0076 (lampiran A).
+Status: **rencana final 2026-11-30**, dipilih dari dua desain yang bersaing (penilaian dan cangkokannya tidak disalin ke sini). Keputusan pemilik dicatat di `docs/SAAS_PROGRESS.md` sebagai D40–D45, termasuk jawaban bagian 4: K1 = (a) Cekat diperpanjang 3 Des dan 3 Jan (D41); K2 = (a) akun Zoom IJK sendiri dan K3 = (a) akun Resend platform dengan `mail.qissah.id` (D44); K5 = (b) jam kirim 08.00–20.00 WIB (D45); K6 = (a) **keenam fitur harus lulus uji** sebelum hari H (D41), bukan rekomendasi (b) di bawah. K4 (kalimat janji AI untuk IJK) menunggu jawaban sales IJK; kalimatnya disimpan di pengaturan `proposals`, jadi bisa diganti tanpa kode. Domain dan merek: D42 (`app.qissah.id`, "Sarathi by Qissah"); sejak 2026-12-08 nama produknya Qissah (D50). PR-2 = migrasi 0076 (lampiran A).
 
 ## Ringkasan
 - **Satu tabel baru, `org_features` (migrasi 0076).**
@@ -27,11 +27,11 @@ Status: **rencana final 2026-11-30**, dipilih dari dua desain yang bersaing (pen
 
 ## 1. Keputusan yang dicatat di SAAS_PROGRESS (ikut PR-2)
 - **D40:** fitur yang dulu khusus Sailendra kini tersedia untuk semua org.
-  - Fitur yang tidak umum bersifat opsional per org dan dinyalakan atau dimatikan oleh tim Sarathi di `org_features`.
+  - Fitur yang tidak umum bersifat opsional per org dan dinyalakan atau dimatikan oleh tim Qissah di `org_features`.
   - D40 menggantikan D26 dan daftar "khusus Sailendra" di D8.
   - Penundaan registri template/Flow (D29, 2.5a) tetap berlaku.
 - **D41:** cakupan IJK saat pindah adalah email proposal/FNA, booking Zoom oleh AI, digest pagi, Flow Brief Acara, follow-up AI 2 langkah, dan chip "Manual".
-- **D42:** domain platform `app.qissah.id` dengan kredit "Sarathi by Qissah". Email platform dikirim dari `mail.qissah.id`.
+- **D42:** domain platform `app.qissah.id` dengan kredit "Sarathi by Qissah" (kredit ini berakhir dengan D50: nama produk kini Qissah). Email platform dikirim dari `mail.qissah.id`.
 
 ## 2. Daftar PR
 Ukuran: S = paling lama setengah hari, M = 1–2 hari. Setiap merge ke `main` langsung ter-deploy otomatis oleh Easypanel (sekitar 2 menit; dikonfirmasi pemilik 2026-12-01), jadi prasyarat env dan DNS harus siap sebelum merge.
@@ -47,7 +47,7 @@ Ukuran: S = paling lama setengah hari, M = 1–2 hari. Setiap merge ke `main` la
 | PR-7 | Digest pagi per org | Tidak | S | PR-3 | 15 Des |
 | PR-8 | Follow-up AI 2 langkah (ditambah jam kirim bila K5 = b) | Tidak | M | PR-1, PR-3, PR-4 | 16–18 Des |
 | PR-9 | Brief Acara netral: JSON tanpa "tim Sailendra"; catatan "tawarkan meeting" hanya bila meeting ON | Tidak | S | PR-3 | 14 Des, sebelum Flow IJK dibuat |
-| PR-10 | Tab Pengaturan "Fitur" (baca saja, "Diatur oleh tim Sarathi") | Tidak | S | PR-3 | 21–22 Des, boleh setelah hari H |
+| PR-10 | Tab Pengaturan "Fitur" (baca saja, "Diatur oleh tim Qissah") | Tidak | S | PR-3 | 21–22 Des, boleh setelah hari H |
 | PR-11 | Kredit "Sarathi by Qissah"; fallback VAPID dan email alarm ke qissah.id | Tidak | S | domain siap | 8–11 Des |
 | PR-12 | Bersih-bersih: hapus fallback env Sailendra, uji statis env lama | Tidak | S | PR-5 sampai PR-7 live; pengaturan Sailendra terisi dan lulus uji | akhir Jan |
 | PR-13 (opsional) | Teks notifikasi pembayaran/pembatalan netral (sekarang bergaya toko: "pcs", "dikirim") | Tidak | S | hanya bila IJK memakai status booking | Des |
@@ -125,7 +125,7 @@ Ukuran: S = paling lama setengah hari, M = 1–2 hari. Setiap merge ke `main` la
    - isi dan footer atas nama IJK;
    - tombol FLOW "Isi Brief Acara" yang menunjuk ke Flow tadi, layar pertama `ACARA`;
    - review paling lama 24 jam.
-3. **Pastikan tidak ada Flow Cekat yang masih dikirim dari nomor IJK.** Sarathi membaca setiap kiriman Flow sebagai Brief Acara.
+3. **Pastikan tidak ada Flow Cekat yang masih dikirim dari nomor IJK.** Qissah membaca setiap kiriman Flow sebagai Brief Acara.
 4. **Uji di hari H:**
    - agen mengirim template lewat dialog Kirim Template ke HP tim, lalu HP tim mengisi form;
    - data lead harus terisi dan tahap pindah ke qualifying;
@@ -176,7 +176,7 @@ Urutannya: email, proposal, Zoom, meeting, digest, lalu follow-up AI.
 **K4. Janji AI soal penawaran IJK**
 - Latar belakang:
   - Persona Cekat IJK berjanji "Penawaran resmi kami kirim di chat ini maksimal 2 jam kerja".
-  - Kalimat bawaan Sarathi berjanji "ke email dalam 24 jam".
+  - Kalimat bawaan Qissah berjanji "ke email dalam 24 jam".
 - Opsi:
   - (a) "Proposal dikirim ke email setelah direview tim", tanpa janji waktu.
   - (b) Tetap seperti praktik Cekat: penawaran di chat, paling lama 2 jam kerja.
@@ -204,7 +204,7 @@ Urutannya: email, proposal, Zoom, meeting, digest, lalu follow-up AI.
 3. Paket Zoom IJK, siapa admin-nya, dan email host.
 4. Aturan meeting IJK (lihat 3.3).
 5. Opsi Brief Acara. Bila sama dengan Sailendra, tidak perlu kode.
-6. Apakah agen IJK akan menandai booking lunas atau batal di Sarathi. Bila ya, kerjakan PR-13.
+6. Apakah agen IJK akan menandai booking lunas atau batal di Qissah. Bila ya, kerjakan PR-13.
 7. Status verifikasi bisnis Meta IJK.
 8. Dari Anda: logo Qissah (versi putih dan hitam) untuk PR-11. Bila belum ada, kredit cukup berupa teks.
 
@@ -342,7 +342,7 @@ Fields are optional at schema level so the seeded `{}` validates. A resolver ret
 - **`getOrgFeatures(orgId)`**: one select, with a 60 s module `Map` cache (like the WhatsApp credentials cache). An invalid row means OFF. A read error keeps the last cached value (OFF when there is none) and is not cached, so a transient DB error does not silently switch the default org's features off (PR-3 review F1).
 - **`getOrgFeature(orgId, key)`**, and **`listOrgsWithFeature(key)`** (uncached, used by crons).
 - **Transitional resolvers, deleted in PR-12:** `resolveSender`, `resolveZoom` (adds `org_feature_secret`), `resolveMeetings`, `resolveDigest`.
-- **`requireFeature(key)`** goes in `lib/settings/org-context.ts`, next to `requireOrgContext`. It runs `requireOrgContext({strict:true})`, then the flag check, and answers 403 "Fitur ini belum aktif untuk organisasi Anda. Hubungi tim Sarathi."
+- **`requireFeature(key)`** goes in `lib/settings/org-context.ts`, next to `requireOrgContext`. It runs `requireOrgContext({strict:true})`, then the flag check, and answers 403 "Fitur ini belum aktif untuk organisasi Anda. Hubungi tim Qissah."
 - Pages pass booleans as props. No client reads the table, and `CurrentOrgProvider` is unchanged.
 
 ## D. Gate replacement (PR-3)
