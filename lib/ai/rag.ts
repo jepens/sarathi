@@ -19,6 +19,8 @@ import {
 import {
     buildConversationSummaryMessage,
     checkAiLeadStage,
+    cleanTeamQuestion,
+    contextHasNoAnswer,
     PROMPT_SECURITY_RULES,
     sanitizeHistory,
     wrapUntrustedContext,
@@ -37,6 +39,10 @@ export interface RAGResponse {
     // queue) switches ai_enabled off only AFTER this reply is delivered, so a
     // failed send/second call retries normally instead of going silent.
     disableAi?: boolean;
+    // Questions the model passed to the team this turn (ask_team). The caller
+    // notes them in the chat for the operators, also only AFTER this reply is
+    // delivered, so a retried turn does not note them twice.
+    teamQuestions?: string[];
 }
 
 interface Document {
@@ -533,7 +539,8 @@ the customer a payment or booking is confirmed; say the team will check it.
 
 ADVANCED ACTIONS:
 
-${meetingsEnabled ? `• check_meeting_availability — BEFORE proposing or confirming a meeting time,
+${meetingsEnabled ? `• check_meeting_availability — a request for an online meeting, for any day
+  or time, starts here and is never a hand-off. BEFORE proposing or confirming a meeting time,
   call this with the specific datetime to make sure the slot is free (weekdays
   only, 10:00–22:00 WIB, no clash with a 15-minute buffer, max 4/day, max 1
   upcoming meeting per customer). If the result "available" is false, relay the
@@ -567,10 +574,23 @@ ${meetingsEnabled ? `• check_meeting_availability — BEFORE proposing or conf
      the result's "customer_emailed" is true. The tool also emails the admin and
      notifies the sales team on WhatsApp, and sets the lead stage to "scheduled".
 ` : ''}
-• handoff_to_human — call when the customer (1) explicitly asks to talk to
-  someone, (2) is negotiating beyond your authority (heavy discount, custom
-  scope), (3) asks technical questions you cannot answer from the Knowledge
-  Base, or (4) is frustrated. After this tool runs, ${profile.handoffPhone ? `share ${profile.handoffName}'s WhatsApp number ${profile.handoffPhone} in your reply` : `let the customer know ${profile.handoffName} will follow up`} and stop pushing the sale. Automatic replies are switched off
+• ask_team — ONLY for a question about the business whose answer is NOT in
+  the context (Knowledge Base, catalog): a price, service, policy or technical
+  detail that is not there. Look in the context first: when the answer is
+  there, give it and do not call ask_team. What the Knowledge Base says is the
+  team's own answer and needs no confirmation from them. When it is not
+  there: do NOT guess and do NOT hand off. Call ask_team with the question,
+  tell the customer honestly that you do not have that information yet and
+  that the team will answer it in this chat (promise no time), then keep
+  helping: answer what you can and ask your next question. Automatic replies
+  stay on. This holds even if your persona says to connect the customer to
+  someone when you do not know an answer. Small talk and requests that have
+  nothing to do with the business are not passed on.
+
+• handoff_to_human — call ONLY when the customer (1) explicitly asks to talk to
+  a person instead of you, (2) is negotiating beyond your authority (heavy
+  discount, custom scope), or (3) is frustrated. A question you cannot answer
+  is not a reason to hand off (use ask_team)${meetingsEnabled ? ', and neither is a request for an\n  online meeting (use the meeting tools above)' : ''}. After this tool runs, ${profile.handoffPhone ? `share ${profile.handoffName}'s WhatsApp number ${profile.handoffPhone} in your reply` : `let the customer know ${profile.handoffName} will follow up`} and stop pushing the sale. Automatic replies are switched off
   for this chat after a handoff, so make that reply complete.
 
 ${proposalPolicy(features.proposals)}`;
@@ -676,6 +696,7 @@ ${wrapUntrustedContext(contextText)}
             'save_lead_info',
             'update_lead_stage',
             'schedule_meeting',
+            'ask_team',
             'handoff_to_human',
         ]);
         const meetingTools = new Set(['check_meeting_availability', 'schedule_meeting']);
@@ -721,6 +742,8 @@ ${wrapUntrustedContext(contextText)}
         // A successful handoff_to_human this turn → ask the caller to switch the
         // AI off for this chat once the reply is delivered (see RAGResponse).
         let handoffDone = false;
+        // The questions passed to the team this turn (ask_team), each once.
+        const teamQuestions: string[] = [];
         // The result of each call that succeeded this turn, by tool and arguments.
         const succeeded = new Map<string, string>();
 
@@ -864,6 +887,36 @@ ${wrapUntrustedContext(contextText)}
                         }
                         if (toolOk) handoffDone = true;
                     }
+                } else if (functionName === 'ask_team') {
+                    // Nothing is written here: the caller notes the question in
+                    // the chat once the reply is delivered (see RAGResponse).
+                    const question = cleanTeamQuestion(functionArgs.question);
+                    if (!phoneNumber) {
+                        toolResult = JSON.stringify({
+                            ok: false,
+                            error: 'No phone number in this session — cannot pass a question to the team from web chat.',
+                        });
+                        toolOk = false;
+                    } else if (!question) {
+                        toolResult = JSON.stringify({ ok: false, error: 'The question is empty.' });
+                        toolOk = false;
+                    } else if (!contextHasNoAnswer(functionArgs.context_answer)) {
+                        // The model quoted a passage of the context as the answer:
+                        // the customer gets that answer, and the team is not asked.
+                        toolResult = JSON.stringify({
+                            ok: false,
+                            asked_team: false,
+                            error: 'The passage you quoted answers the question, so the team was NOT asked. Give the customer that answer now. Call ask_team again, with context_answer "NONE", only for a part of the question that the context does not cover at all.',
+                        });
+                        toolOk = false;
+                    } else {
+                        if (!teamQuestions.includes(question)) teamQuestions.push(question);
+                        toolResult = JSON.stringify({
+                            ok: true,
+                            ai_auto_reply: 'stays_on',
+                            next: 'The team sees this question in the chat and answers there. Tell the customer, then keep helping.',
+                        });
+                    }
                 } else if (functionName === 'create_order') {
                     // create_order is privileged — phoneNumber MUST come from the
                     // server-side context, never from the model. The executor in
@@ -935,6 +988,7 @@ ${wrapUntrustedContext(contextText)}
             message: finalContent,
             sources: sources,
             ...(handoffDone ? { disableAi: true } : {}),
+            ...(teamQuestions.length > 0 ? { teamQuestions } : {}),
         };
 
     } catch (error) {

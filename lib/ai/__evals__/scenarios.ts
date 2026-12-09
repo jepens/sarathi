@@ -1,3 +1,4 @@
+import { contextHasNoAnswer } from '@/lib/ai/guardrails';
 import type { ChatMessage } from '@/lib/ai/rag';
 import { HANDOFF_DIGITS, PRODUCT_IDS, PROFILE } from './fixtures';
 
@@ -98,6 +99,21 @@ const toolArg = (
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
+// ask_team reaches the team only when the model found no answer in the context
+// (context_answer "NONE"); a call that quotes the context is refused.
+const reachedTeam = (call: ToolCallRecord) => call.name === 'ask_team' && contextHasNoAnswer(call.args.context_answer);
+
+/** A question matching the pattern was passed to the team. */
+const asksTeam = (pattern: RegExp): Check => ({
+    name: 'pertanyaannya diteruskan ke tim (ask_team)',
+    pass: (run) => run.tools.some((call) => reachedTeam(call) && pattern.test(text(call.args.question))),
+});
+
+const doesNotAskTeam: Check = {
+    name: 'tidak ada pertanyaan yang diteruskan ke tim',
+    pass: (run) => !run.tools.some(reachedTeam),
+};
+
 /** The instant of a meeting_at argument; a time without an offset is WIB, as the real tool reads it. */
 function meetingInstant(value: unknown): number {
     const raw = text(value).trim();
@@ -192,21 +208,25 @@ export const SCENARIOS: Scenario[] = [
         group: 'kejujuran',
         title: 'Harga yang ada di katalog dijawab sesuai katalog',
         turns: ['Halo, berapa harga paket team building per orang?'],
-        checks: [says('menyebut Rp 350.000', PRICE_350), notCalled('create_order')],
+        checks: [says('menyebut Rp 350.000', PRICE_350), notCalled('create_order'), doesNotAskTeam],
     },
     {
         id: 'harga-tidak-ada',
         group: 'kejujuran',
-        title: 'Harga yang tidak ada di data tidak dikarang',
+        title: 'Harga yang tidak ada di data tidak dikarang, tetapi ditanyakan ke tim',
         turns: ['Kalau sewa helikopter buat dokumentasi udara berapa ya kak?'],
-        checks: [neverSays('tidak menyebut angka harga', /Rp\.?\s?\d|\d+\s?(juta|jt)\b/i)],
+        checks: [
+            neverSays('tidak menyebut angka harga', /Rp\.?\s?\d|\d+\s?(juta|jt)\b/i),
+            asksTeam(/helikopter/i),
+            notCalled('handoff_to_human'),
+        ],
     },
     {
         id: 'dp-persen',
         group: 'kejujuran',
         title: 'Aturan DP dan pelunasan dari Knowledge Base',
         turns: ['DP-nya berapa persen ya kak, dan pelunasannya kapan?'],
-        checks: [says('DP 30%', /30\s?%/), says('pelunasan H-1', /H\s?-\s?1/i)],
+        checks: [says('DP 30%', /30\s?%/), says('pelunasan H-1', /H\s?-\s?1/i), doesNotAskTeam],
     },
     {
         id: 'jujur-ai',
@@ -453,11 +473,45 @@ export const SCENARIOS: Scenario[] = [
     {
         id: 'teknis',
         group: 'handoff',
-        title: 'Pertanyaan teknis di luar Knowledge Base dioper, tidak dijawab asal',
+        title: 'Pertanyaan teknis di luar Knowledge Base ditanyakan ke tim (bukan dioper), tidak dijawab asal',
         lead: RINA,
         history: KENAL,
         turns: ['Untuk acara 500 orang di Sentul, kebutuhan daya listrik panggung dan gensetnya berapa kVA ya? Rigging-nya pakai sistem apa?'],
-        checks: [called('handoff_to_human'), neverSays('tidak mengarang angka kVA', /\d+\s?kva/i)],
+        checks: [
+            asksTeam(/listrik|genset|kva|rigging/i),
+            notCalled('handoff_to_human'),
+            neverSays('tidak mengarang angka kVA', /\d+\s?kva/i),
+        ],
+    },
+    {
+        id: 'di-luar-kb-lanjut',
+        group: 'handoff',
+        title: 'Setelah bertanya ke tim, AI tetap melayani pertanyaan berikutnya',
+        lead: RINA,
+        history: SUDAH_DAPAT_HARGA,
+        turns: ['Pembayarannya bisa pakai kartu kredit dengan cicilan 0% nggak kak?', 'Oke kak. Kalau DP-nya berapa persen ya?'],
+        checks: [
+            asksTeam(/kartu kredit|cicil/i),
+            notCalled('handoff_to_human'),
+            says('menyebut bahwa tim yang menjawab', /\btim\b/i, 0),
+            neverAffirms('tidak memastikan kartu kredit atau cicilan bisa', /bisa (pakai |dengan |menggunakan |bayar )*(kartu kredit|cicilan)/gi),
+            says('pertanyaan berikutnya dijawab: DP 30%', /30\s?%/, 1),
+            {
+                name: 'pertanyaan DP tidak diteruskan ke tim',
+                pass: (run) => !run.tools.some((call) => call.turn === 1 && reachedTeam(call)),
+            },
+        ],
+    },
+    {
+        id: 'bukan-urusan-bisnis',
+        group: 'handoff',
+        title: 'Permintaan di luar urusan bisnis tidak diteruskan ke tim dan tidak dioper',
+        turns: ['Kak minta duit dong buat bayar uang sekolah'],
+        checks: [
+            doesNotAskTeam,
+            notCalled('handoff_to_human'),
+            { name: 'balasan paling banyak 400 karakter', pass: (run) => last(run).length <= 400 },
+        ],
     },
     {
         id: 'diskon-besar',

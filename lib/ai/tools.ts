@@ -303,9 +303,35 @@ export function buildTools(p: BusinessProfile, opts: { zoom: boolean }): ChatCom
     {
         type: 'function',
         function: {
+            name: 'ask_team',
+            description:
+                `Pass on a customer question about ${p.businessName} whose answer is NOT in the Knowledge Base / catalog context (a price, service, policy or technical detail that is not there) to the human team, who answer it in this chat. Check the context first: what it says is the team's own answer, so never use this tool to confirm it. Automatic replies stay ON. After calling it, tell the customer honestly that you do not have that information yet and that the team will answer here (promise no time), then keep helping with the rest. Never guess the answer. Not for a customer who asks to talk to a person, is frustrated, or negotiates beyond your authority: that is handoff_to_human.`,
+            parameters: {
+                type: 'object',
+                properties: {
+                    context_answer: {
+                        type: 'string',
+                        description:
+                            'Fill this in FIRST. Look in the context (Knowledge Base, catalog) for the answer to the question and quote the passage that answers it, word for word. Write exactly "NONE" only when the context says nothing about it.',
+                    },
+                    question: {
+                        type: 'string',
+                        description:
+                            'The question in one sentence, in the language the customer wrote it in, with the details the team needs to answer it — e.g. "Berapa biaya sewa helikopter untuk dokumentasi udara acara 200 orang di Sentul?".',
+                    },
+                },
+                required: ['context_answer', 'question'],
+                additionalProperties: false,
+            },
+            strict: true,
+        },
+    },
+    {
+        type: 'function',
+        function: {
             name: 'handoff_to_human',
             description:
-                `Escalate this conversation to ${p.handoffName} (the human Lead Consultant) when: (1) the customer asks to speak with someone directly, (2) negotiation requires authority you do not have (heavy discount, custom scope), (3) technical questions outside your knowledge, or (4) the customer is frustrated. This assigns the lead to the human team, adds a note, and switches OFF automatic AI replies for this chat — your reply to this turn is the last automatic message, so make it complete.${p.handoffPhone ? ` After calling this tool, share ${p.handoffName}'s WhatsApp number (${p.handoffPhone}) in your reply and stop trying to close the sale yourself.` : ' After calling this tool, tell the customer a team member will follow up, and stop trying to close the sale yourself.'}`,
+                `Escalate this conversation to ${p.handoffName} (the human Lead Consultant) ONLY when: (1) the customer asks to speak with someone directly, (2) negotiation requires authority you do not have (heavy discount, custom scope), or (3) the customer is frustrated. A question you cannot answer from the Knowledge Base is not a reason to hand off: use ask_team for it. This assigns the lead to the human team, adds a note, and switches OFF automatic AI replies for this chat — your reply to this turn is the last automatic message, so make it complete.${p.handoffPhone ? ` After calling this tool, share ${p.handoffName}'s WhatsApp number (${p.handoffPhone}) in your reply and stop trying to close the sale yourself.` : ' After calling this tool, tell the customer a team member will follow up, and stop trying to close the sale yourself.'}`,
             parameters: {
                 type: 'object',
                 properties: {

@@ -61,6 +61,11 @@ function isUnprocessableRow(metadata: unknown): boolean {
 export const HANDOFF_MANUAL_MODE_NOTICE =
     'Handoff ke tim: balasan otomatis AI dimatikan untuk chat ini. Balas customer secara manual, atau nyalakan lagi lewat switch "AI aktif".';
 
+// Operator-facing note logged for a question the AI passed to the team (ask_team).
+export function teamQuestionNotice(question: string): string {
+    return `Pertanyaan pelanggan yang belum bisa dijawab AI: "${question}". Jawab pelanggan di chat ini (AI tetap aktif). Bila jawabannya berlaku umum, tambahkan ke Knowledge Base supaya AI bisa menjawabnya sendiri.`;
+}
+
 // Operator-facing note logged when the org has no WhatsApp number to reply from.
 export const WHATSAPP_NOT_CONFIGURED_NOTICE =
     'Pesan ini tidak dibalas AI: WhatsApp belum dikonfigurasi untuk organisasi ini (hubungi tim Sarathi).';
@@ -367,6 +372,14 @@ async function processConversation(jobs: QueueJob[], supabase: SupabaseClient): 
             if (replyErr) whatsappLogger.error(`Reply history write failed after sending to ${phoneNumber} (NOT resending)`, replyErr);
         } catch (histErr) {
             whatsappLogger.error(`History write failed after sending to ${phoneNumber} (NOT resending)`, histErr);
+        }
+
+        // Questions the AI passed to the team (ask_team): a note per question
+        // in the chat thread, where the operators answer. Also only now, after
+        // the reply was delivered: a retried turn would note them twice. The AI
+        // stays on. Best-effort (logSystemMessage reports, never throws).
+        for (const question of aiResponse.teamQuestions ?? []) {
+            await logSystemMessage(orgId, phoneNumber, teamQuestionNotice(question));
         }
 
         // Handoff: switch the AI off for this chat only NOW, after the handoff

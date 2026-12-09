@@ -110,6 +110,30 @@ export function appendLabelledNote(
     return kept.join('\n');
 }
 
+// --- Questions for the team ----------------------------------------------------
+
+// Cap on a question the AI passes to the team (ask_team): the operators read it
+// as a note in the chat.
+export const MAX_TEAM_QUESTION_CHARS = 300;
+
+/** The question as one capped line; null when there is nothing to pass on. */
+export function cleanTeamQuestion(question: unknown): string | null {
+    if (typeof question !== 'string') return null;
+    const text = question.replace(/\s+/g, ' ').trim().slice(0, MAX_TEAM_QUESTION_CHARS).trim();
+    return text || null;
+}
+
+/**
+ * ask_team makes the model first quote the passage of the context that answers
+ * the question (context_answer), or write NONE. True when it found none: only
+ * then does the question go to the team. A quoted passage means the answer is
+ * in the Knowledge Base, and the model is told to give it instead.
+ */
+export function contextHasNoAnswer(contextAnswer: unknown): boolean {
+    if (typeof contextAnswer !== 'string') return true;
+    return /^[\s"'.-]*(none|tidak ada|nothing|n\/a)?[\s"'.-]*$/i.test(contextAnswer);
+}
+
 // --- Conversation summary ------------------------------------------------------
 
 /**
