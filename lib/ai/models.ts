@@ -1,6 +1,6 @@
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
 
-// The OpenAI chat models Qissah calls, in one place. OpenAI stops the gpt-4o
+// The OpenAI models Qissah calls, in one place. OpenAI stops the gpt-4o
 // and gpt-4o-mini snapshots on 2027-01-14 (developers.openai.com/api/docs/
 // deprecations), so the names and the request parameters that differ between
 // model generations live here instead of at each call site.
@@ -14,6 +14,13 @@ export const REPLY_MODEL = 'gpt-6-luna';
 
 /** Short internal summaries (older conversation turns, the FNA summary). */
 export const SUMMARY_MODEL = 'gpt-6-luna';
+
+/**
+ * A customer's voice note as text for the team (lib/whatsapp/voice-transcript.ts).
+ * The older transcription models (whisper-1, gpt-4o-transcribe,
+ * gpt-4o-mini-transcribe) are shut down on 2027-02-26.
+ */
+export const TRANSCRIBE_MODEL = 'gpt-transcribe';
 
 // gpt-4o and earlier: no reasoning_effort, and the output cap is `max_tokens`.
 // Only the eval's gpt-4o baseline and a rollback need this; it can go once

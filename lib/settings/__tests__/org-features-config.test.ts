@@ -18,8 +18,8 @@ const invalid = (key: Parameters<typeof featureConfigProblems>[0], config: unkno
     expect(featureConfigProblems(key, config).length).toBeGreaterThan(0);
 
 describe('feature keys', () => {
-    it('match the CHECK constraint of migration 0076', () => {
-        const sql = readFileSync(join(process.cwd(), 'supabase', 'migrations', '0076_org_features.sql'), 'utf8');
+    it('match the CHECK constraint of migration 0077 (the list of 0076 plus voice_notes)', () => {
+        const sql = readFileSync(join(process.cwd(), 'supabase', 'migrations', '0077_org_features_voice_notes.sql'), 'utf8');
         const list = /check \(feature in \(([^)]*)\)\)/.exec(sql)?.[1] ?? '';
         const dbKeys = list.split(',').map((k) => k.trim().replace(/'/g, ''));
         expect([...FEATURE_KEYS].sort()).toEqual(dbKeys.sort());

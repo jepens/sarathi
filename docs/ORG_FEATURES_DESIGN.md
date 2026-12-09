@@ -149,6 +149,14 @@ Urutannya: email, proposal, Zoom, meeting, digest, lalu follow-up AI.
 - Untuk setiap fitur: `--enable` (dry-run, Anda setuju, lalu `--confirm`), kemudian uji asap, baru lanjut ke fitur berikutnya.
 - Untuk mematikan: `--disable`, berlaku paling lama 60 detik.
 
+### 3.9 Transkrip pesan suara (`voice_notes`, ditambahkan 2026-12-09, D52)
+Bukan bagian dari rencana IJK semula. Migrasi 0077 menambah `voice_notes` ke daftar fitur.
+- **Yang terjadi bila aktif:** pesan suara pelanggan (sampai 5 menit dan 2 MB) dikirim ke model transkripsi OpenAI; teksnya muncul di bawah rekaman di halaman Chat, bertanda "Transkrip otomatis (bisa keliru)". Rekaman yang lebih panjang hanya diberi catatan. AI tetap tidak membalas pesan suara dan tidak membaca transkripnya.
+- **Biaya:** US$0,0045 per menit audio, ditanggung platform.
+- **Tim:** fitur ini tidak punya pengaturan. Buat file berisi `{}` di luar repo, lalu `--phase=set --feature=voice_notes --config=<file> --enable` (dry-run, Anda setuju, lalu `--confirm`).
+- **Uji asap:** kirim pesan suara pendek dari HP tim; transkripnya muncul di chat dalam beberapa detik tanpa memuat ulang halaman.
+- **Sebelum menyalakan untuk sebuah tenant:** rekaman suara pelanggannya dikirim ke OpenAI, jadi pastikan tenant itu setuju (draf `docs/legal/`, aktivitas #19 di register).
+
 ## 4. Keputusan Anda
 
 **K1. Cekat (batas Kamis, 3 Des)**
@@ -335,6 +343,7 @@ File `lib/settings/org-features-config.mjs` uses zod (already a dependency) and 
 | zoom | `account_id`, `client_id`, `host_user` (email; `me` rejected), plus the Vault secret | ZOOM_ACCOUNT_ID/_CLIENT_ID/_CLIENT_SECRET/_HOST_USER |
 | digest | `to[]` 1..5, `hour` 0..23 (default 8), `template` (default `followup_digest`), `lang` (default `id`); `to` must not equal the org's display number | FOLLOWUP_DIGEST_TO/_HOUR/_TEMPLATE/_LANG |
 | ai_followups | `steps[1..2]` of `{delay_min 5..1380 (strictly increasing), prompt 1..2000}`, `handoff_after_last` (default false), `send_hours?` `{start, end}` WIB; left out = 8–20 WIB (D45), null = any time | none |
+| voice_notes (0077, D52) | none: the config is always `{}`; the limits (5 minutes, 2 MB) are the same for every org (`lib/whatsapp/voice-transcript.ts`) | none |
 
 Fields are optional at schema level so the seeded `{}` validates. A resolver returns env values only when `orgId === await getDefaultOrgId(svc)`; otherwise it returns null, which means skip or pending-link. `status` reports a non-default org with missing fields as "incomplete".
 

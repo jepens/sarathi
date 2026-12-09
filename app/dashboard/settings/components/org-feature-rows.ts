@@ -36,6 +36,11 @@ const FEATURE_TEXT: Record<OrgFeatureKey, { name: string; description: string }>
         description:
             'Bila lead belum membalas jawaban AI, AI mengirim pesan susulan paling banyak 2 kali, hanya selama jendela 24 jam WhatsApp masih terbuka dan, bila diatur, di dalam jam kirim.',
     },
+    voice_notes: {
+        name: 'Transkrip pesan suara',
+        description:
+            'Pesan suara dari pelanggan (sampai 5 menit) diubah menjadi teks dan tampil di bawah rekamannya di halaman Chat. Transkrip dibuat otomatis dan bisa keliru; AI tidak membalas pesan suara, tim Anda yang membalas.',
+    },
 };
 
 export interface OrgFeatureRow {

@@ -165,7 +165,7 @@ Daftar Sub-pemroses adalah `REGISTER_PEMROSESAN.md` bagian 4a pada tanggal penan
 | Sub-pemroses | Fungsi | Lokasi |
 |---|---|---|
 | Supabase | Database, autentikasi, penyimpanan berkas | Singapura |
-| OpenAI | Model AI dan embedding | Amerika Serikat |
+| OpenAI | Model AI, embedding dan transkripsi pesan suara | Amerika Serikat |
 | Resend | Email | Amerika Serikat (data akun); Jepang (pengiriman, Tokyo) |
 | Cloudflare (Turnstile) | Anti-bot login | Global |
 | Hostinger | Server aplikasi | Indonesia (Jakarta) |
