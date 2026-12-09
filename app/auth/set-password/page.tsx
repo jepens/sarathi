@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation';
-import { AuthShell } from '@/components/auth/auth-shell';
+import { AuthShell, authViewport } from '@/components/auth/auth-shell';
 import { requireUserContext } from '@/lib/settings/org-context';
 import { SetPasswordForm } from './SetPasswordForm';
+
+export const viewport = authViewport;
 
 // Where invite and password-reset links land (/auth/confirm forces it). The
 // link already signed the user in, so only a session is needed — no org

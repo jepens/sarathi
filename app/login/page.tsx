@@ -1,5 +1,7 @@
-import { AuthShell } from '@/components/auth/auth-shell';
+import { AuthShell, authViewport } from '@/components/auth/auth-shell';
 import { LoginForm } from './LoginForm';
+
+export const viewport = authViewport;
 
 export default async function LoginPage({
     searchParams,
@@ -16,7 +18,7 @@ export default async function LoginPage({
         <AuthShell
             eyebrow="Masuk"
             title="Selamat datang kembali"
-            subtitle="Lanjutkan mengelola lead dan acara Anda."
+            subtitle="Lanjutkan mengelola chat dan pesanan Anda."
         >
             <LoginForm initialError={initialError} />
         </AuthShell>

@@ -1,5 +1,7 @@
-import { AuthShell } from '@/components/auth/auth-shell';
+import { AuthShell, authViewport } from '@/components/auth/auth-shell';
 import { ForgotPasswordForm } from './ForgotPasswordForm';
+
+export const viewport = authViewport;
 
 // Public: not under /login*, so the proxy lets a signed-in user use it too
 // (in 3.1 this is also the way to change a password).

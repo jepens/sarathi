@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next'
-import { Bricolage_Grotesque, Plus_Jakarta_Sans } from 'next/font/google'
 import { SITE_NAME } from '@/lib/site/config'
+import { qissahFontVariables } from '@/lib/site/fonts'
 import { SiteHeader } from '@/components/landing/site-header'
 import { Hero } from '@/components/landing/hero'
 import { Audience } from '@/components/landing/audience'
@@ -16,16 +16,6 @@ import { SiteFooter } from '@/components/landing/site-footer'
 // only this page, so its metadata and Open Graph image stay off the app's
 // routes. A server component with no client JavaScript of its own. The layout
 // is adapted from the Launch UI template (MIT, components/landing/launch-ui).
-
-// Judul: Bricolage Grotesque, with the optical-size and width axes so display
-// sizes can be drawn slightly condensed. Isi: Plus Jakarta Sans. Both
-// self-hosted by next/font.
-const display = Bricolage_Grotesque({
-    subsets: ['latin'],
-    axes: ['opsz', 'wdth'],
-    variable: '--font-q-display',
-})
-const body = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-q-body' })
 
 const title = `${SITE_NAME}: asisten AI di WhatsApp untuk usaha jasa`
 const description =
@@ -60,7 +50,7 @@ export const viewport: Viewport = { themeColor: '#0b0e22' }
 
 export default function LandingPage() {
     return (
-        <div className={`q-landing ${display.variable} ${body.variable} min-h-dvh antialiased`}>
+        <div className={`q-landing ${qissahFontVariables} min-h-dvh antialiased`}>
             {/* Dashed guides one gutter outside the content width, as in Launch UI. */}
             <div aria-hidden="true" className="pointer-events-none fixed inset-0 hidden xl:block">
                 <div className="mx-auto h-full w-full max-w-[76rem] border-x border-dashed border-border/10" />

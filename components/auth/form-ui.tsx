@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react';
 
-// Brand-styled field — matches the landing's charcoal/brass system (raised
-// #16161C surface, brass hairline, gold focus) rather than the neutral shadcn
-// theme tokens, so the auth pages read as the same product as the marketing site.
+// Auth field. The colours are theme tokens, which the `.q-landing` scope on the
+// auth shell points at the Qissah palette (raised night-blue surface, turmeric
+// focus). The dark: class repeats the surface because the shared Input sets its
+// own dark-mode background, and these pages look the same in both app themes.
 export const FIELD =
-    'h-11 bg-brand-surface dark:bg-brand-surface border-brand-brass/30 text-brand-bone ' +
-    'placeholder:text-brand-muted/60 focus-visible:border-brand-gold/60 focus-visible:ring-brand-gold/25';
+    'h-11 border-input bg-secondary/60 dark:bg-secondary/60 text-foreground ' +
+    'placeholder:text-muted-foreground/60 focus-visible:border-primary/60 focus-visible:ring-primary/25';
 
 export function FormAlert({
     kind,
@@ -68,7 +69,7 @@ export function PasswordInput({
                 tabIndex={-1}
                 onClick={() => setShow((v) => !v)}
                 aria-label={show ? 'Sembunyikan password' : 'Tampilkan password'}
-                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-brand-muted transition-colors hover:text-brand-bone"
+                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
             >
                 {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
@@ -76,7 +77,10 @@ export function PasswordInput({
     );
 }
 
-// Shared gold CTA — the one bold action on each auth page.
+// The one bold action on each auth page, drawn like the landing page's button
+// (components/landing/wa-button.tsx): turmeric, slightly darker at the foot.
+// The transparent classes drop the shared Button's flat fill and its hover fill
+// so the gradient shows.
 export const CTA =
-    'h-11 w-full bg-brand-gold font-semibold text-brand-ink hover:bg-brand-gold/90 ' +
-    'focus-visible:ring-brand-gold/70 disabled:opacity-50';
+    'h-11 w-full rounded-lg bg-transparent bg-linear-to-b from-primary to-primary/75 text-base font-semibold ' +
+    'text-primary-foreground shadow-sm hover:bg-transparent hover:opacity-90 disabled:opacity-50';
