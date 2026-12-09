@@ -528,9 +528,9 @@ line to `production.txt`.
   permanent ones, or *pending* lines of a migration not yet applied to
   production (see above). Entries that no longer differ fail as stale. It
   currently holds no pending block: the replay matches production exactly
-  (re-checked 2026-11-30 after applying the expand 0076: the quick drift
+  (re-checked 2026-12-09 after applying the expand 0077: the quick drift
   query on production gives 839 lines, md5
-  `442c6b54b4d7c2c726c56557f16f6bf6`, the same as production.txt).
+  `767a94e2b0910a54069e21a82f93033e`, the same as production.txt).
 - Not fingerprinted: sequence privileges, column-level privileges, MAINTAIN,
   foreign-table privileges and default privileges (`pg_default_acl`); the
   `relpriv` lines cover only `arwdDxt` on tables and views. Whenever
