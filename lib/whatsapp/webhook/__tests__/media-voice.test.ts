@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/whatsapp/client', () => ({ downloadWhatsAppMedia: vi.fn() }));
 vi.mock('@/lib/whatsapp/voice-transcript', () => ({ voiceTranscriptMetadata: vi.fn() }));
+vi.mock('@/lib/whatsapp/photo-reading', () => ({ photoReadingMetadata: vi.fn(async () => null) }));
 vi.mock('@/lib/notifications/web-push', () => ({ sendPushToOrg: vi.fn(async () => {}) }));
 vi.mock('@/lib/whatsapp/history', () => ({ logSystemMessage: vi.fn(async () => ({ status: 'stored' })) }));
 vi.mock('@/lib/utils/logger', async (importOriginal) => ({

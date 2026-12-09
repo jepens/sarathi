@@ -63,7 +63,7 @@ describe('parseArgs', () => {
     it('checks the set arguments', () => {
         const set = (...a: string[]) => parseArgs([...BASE, '--phase=set', ...a]).errors;
         expect(set('--feature=portal', '--enable')).toContain(
-            '--feature must be one of email, proposals, zoom, meetings, digest, ai_followups, voice_notes'
+            '--feature must be one of email, proposals, zoom, meetings, digest, ai_followups, voice_notes, photo_reading'
         );
         expect(set('--feature=zoom', '--enable', '--disable')).toContain('--enable and --disable cannot be combined');
         expect(set('--feature=zoom')).toContain('--phase=set needs --config=<file>, --enable, --disable or --note');
@@ -171,6 +171,7 @@ describe('status', () => {
         expect(featureLine('ai_followups', row('ai_followups'), true)).toContain('incomplete, missing steps');
         // voice_notes is a switch without a setting: its empty config is complete.
         expect(featureLine('voice_notes', row('voice_notes', { enabled: true }), false)).toContain('voice_notes  ON   complete');
+        expect(featureLine('photo_reading', row('photo_reading'), false)).toContain('photo_reading off  complete');
         expect(featureLine('proposals', row('proposals', { note: 'seed 0076 (D40)' }), true)).toContain('note "seed 0076 (D40)"');
     });
 
@@ -178,7 +179,7 @@ describe('status', () => {
         const lines = orgStatusLines({ id: DEFAULT_ORG, name: 'Sailendra' }, [row('proposals', { enabled: true })], true);
         expect(lines[0]).toBe(`org ${DEFAULT_ORG} "Sailendra" (default org)`);
         expect(lines.slice(1).map((l) => l.trim().split(/\s+/)[0])).toEqual([
-            'email', 'proposals', 'zoom', 'meetings', 'digest', 'ai_followups', 'voice_notes',
+            'email', 'proposals', 'zoom', 'meetings', 'digest', 'ai_followups', 'voice_notes', 'photo_reading',
         ]);
         expect(lines[2]).toContain('proposals    ON   complete');
     });

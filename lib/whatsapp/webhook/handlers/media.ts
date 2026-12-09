@@ -7,6 +7,7 @@ import { sendPushToOrg } from '@/lib/notifications/web-push';
 import { firstOtherNumberNote, otherNumberMetadata, otherNumberNotice, type OtherNumber } from '@/lib/whatsapp/other-number';
 import { CHAT_MEDIA_BUCKET, CHAT_MEDIA_MAX_BYTES, safePhoneSegment, storageContentType } from '@/lib/storage/chat-media';
 import { voiceTranscriptMetadata } from '@/lib/whatsapp/voice-transcript';
+import { photoReadingMetadata } from '@/lib/whatsapp/photo-reading';
 import { resolveContactKey } from '@/lib/whatsapp/webhook/contact';
 import { MalformedPayloadError } from '@/lib/whatsapp/webhook/errors';
 import { isRecord, sanitizeForPg } from '@/lib/whatsapp/webhook/payload';
@@ -15,7 +16,7 @@ import type { ItemResult } from '@/lib/whatsapp/webhook/outcome';
 import type { MessageContext } from '@/lib/whatsapp/webhook/types';
 
 // A photo, document, voice note, video or sticker from the customer: stored for
-// the admin, without the AI.
+// the admin. The AI does not answer it.
 
 export type InboundMediaKind = 'image' | 'document' | 'audio' | 'video';
 
@@ -67,11 +68,13 @@ interface InboundMediaParams {
 }
 
 // Store a customer-sent photo / document / voice note / video and notify the
-// admin. The AI is intentionally NOT invoked (it can't interpret media) — the
-// admin handles these in manual mode. Runs fire-and-forget from the webhook so
+// admin. The AI is intentionally NOT invoked to answer: the admin handles
+// media in manual mode (owner decisions D52 and D53 for voice notes and
+// photos). Runs fire-and-forget from the webhook so
 // Meta still gets its fast 200; large downloads must not block the response.
 // A voice note of an org with the voice_notes feature also gets a transcript
-// for the team, after everything else.
+// for the team, and a photo of an org with the photo_reading feature a note
+// about what it shows, after everything else.
 export async function handleInboundMedia(params: InboundMediaParams): Promise<void> {
     const { supabase, orgId, creds, contactKey, bsuid, waId, inboundWamid, replyToWamid, kind, mediaId, caption, filename, isVoice, other } = params;
     const captionText = caption?.trim() ? caption.trim() : '';
@@ -198,19 +201,20 @@ export async function handleInboundMedia(params: InboundMediaParams): Promise<vo
             }
         }
 
-        // Voice note → text for the team (lib/whatsapp/voice-transcript.ts).
-        // Last, and on the stored row: a slow or failed transcription neither
-        // delays nor loses the message. The row's update reaches the open chat
+        // Voice note → text for the team (lib/whatsapp/voice-transcript.ts);
+        // photo → a note about what it shows (lib/whatsapp/photo-reading.ts).
+        // Last, and on the stored row: a slow or failed call neither delays
+        // nor loses the message. The row's update reaches the open chat
         // through the org Realtime bus, like a delivery status.
-        if (isVoice && inboundWamid) {
-            const transcript = await voiceTranscriptMetadata(orgId, media);
-            if (transcript) {
-                const { error: transcriptErr } = await supabase
+        if (inboundWamid && (isVoice || kind === 'image')) {
+            const text = isVoice ? await voiceTranscriptMetadata(orgId, media) : await photoReadingMetadata(orgId, media);
+            if (text) {
+                const { error: textErr } = await supabase
                     .from('whatsapp_messages')
-                    .update({ metadata: { ...(other ? otherNumberMetadata(other) : {}), ...transcript } })
+                    .update({ metadata: { ...(other ? otherNumberMetadata(other) : {}), ...text } })
                     .eq('org_id', orgId)
                     .eq('wa_message_id', inboundWamid);
-                if (transcriptErr) whatsappLogger.error('Voice note transcript not saved', transcriptErr);
+                if (textErr) whatsappLogger.error(`${isVoice ? 'Voice note transcript' : 'Photo reading'} not saved`, textErr);
             }
         }
     } catch (err) {
@@ -222,7 +226,7 @@ export async function handleMediaMessage(ctx: MessageContext): Promise<ItemResul
     const { supabase, waCtx, message, type, identity, storeOnly } = ctx;
 
     // ===== Inbound media (customer sent a photo / document / voice note / video) =====
-    // The AI can't "see" media, so it stays silent (manual mode): we
+    // The AI does not answer media, so it stays silent (manual mode): we
     // download the file, store it in chat-media, insert a role:'user'
     // row, and notify the admin. A sticker is a webp image → stored as
     // 'image'. Fire-and-forget so Meta gets its fast 200; media

@@ -41,6 +41,11 @@ const FEATURE_TEXT: Record<OrgFeatureKey, { name: string; description: string }>
         description:
             'Pesan suara dari pelanggan (sampai 5 menit) diubah menjadi teks dan tampil di bawah rekamannya di halaman Chat. Transkrip dibuat otomatis dan bisa keliru; AI tidak membalas pesan suara, tim Anda yang membalas.',
     },
+    photo_reading: {
+        name: 'Bacaan foto',
+        description:
+            'Foto dari pelanggan diberi catatan singkat tentang isinya (misalnya rincian bukti transfer) dan tampil di bawah fotonya di halaman Chat. Catatan dibuat otomatis dan bisa keliru: bukti transfer tetap dicek di mutasi rekening. AI tidak membalas foto, tim Anda yang membalas.',
+    },
 };
 
 export interface OrgFeatureRow {

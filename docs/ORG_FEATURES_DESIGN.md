@@ -157,6 +157,14 @@ Bukan bagian dari rencana IJK semula. Migrasi 0077 menambah `voice_notes` ke daf
 - **Uji asap:** kirim pesan suara pendek dari HP tim; transkripnya muncul di chat dalam beberapa detik tanpa memuat ulang halaman.
 - **Sebelum menyalakan untuk sebuah tenant:** rekaman suara pelanggannya dikirim ke OpenAI, jadi pastikan tenant itu setuju (draf `docs/legal/`, aktivitas #19 di register).
 
+### 3.10 Bacaan foto (`photo_reading`, ditambahkan 2026-12-09, D53)
+Bukan bagian dari rencana IJK semula. Migrasi 0078 menambah `photo_reading` ke daftar fitur.
+- **Yang terjadi bila aktif:** foto pelanggan (JPEG atau PNG, sampai 5 MB) dikirim ke model `gpt-6-luna` di OpenAI; catatan singkat tentang isinya muncul di bawah foto di halaman Chat, bertanda "Bacaan otomatis (bisa keliru)". Untuk bukti transfer catatan memuat nama bank atau dompet digital, jumlah, waktu, nama pengirim dan penerima, status dan nomor referensi, dan ditutup dengan pengingat untuk mengecek mutasi rekening. Kartu identitas hanya disebut jenisnya. Stiker, video dan dokumen tidak dibaca. AI tetap tidak membalas foto, termasuk bukti transfer, dan tidak membaca catatannya.
+- **Biaya:** pada uji 2026-12-09, 2.000 sampai 3.300 token masukan per foto, yaitu sekitar US$0,0002 sampai US$0,0004 per foto, ditanggung platform.
+- **Tim:** fitur ini tidak punya pengaturan. Buat file berisi `{}` di luar repo, lalu `--phase=set --feature=photo_reading --config=<file> --enable` (dry-run, Anda setuju, lalu `--confirm`).
+- **Uji asap:** kirim satu foto dari HP tim; catatannya muncul di bawah foto dalam beberapa detik tanpa memuat ulang halaman.
+- **Sebelum menyalakan untuk sebuah tenant:** foto pelanggannya, termasuk bukti transfer dan kartu identitas bila dikirim, diteruskan ke OpenAI, jadi pastikan tenant itu setuju (draf `docs/legal/`, aktivitas #20 di register).
+
 ## 4. Keputusan Anda
 
 **K1. Cekat (batas Kamis, 3 Des)**
@@ -344,6 +352,7 @@ File `lib/settings/org-features-config.mjs` uses zod (already a dependency) and 
 | digest | `to[]` 1..5, `hour` 0..23 (default 8), `template` (default `followup_digest`), `lang` (default `id`); `to` must not equal the org's display number | FOLLOWUP_DIGEST_TO/_HOUR/_TEMPLATE/_LANG |
 | ai_followups | `steps[1..2]` of `{delay_min 5..1380 (strictly increasing), prompt 1..2000}`, `handoff_after_last` (default false), `send_hours?` `{start, end}` WIB; left out = 8–20 WIB (D45), null = any time | none |
 | voice_notes (0077, D52) | none: the config is always `{}`; the limits (5 minutes, 2 MB) are the same for every org (`lib/whatsapp/voice-transcript.ts`) | none |
+| photo_reading (0078, D53) | none: the config is always `{}`; the limits (JPEG or PNG, 5 MB) are the same for every org (`lib/whatsapp/photo-reading.ts`) | none |
 
 Fields are optional at schema level so the seeded `{}` validates. A resolver returns env values only when `orgId === await getDefaultOrgId(svc)`; otherwise it returns null, which means skip or pending-link. `status` reports a non-default org with missing fields as "incomplete".
 

@@ -5,9 +5,10 @@
 -- three service-role functions: the Zoom secret is stored encrypted in Vault
 -- and rotated in place, returned only while the feature is enabled, and
 -- offboarding leaves no row or Vault secret behind. 0077 adds voice_notes to
--- the accepted features (owner decision D52). Fake secrets only.
+-- the accepted features (owner decision D52) and 0078 photo_reading (D53).
+-- Fake secrets only.
 begin;
-select plan(45);
+select plan(46);
 
 select tests.create_two_orgs();
 
@@ -115,6 +116,10 @@ select lives_ok(
     $$ insert into public.org_features (org_id, feature) values (tests.org_a(), 'voice_notes') $$,
     'voice_notes is an accepted feature (0077)');
 delete from public.org_features where org_id = tests.org_a() and feature = 'voice_notes';
+select lives_ok(
+    $$ insert into public.org_features (org_id, feature) values (tests.org_a(), 'photo_reading') $$,
+    'photo_reading is an accepted feature (0078)');
+delete from public.org_features where org_id = tests.org_a() and feature = 'photo_reading';
 select throws_ok(
     $$ insert into public.org_features (org_id, feature, config) values (tests.org_a(), 'email', '[]') $$,
     '23514', null,
