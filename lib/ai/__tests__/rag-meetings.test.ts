@@ -245,7 +245,8 @@ describe('the proposal promise follows the proposals feature (D40, K4)', () => {
 You do NOT have a tool to send proposals. Proposals are reviewed and sent by
 the human admin team from the dashboard — never autonomously by you. When a
 customer asks for or would benefit from a formal proposal:
-  1. Make sure their email is captured via save_lead_info (ask if needed).
+  1. Make sure their email is captured via save_lead_info. When you do not
+     have it yet, ask for it in this same reply, before any other question.
   2. Make sure event details (interest, peserta, lokasi, tanggal) are captured.
   3. Tell the customer: "Siap kak, proposal akan kami siapkan dan kirimkan ke
      email kakak dalam 24 jam ya. Tim kami review dulu biar penawarannya pas
