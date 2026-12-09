@@ -6,6 +6,7 @@ import { logSystemMessage } from '@/lib/whatsapp/history';
 import { sendPushToOrg } from '@/lib/notifications/web-push';
 import { firstOtherNumberNote, otherNumberMetadata, otherNumberNotice, type OtherNumber } from '@/lib/whatsapp/other-number';
 import { CHAT_MEDIA_BUCKET, CHAT_MEDIA_MAX_BYTES, safePhoneSegment, storageContentType } from '@/lib/storage/chat-media';
+import { voiceTranscriptMetadata } from '@/lib/whatsapp/voice-transcript';
 import { resolveContactKey } from '@/lib/whatsapp/webhook/contact';
 import { MalformedPayloadError } from '@/lib/whatsapp/webhook/errors';
 import { isRecord, sanitizeForPg } from '@/lib/whatsapp/webhook/payload';
@@ -69,6 +70,8 @@ interface InboundMediaParams {
 // admin. The AI is intentionally NOT invoked (it can't interpret media) — the
 // admin handles these in manual mode. Runs fire-and-forget from the webhook so
 // Meta still gets its fast 200; large downloads must not block the response.
+// A voice note of an org with the voice_notes feature also gets a transcript
+// for the team, after everything else.
 export async function handleInboundMedia(params: InboundMediaParams): Promise<void> {
     const { supabase, orgId, creds, contactKey, bsuid, waId, inboundWamid, replyToWamid, kind, mediaId, caption, filename, isVoice, other } = params;
     const captionText = caption?.trim() ? caption.trim() : '';
@@ -192,6 +195,22 @@ export async function handleInboundMedia(params: InboundMediaParams): Promise<vo
                 });
             } catch (pushErr) {
                 whatsappLogger.error('Web push fan-out failed (inbound media)', pushErr);
+            }
+        }
+
+        // Voice note → text for the team (lib/whatsapp/voice-transcript.ts).
+        // Last, and on the stored row: a slow or failed transcription neither
+        // delays nor loses the message. The row's update reaches the open chat
+        // through the org Realtime bus, like a delivery status.
+        if (isVoice && inboundWamid) {
+            const transcript = await voiceTranscriptMetadata(orgId, media);
+            if (transcript) {
+                const { error: transcriptErr } = await supabase
+                    .from('whatsapp_messages')
+                    .update({ metadata: { ...(other ? otherNumberMetadata(other) : {}), ...transcript } })
+                    .eq('org_id', orgId)
+                    .eq('wa_message_id', inboundWamid);
+                if (transcriptErr) whatsappLogger.error('Voice note transcript not saved', transcriptErr);
             }
         }
     } catch (err) {

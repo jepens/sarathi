@@ -108,6 +108,8 @@ interface Message {
     media_filename?: string | null;
     wa_message_id?: string | null;
     reply_to_wamid?: string | null;
+    // A voice note's transcript (lib/whatsapp/voice-transcript.ts), among other keys.
+    metadata?: { transcript?: unknown; transcript_skipped?: unknown } | null;
 }
 
 // Merge rows read by id into the open thread: replace the known ids, add the
@@ -1063,6 +1065,21 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                                                     </span>
                                                 </div>
                                             ))}
+                                        {msg.media_type === 'audio' &&
+                                            typeof msg.metadata?.transcript === 'string' &&
+                                            msg.metadata.transcript !== '' && (
+                                                <div className="mb-1">
+                                                    <span className="block text-[11px] text-[var(--wa-text-muted)]">
+                                                        Transkrip otomatis (bisa keliru)
+                                                    </span>
+                                                    <p className="leading-relaxed whitespace-pre-wrap">{msg.metadata.transcript}</p>
+                                                </div>
+                                            )}
+                                        {msg.media_type === 'audio' && msg.metadata?.transcript_skipped === 'too_long' && (
+                                            <span className="mb-1 block text-[11px] text-[var(--wa-text-muted)]">
+                                                Tidak ditranskripsi: lebih dari 5 menit
+                                            </span>
+                                        )}
                                         {msg.media_type === 'video' &&
                                             (msg.media_url ? (
                                                 <ChatMediaPlayer

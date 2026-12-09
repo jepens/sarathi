@@ -43,7 +43,8 @@ token live in Supabase Vault, served by the `wa_*` RPCs; catalog and RPCs in
 payload can hold a Flow's answers; catalog, both orgs' members and anon
 pinned in `220_wa_inbound_ingest.test.sql`), `org_features` (0076: per-org
 feature switches and config, the Zoom secret in Vault, served by the
-`org_feature*` RPCs; `240_org_features.test.sql`). `message_queue` and
+`org_feature*` RPCs; 0077 adds the feature `voice_notes`;
+`240_org_features.test.sql`). `message_queue` and
 `rate_limits` carry the same deny policy but still grant `authenticated` its
 table privileges (RLS refuses every row, `010`).
 

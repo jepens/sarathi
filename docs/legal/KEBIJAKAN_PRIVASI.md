@@ -28,9 +28,10 @@ Bila Anda chat dengan usaha yang memakai Qissah, usaha itu menentukan bagaimana 
 - menerima, menyimpan dan menampilkan percakapan kepada tim usaha;
 - membalas pesan Anda dengan **asisten AI**. Asisten ini diatur untuk mengaku sebagai asisten virtual bila Anda bertanya langsung, dan tim usaha dapat mengambil alih percakapan;
 - mencatat kebutuhan Anda (misalnya nama, email, perusahaan, rincian acara, anggaran) serta pesanan dan jadwal meeting;
-- bila diaktifkan usaha itu: mengirim proposal atau undangan meeting lewat email dan mengirim pesan susulan.
+- bila diaktifkan usaha itu: mengirim proposal atau undangan meeting lewat email dan mengirim pesan susulan;
+- bila diaktifkan usaha itu: mengubah pesan suara Anda (sampai 5 menit) menjadi teks dengan layanan transkripsi AI, supaya tim usaha dapat membacanya.
 
-Nomor WhatsApp Anda tidak dikirim ke model AI sebagai data tersendiri; nomor yang Anda tulis atau bagikan di chat dapat ikut terkirim sebagai bagian dari isi percakapan. Gambar dan rekaman suara tidak diproses AI.
+Nomor WhatsApp Anda tidak dikirim ke model AI sebagai data tersendiri; nomor yang Anda tulis atau bagikan di chat dapat ikut terkirim sebagai bagian dari isi percakapan. Gambar tidak diproses AI. Rekaman suara hanya diproses untuk transkripsi di atas: asisten AI tidak membalas pesan suara dan tidak membaca transkripnya.
 
 Untuk meminta akses, perbaikan atau penghapusan data percakapan, hubungi usaha yang Anda ajak chat. Bila Anda menghubungi kami, kami akan meneruskan permintaan Anda kepada usaha tersebut.
 
@@ -41,7 +42,7 @@ Kami tidak menjual data pribadi. Kami memakai penyedia layanan berikut:
 | Penyedia | Fungsi | Lokasi |
 |---|---|---|
 | Supabase | Database, autentikasi, penyimpanan berkas | Singapura |
-| OpenAI | Model AI untuk balasan dan pencarian | Amerika Serikat |
+| OpenAI | Model AI untuk balasan, pencarian dan transkripsi pesan suara | Amerika Serikat |
 | Resend | Pengiriman email | Amerika Serikat, Jepang |
 | Cloudflare | Perlindungan anti-bot di halaman login | Global |
 | Hostinger | Server aplikasi | Indonesia (Jakarta) |
