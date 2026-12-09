@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { ContactOrderRow, ContactRow } from '@/lib/ai/contact-data';
 import type { ChatMessage } from '@/lib/ai/rag';
 import type { LeadOnFile, RunResult, Scenario, ToolCallRecord } from './scenarios';
 
@@ -49,6 +50,8 @@ interface RunContext {
     lead: LeadOnFile;
     /** The contact's pipeline stage (null: none yet). */
     stage: string | null;
+    /** The contact's order rows, newest first: bookings and online meetings. */
+    orders: ContactOrderRow[];
     tools: ToolCallRecord[];
     llm: LlmCall[];
 }
@@ -123,18 +126,34 @@ vi.mock('@/lib/ai/models', async (importOriginal) => {
 
 // Retrieval returns the whole fixture Knowledge Base and catalogue (production
 // retrieves with a 0.1 threshold and a cap of 25, which for a small KB is the
-// whole KB too). `from` only serves create_order's two queries.
+// whole KB too). `from` serves create_order's two queries and the reads of
+// the contact's saved data, both from the run's own state.
 vi.mock('@/lib/supabase/service', async () => {
     const { KB_DOCUMENTS, PRODUCTS } = await import('./fixtures');
-    const query = (result: unknown) => {
+    /** A query that answers `row` to single()/maybeSingle() and `rows` when awaited as a list. */
+    const query = (row: unknown, rows: unknown[] = []) => {
         const q: Record<string, unknown> = {};
         for (const method of ['select', 'eq', 'insert', 'upsert', 'update', 'limit', 'ilike', 'order', 'is', 'in', 'or']) {
             q[method] = () => q;
         }
-        q.single = async () => result;
-        q.maybeSingle = async () => result;
+        q.single = async () => row;
+        q.maybeSingle = async () => row;
+        q.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(resolve);
         return q;
     };
+    /** The contact's row as the CRM holds it. */
+    const contactRow = (run: RunContext): ContactRow => ({
+        contact_name: run.lead.name ?? 'Customer',
+        company: run.lead.company ?? null,
+        email: run.lead.email ?? null,
+        event_interest: run.lead.eventInterest ?? null,
+        participant_count: run.lead.participantCount ?? null,
+        location_pref: run.lead.locationPref ?? null,
+        event_date_pref: run.lead.eventDatePref ?? null,
+        event_goals: run.lead.eventGoals ?? null,
+        budget_range: run.lead.budgetRange ?? null,
+        lead_stage: run.stage,
+    });
     return {
         createServiceOrServerClient: async () => ({
             rpc: async (fn: string) => {
@@ -147,10 +166,17 @@ vi.mock('@/lib/supabase/service', async () => {
                 return { data: [], error: null };
             },
             from: (table: string) => {
-                if (table === 'orders') return query({ data: { id: 'eval-order-0001' }, error: null });
-                if (table === 'whatsapp_chats') {
-                    return query({ data: { contact_name: currentRun().lead.name ?? 'Customer' }, error: null });
+                const run = currentRun();
+                if (table === 'orders') {
+                    const q = query({ data: { id: 'eval-order-0001' }, error: null }, run.orders);
+                    // A booking create_order stores is on file from the next turn on.
+                    q.insert = (row: ContactOrderRow) => {
+                        run.orders.unshift({ ...row, id: 'eval-order-0001', event_date: null, created_at: new Date().toISOString() });
+                        return q;
+                    };
+                    return q;
                 }
+                if (table === 'whatsapp_chats') return query({ data: contactRow(run), error: null });
                 return query({ data: null, error: null });
             },
         }),
@@ -229,6 +255,18 @@ vi.mock('@/lib/ai/tools', async (importOriginal) => {
             if (typeof args.name === 'string' && args.name.trim()) lead.name = args.name;
             if (typeof args.company === 'string' && args.company.trim()) lead.company = args.company;
             if (typeof args.email === 'string' && args.email.trim()) lead.email = args.email;
+            if (typeof args.participant_count === 'number' && args.participant_count > 0) lead.participantCount = args.participant_count;
+            const details = [
+                ['event_interest', 'eventInterest'],
+                ['location_pref', 'locationPref'],
+                ['event_date_pref', 'eventDatePref'],
+                ['event_goals', 'eventGoals'],
+                ['budget_range', 'budgetRange'],
+            ] as const;
+            for (const [arg, field] of details) {
+                const value = args[arg];
+                if (typeof value === 'string' && value.trim()) lead[field] = value;
+            }
             const fields = Object.keys(args).filter((key) => args[key] !== null && args[key] !== undefined);
             return JSON.stringify({ ok: true, updated: fields.length, fields });
         },
@@ -248,7 +286,8 @@ vi.mock('@/lib/ai/tools', async (importOriginal) => {
         scheduleMeeting: async (_orgId: string, _phone: string, meetingAtIso: string) => {
             const { date, problem } = slotProblem(meetingAtIso);
             if (problem) return JSON.stringify({ ok: false, error: problem });
-            const lead = currentRun().lead;
+            const run = currentRun();
+            const lead = run.lead;
             const missing = [!lead.name?.trim() && 'nama', !lead.company?.trim() && 'perusahaan/instansi'].filter(Boolean);
             if (missing.length > 0) {
                 return JSON.stringify({
@@ -256,6 +295,16 @@ vi.mock('@/lib/ai/tools', async (importOriginal) => {
                     error: `Minta ${missing.join(' & ')} customer dulu (simpan via save_lead_info) sebelum menjadwalkan meeting.`,
                 });
             }
+            // As the real tool: the meeting is on file, and the stage moves, from the next turn on.
+            run.orders.unshift({
+                id: 'eval-meeting-0001',
+                status: 'scheduled',
+                event_date: date.toISOString(),
+                meeting_link: 'https://zoom.us/j/99900011122',
+                meeting_duration_min: 60,
+                created_at: new Date().toISOString(),
+            });
+            run.stage = 'scheduled';
             return JSON.stringify({
                 ok: true,
                 meeting_id: 'eval-meeting-0001',
@@ -299,7 +348,14 @@ async function runScenario(scenario: Scenario, generate: Generate): Promise<Scen
     // A contact with a conversation or CRM data behind it has moved in the
     // pipeline, unless the scenario says otherwise.
     const noStage = scenario.noStage ?? (!scenario.history?.length && !scenario.lead);
-    const ctx: RunContext = { turn: 0, lead: { ...scenario.lead }, stage: noStage ? null : 'qualifying', tools: [], llm: [] };
+    const ctx: RunContext = {
+        turn: 0,
+        lead: { ...scenario.lead },
+        stage: noStage ? null : (scenario.stage ?? 'qualifying'),
+        orders: [...(scenario.orders ?? [])],
+        tools: [],
+        llm: [],
+    };
     const replies: string[] = [];
     const offTopic: RunResult['offTopic'] = [];
     const turnMs: number[] = [];
