@@ -135,7 +135,7 @@ export async function processAppWebhook(request: Request, key: string): Promise<
             whatsappLogger.error(`Webhook cannot route: app ${app.appId} has no number`);
             await recordOpsEvent(supabase, 'webhook_unconfigured', {
                 orgId: app.orgId,
-                detail: 'aplikasi tanpa nomor di Sarathi; webhook menjawab 503, Meta mengirim ulang',
+                detail: 'aplikasi tanpa nomor di Qissah; webhook menjawab 503, Meta mengirim ulang',
             });
             return new NextResponse('Service Unavailable', { status: 503 });
         }

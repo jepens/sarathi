@@ -179,7 +179,7 @@ export function SendTemplateDialog({
         toast.promise(promise, {
             loading: 'Mengirim template…',
             success: 'Pesan template terkirim',
-            error: 'Gagal mengirim pesan template. Coba lagi; kalau tetap gagal, hubungi tim Sarathi.',
+            error: 'Gagal mengirim pesan template. Coba lagi; kalau tetap gagal, hubungi tim Qissah.',
         });
         try {
             await promise;
@@ -216,7 +216,7 @@ export function SendTemplateDialog({
                             <div>
                                 <div className="font-medium">Gagal memuat template</div>
                                 <div className="mt-1 text-xs opacity-80">
-                                    Coba lagi; kalau tetap gagal, hubungi tim Sarathi.
+                                    Coba lagi; kalau tetap gagal, hubungi tim Qissah.
                                 </div>
                             </div>
                         </div>
@@ -232,7 +232,7 @@ export function SendTemplateDialog({
                         >
                             Meta Business Manager
                         </a>{' '}
-                        dan tunggu persetujuannya, atau minta bantuan tim Sarathi.
+                        dan tunggu persetujuannya, atau minta bantuan tim Qissah.
                     </div>
                 ) : (
                     <div className="space-y-4">

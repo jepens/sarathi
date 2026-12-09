@@ -5,7 +5,7 @@
 // without the Brief Acara handling of flow-response.ts; a contact card, as
 // "name: phones" lines, without taking verified_phone from it; and any other
 // message type (a template's quick-reply button, a list or button choice, a
-// location, a reaction, a type Sarathi does not show) as one line.
+// location, a reaction, a type Qissah does not show) as one line.
 
 const MAX_LINES = 12;
 const MAX_VALUE = 200;
@@ -104,7 +104,7 @@ export function otherMessageSummary(message: unknown): string {
             const interactive = record(m.interactive);
             const reply = interactive.button_reply ?? interactive.list_reply;
             if (reply === undefined || reply === null) {
-                return `Pesan interaktif "${cut(oneLine(text(interactive.type) || 'tidak dikenal'))}" (isinya tidak ditampilkan di Sarathi)`;
+                return `Pesan interaktif "${cut(oneLine(text(interactive.type) || 'tidak dikenal'))}" (isinya tidak ditampilkan di Qissah)`;
             }
             return `🔘 Pilihan: ${cut(oneLine(text(record(reply).title) || text(record(reply).id) || '-'))}`;
         }
@@ -117,7 +117,7 @@ export function otherMessageSummary(message: unknown): string {
         case 'reaction':
             return `Reaksi: ${cut(oneLine(text(record(m.reaction).emoji) || '(dihapus)'))}`;
         default:
-            return `Pesan jenis "${cut(oneLine(type))}" (isinya tidak ditampilkan di Sarathi)`;
+            return `Pesan jenis "${cut(oneLine(type))}" (isinya tidak ditampilkan di Qissah)`;
     }
 }
 

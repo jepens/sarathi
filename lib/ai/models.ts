@@ -1,6 +1,6 @@
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
 
-// The OpenAI chat models Sarathi calls, in one place. OpenAI stops the gpt-4o
+// The OpenAI chat models Qissah calls, in one place. OpenAI stops the gpt-4o
 // and gpt-4o-mini snapshots on 2027-01-14 (developers.openai.com/api/docs/
 // deprecations), so the names and the request parameters that differ between
 // model generations live here instead of at each call site.

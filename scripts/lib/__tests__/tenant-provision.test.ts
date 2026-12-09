@@ -151,7 +151,7 @@ describe('planOnboarding', () => {
             'create auth user (unconfirmed, no password, no email sent)',
             'add membership: owner of this org',
             'check: the user has exactly 1 membership, the org exactly 1 member',
-            'Supabase Auth sends the "Undangan ke Sarathi" email',
+            'Supabase Auth sends the "Undangan ke Qissah" email',
         ]);
     });
 

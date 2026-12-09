@@ -162,7 +162,7 @@ export function LabelsEditor() {
                     Kelompokkan chat dengan label berwarna (mis. <em>VIP</em>,{' '}
                     <em>Menunggu Pembayaran</em>). Tempelkan label ke chat lewat tombol 🏷️ di
                     header percakapan, lalu saring daftar chat berdasarkan label. Label ini
-                    hanya ada di Sarathi — tidak ikut tersinkron ke aplikasi WhatsApp.
+                    hanya ada di Qissah — tidak ikut tersinkron ke aplikasi WhatsApp.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">

@@ -11,16 +11,16 @@ import type { OrgFeatureKey } from '@/lib/settings/org-features';
 import { orgFeatureRows } from './org-feature-rows';
 
 // The org's optional features (org_features, D40) are switched on and off by
-// the Sarathi team (scripts/org-features.mjs). This card is read-only and only
+// the Qissah team (scripts/org-features.mjs). This card is read-only and only
 // says whether each one is on: it gets the booleans, never a config value.
 export function OrgFeaturesCard({ enabled }: { enabled: Record<OrgFeatureKey, boolean> }) {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Diatur oleh tim Sarathi</CardTitle>
+                <CardTitle>Diatur oleh tim Qissah</CardTitle>
                 <CardDescription>
-                    Fitur di bawah dinyalakan dan dimatikan oleh tim Sarathi. Hubungi tim
-                    Sarathi untuk menyalakan atau mematikan fitur.
+                    Fitur di bawah dinyalakan dan dimatikan oleh tim Qissah. Hubungi tim
+                    Qissah untuk menyalakan atau mematikan fitur.
                 </CardDescription>
             </CardHeader>
             <CardContent>

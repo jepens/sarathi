@@ -1,13 +1,12 @@
 import type { MetadataRoute } from 'next'
 
-// Web App Manifest — makes Sarathi installable to the home screen (Add to Home
+// Web App Manifest — makes Qissah installable to the home screen (Add to Home
 // Screen on iOS, install prompt on Android/desktop) and launch standalone.
 export default function manifest(): MetadataRoute.Manifest {
     return {
-        name: 'Sarathi — Asisten Event Organizer',
-        short_name: 'Sarathi',
-        description:
-            'Dari chat WhatsApp, jadi acara ter-booking. Asisten AI untuk Event Organizer.',
+        name: 'Qissah',
+        short_name: 'Qissah',
+        description: 'Asisten AI di WhatsApp untuk usaha jasa.',
         start_url: '/dashboard',
         scope: '/',
         display: 'standalone',

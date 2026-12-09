@@ -78,7 +78,7 @@ const C = '620000000003';
 const D = '620000000004';
 const HOUR = 60 * 60 * 1000;
 const AI_REPLY = 'Balasan AI palsu';
-const PLACEHOLDER = 'Pesan jenis "text" tidak bisa diproses otomatis (isinya tidak ditampilkan di Sarathi)';
+const PLACEHOLDER = 'Pesan jenis "text" tidak bisa diproses otomatis (isinya tidak ditampilkan di Qissah)';
 
 // Each test starts on its own fake day: the minute throttle of the quota note
 // (lib/quota/org-quota.ts) has no reset and must not carry over.
@@ -652,9 +652,9 @@ describe('owner decisions D23', () => {
             '🔘 Pilihan: Setuju',
             '🔘 Pilihan: Paket B',
             '📍 Lokasi: Kantor',
-            'Pesan jenis "order" (isinya tidak ditampilkan di Sarathi)',
-            'Pesan jenis "unsupported" (isinya tidak ditampilkan di Sarathi)',
-            'Pesan jenis "tipe_baru" (isinya tidak ditampilkan di Sarathi)',
+            'Pesan jenis "order" (isinya tidak ditampilkan di Qissah)',
+            'Pesan jenis "unsupported" (isinya tidak ditampilkan di Qissah)',
+            'Pesan jenis "tipe_baru" (isinya tidak ditampilkan di Qissah)',
         ]);
         // Readable lines join the AI history; the rest stay out of it.
         expect(h.db.userRows().map((r) => r.metadata)).toEqual([
@@ -1036,7 +1036,7 @@ describe('fixes after the independent review of PR-C2 (2026-10-30)', () => {
         ]);
     });
 
-    it('a type Sarathi does not show is stored for the operators, marked unprocessable so the AI history leaves it out; a location stays readable', async () => {
+    it('a type Qissah does not show is stored for the operators, marked unprocessable so the AI history leaves it out; a location stays readable', async () => {
         const order = { from: A, id: 'wamid.order-1', timestamp: metaTs(), type: 'order', order: { catalog_id: 'katalog-palsu', product_items: [] } };
         const location = {
             from: A,

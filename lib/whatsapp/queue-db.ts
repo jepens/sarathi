@@ -68,7 +68,7 @@ export function teamQuestionNotice(question: string): string {
 
 // Operator-facing note logged when the org has no WhatsApp number to reply from.
 export const WHATSAPP_NOT_CONFIGURED_NOTICE =
-    'Pesan ini tidak dibalas AI: WhatsApp belum dikonfigurasi untuk organisasi ini (hubungi tim Sarathi).';
+    'Pesan ini tidak dibalas AI: WhatsApp belum dikonfigurasi untuk organisasi ini (hubungi tim Qissah).';
 
 // Operator-facing note logged when the org's daily AI quota stops a reply.
 export function aiQuotaReachedNotice(limit: number): string {

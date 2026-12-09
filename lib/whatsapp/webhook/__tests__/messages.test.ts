@@ -172,7 +172,7 @@ describe('handleMessageItem', () => {
         expect(ingests()).toEqual([
             expect.objectContaining({
                 p_wamid: 'wamid.no-body',
-                p_content: 'Pesan jenis "text" tidak bisa diproses otomatis (isinya tidak ditampilkan di Sarathi)',
+                p_content: 'Pesan jenis "text" tidak bisa diproses otomatis (isinya tidak ditampilkan di Qissah)',
                 p_metadata: { unprocessable: 'text' },
                 p_unread: true,
                 p_rate_scope: null,

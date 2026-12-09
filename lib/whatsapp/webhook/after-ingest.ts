@@ -49,7 +49,7 @@ const HOUR_MS = 60 * 60 * 1000;
 export function lateMessageNotice(ageMs: number): string {
     const hours = Math.floor(ageMs / HOUR_MS);
     return (
-        `Pesan pelanggan di atas baru diterima Sarathi ${hours} jam setelah dikirim, jadi tidak dibalas AI. Balas secara manual bila perlu.` +
+        `Pesan pelanggan di atas baru diterima Qissah ${hours} jam setelah dikirim, jadi tidak dibalas AI. Balas secara manual bila perlu.` +
         (hours >= 24
             ? ' Pesan ini sudah lewat 24 jam: bila pelanggan belum menulis lagi sejak itu, balasan biasa ditolak Meta, jadi kirim template.'
             : '')

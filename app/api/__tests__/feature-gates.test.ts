@@ -89,7 +89,7 @@ import { POST as proposalFnaPOST } from '@/app/api/proposals/[phone]/fna-summary
 const DENIED = {
     ok: false as const,
     status: 403 as const,
-    error: 'Fitur ini belum aktif untuk organisasi Anda. Hubungi tim Sarathi.',
+    error: 'Fitur ini belum aktif untuk organisasi Anda. Hubungi tim Qissah.',
 };
 const ALLOWED = {
     ok: true as const,

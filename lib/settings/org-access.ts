@@ -8,7 +8,7 @@
 //   2. org membership — signed in but not a member of any org → 403 (a failed
 //      membership lookup is a 500, never silently "no org");
 //   3. optional features — proposals and Zoom are switched on per org by the
-//      Sarathi team (org_features, owner decision D40); a member of an org
+//      Qissah team (org_features, owner decision D40); a member of an org
 //      without the feature gets a clear 403 BEFORE any external call is made
 //      (requireFeature, lib/settings/org-context.ts). WhatsApp has its own
 //      gate, which resolves the org's credentials (lib/whatsapp/integration.ts,
@@ -22,7 +22,7 @@ export const NO_ORG_MESSAGE = 'Akun Anda belum terdaftar di organisasi mana pun.
 export const ORG_LOOKUP_FAILED_MESSAGE = 'Gagal memuat data organisasi. Silakan coba lagi.';
 export const SESSION_CHECK_FAILED_MESSAGE = 'Gagal memverifikasi sesi. Silakan coba lagi.';
 
-export const FEATURE_NOT_ENABLED_MESSAGE = 'Fitur ini belum aktif untuk organisasi Anda. Hubungi tim Sarathi.';
+export const FEATURE_NOT_ENABLED_MESSAGE = 'Fitur ini belum aktif untuk organisasi Anda. Hubungi tim Qissah.';
 
 export const INTEGRATION_NOT_CONFIGURED_MESSAGE = {
     whatsapp: 'Integrasi WhatsApp belum dikonfigurasi untuk organisasi ini.',

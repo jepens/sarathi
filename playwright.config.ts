@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 //
 // These drive a REAL browser against the built app to prove the deployable
 // artifact actually boots and serves end-to-end (not just compiles): the
-// Sarathi landing renders, the login page works, and the proxy (proxy.ts)
+// Qissah landing renders, the login page works, and the proxy (proxy.ts)
 // auth-gate redirects unauthenticated visitors away from /dashboard.
 //
 // They run UNAUTHENTICATED against placeholder Supabase env — no live database,

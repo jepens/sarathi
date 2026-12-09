@@ -1,5 +1,7 @@
 // The Qissah mark: a letter Q whose tail is the tail of a chat bubble. The ring
-// takes the surrounding text colour; the tail is the brand's one accent.
+// takes the surrounding text colour; the tail is the brand's one accent. Also
+// used by the app (auth shell, sidebar). The icon files mirror this geometry:
+// see scripts/generate-icons.mjs.
 export function QissahMark({ className }: { className?: string }) {
     return (
         <svg viewBox="0 0 32 32" aria-hidden="true" className={className}>

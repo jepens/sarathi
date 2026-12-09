@@ -65,15 +65,15 @@ describe('otherMessageSummary', () => {
         expect(otherMessageSummary({ type: 'location', location: { latitude: -6.2, longitude: 106.8 } })).toBe('📍 Lokasi: -6.2, 106.8');
         expect(otherMessageSummary({ type: 'reaction', reaction: { message_id: 'wamid.x', emoji: '👍' } })).toBe('Reaksi: 👍');
         expect(otherMessageSummary({ type: 'reaction', reaction: { message_id: 'wamid.x' } })).toBe('Reaksi: (dihapus)');
-        expect(otherMessageSummary({ type: 'unsupported' })).toBe('Pesan jenis "unsupported" (isinya tidak ditampilkan di Sarathi)');
-        expect(otherMessageSummary(null)).toBe('Pesan jenis "tidak dikenal" (isinya tidak ditampilkan di Sarathi)');
+        expect(otherMessageSummary({ type: 'unsupported' })).toBe('Pesan jenis "unsupported" (isinya tidak ditampilkan di Qissah)');
+        expect(otherMessageSummary(null)).toBe('Pesan jenis "tidak dikenal" (isinya tidak ditampilkan di Qissah)');
     });
 
     it('falls back to the payload, names an unknown interactive subtype, cuts long text and stays on one line', () => {
         expect(otherMessageSummary({ type: 'button', button: { text: '', payload: 'MINTA_INFO' } })).toBe('🔘 Tombol: MINTA_INFO');
         expect(otherMessageSummary({ type: 'button', button: { text: 'y'.repeat(300) } })).toBe(`🔘 Tombol: ${'y'.repeat(200)}…`);
         expect(otherMessageSummary({ type: 'interactive', interactive: { type: 'call_permission_reply' } }))
-            .toBe('Pesan interaktif "call_permission_reply" (isinya tidak ditampilkan di Sarathi)');
+            .toBe('Pesan interaktif "call_permission_reply" (isinya tidak ditampilkan di Qissah)');
         expect(otherMessageSummary({ type: 'location', location: { name: 'Kantor\nLantai 2', address: 'Jl. Contoh\n1' } }))
             .toBe('📍 Lokasi: Kantor Lantai 2, Jl. Contoh 1');
     });

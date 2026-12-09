@@ -118,7 +118,7 @@ async function storePlaceholder(run: BatchRun, ctx: MessageContext, cause: unkno
     const { outcome } = run;
     const type = typeLabel(ctx.type);
     const why = describeItemError(cause);
-    const content = `Pesan jenis "${type}" tidak bisa diproses otomatis (isinya tidak ditampilkan di Sarathi)`;
+    const content = `Pesan jenis "${type}" tidak bisa diproses otomatis (isinya tidak ditampilkan di Qissah)`;
     try {
         const result = await ingestRow(ctx, {
             content,

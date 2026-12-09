@@ -28,8 +28,8 @@ const STEP_DEFS = [
     {
         key: 'whatsapp',
         title: 'Hubungkan WhatsApp',
-        // Every org's number is connected by the Sarathi team (2.2d).
-        desc: 'Nomor WhatsApp organisasi Anda dihubungkan oleh tim Sarathi. Hubungi tim Sarathi bila belum aktif.',
+        // Every org's number is connected by the Qissah team (2.2d).
+        desc: 'Nomor WhatsApp organisasi Anda dihubungkan oleh tim Qissah. Hubungi tim Qissah bila belum aktif.',
         href: '/dashboard/settings?tab=whatsapp',
         cta: 'Lihat status',
     },
@@ -65,7 +65,7 @@ export function OnboardingChecklist() {
         <Card className="border-brand-gold/30 bg-brand-gold/[0.04]">
             <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                    Selesaikan setup Sarathi Anda
+                    Selesaikan setup Qissah Anda
                     <span className="text-sm font-normal text-muted-foreground">
                         {doneCount}/{STEP_DEFS.length} langkah
                     </span>

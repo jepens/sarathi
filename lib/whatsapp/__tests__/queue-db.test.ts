@@ -695,7 +695,7 @@ describe('processQueue — history around the burst (tracker 3.4)', () => {
                 { role: 'assistant', content: 'jawaban lama', wa_message_id: 'wamid.o1' },
                 {
                     role: 'user',
-                    content: 'Pesan jenis "text" tidak bisa diproses otomatis (isinya tidak ditampilkan di Sarathi)',
+                    content: 'Pesan jenis "text" tidak bisa diproses otomatis (isinya tidak ditampilkan di Qissah)',
                     wa_message_id: 'wamid.x1',
                     metadata: { unprocessable: 'text' },
                 },

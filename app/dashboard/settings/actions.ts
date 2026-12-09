@@ -28,6 +28,6 @@ export async function updateBusinessProfile(
     }
 }
 
-// WhatsApp credentials are kept in Supabase Vault and set up by the Sarathi
+// WhatsApp credentials are kept in Supabase Vault and set up by the Qissah
 // team (scripts/wa-provision.mjs). There is no in-app save action — the
 // Settings WhatsApp card is read-only.

@@ -93,8 +93,8 @@ describe('toOrgRole', () => {
 });
 
 describe('refusal messages', () => {
-    it('are Bahasa Indonesia and point a tenant to the Sarathi team', () => {
-        expect(FEATURE_NOT_ENABLED_MESSAGE).toBe('Fitur ini belum aktif untuk organisasi Anda. Hubungi tim Sarathi.');
+    it('are Bahasa Indonesia and point a tenant to the Qissah team', () => {
+        expect(FEATURE_NOT_ENABLED_MESSAGE).toBe('Fitur ini belum aktif untuk organisasi Anda. Hubungi tim Qissah.');
         expect(INTEGRATION_NOT_CONFIGURED_MESSAGE.whatsapp).toBe(
             'Integrasi WhatsApp belum dikonfigurasi untuk organisasi ini.'
         );

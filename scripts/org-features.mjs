@@ -1,6 +1,6 @@
 // Switch the optional features of an org on or off and fill their config
 // (org_features, migration 0076; task 3.10, PR-4; owner decision D40). Until
-// the platform-admin UI, the Sarathi team runs this script.
+// the platform-admin UI, the Qissah team runs this script.
 // Design: docs/ORG_FEATURES_DESIGN.md (section 3, appendix G).
 //
 //   node --env-file=.env.local scripts/org-features.mjs --expect-ref=<project ref> --phase=...

@@ -22,7 +22,7 @@ import type { ZoomConfig } from '@/lib/zoom/client';
 // on, and the team hears about an invalid config through an ops event (once per
 // process per org and feature). A read error keeps the last value read for the
 // org (OFF when there is none), so a database blip does not switch a working
-// org's features off mid-reply. The Sarathi team changes rows with
+// org's features off mid-reply. The Qissah team changes rows with
 // scripts/org-features.mjs; a change takes effect within the 60 s cache below.
 // Design: docs/ORG_FEATURES_DESIGN.md, appendix C.
 

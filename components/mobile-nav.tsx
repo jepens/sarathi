@@ -56,7 +56,7 @@ export function MobileNav({ businessName }: { businessName?: string | null }) {
                     aria-describedby={undefined}
                     className="w-[82%] max-w-xs border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
                 >
-                    <SheetTitle className="sr-only">Navigasi Sarathi</SheetTitle>
+                    <SheetTitle className="sr-only">Navigasi Qissah</SheetTitle>
                     <SidebarNav onNavigate={() => setOpen(false)} businessName={businessName} />
                 </SheetContent>
             </Sheet>

@@ -26,7 +26,7 @@ export async function GET() {
 
     const handoffPhone = (profileQ.data?.handoff_phone ?? '').trim();
 
-    // Every org's number is connected by the Sarathi team (Vault, 2.2d): the
+    // Every org's number is connected by the Qissah team (Vault, 2.2d): the
     // step is done once it is active. No URL or token is returned.
     const steps = {
         profile: handoffPhone.length > 0,

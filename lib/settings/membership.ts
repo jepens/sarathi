@@ -7,7 +7,7 @@ import { toOrgRole, type OrgRole } from '@/lib/settings/org-access';
 // server always pick the SAME org.
 //
 // Product rule: 1 user = 1 org. Should a user still hold several memberships
-// (legacy pilot data, Sarathi staff before the platform-admin role exists), the
+// (legacy pilot data, Qissah staff before the platform-admin role exists), the
 // pick is deterministic: the oldest membership, ties broken by org_id.
 // organization_members RLS only exposes the caller's own rows ("read own
 // memberships"); the explicit user_id filter keeps the query correct with a

@@ -270,7 +270,7 @@ describe('POST: signed, acknowledged or answered without the walk', () => {
         h.db.sendCreds.delete(ORG);
         expect(await deliver(KEY_A, one(textMsg(A, 'wamid.k9', 'halo')))).toBe(503);
         expect(h.db.events()).toEqual([
-            { kind: 'webhook_unconfigured', org: ORG, detail: 'aplikasi tanpa nomor di Sarathi; webhook menjawab 503, Meta mengirim ulang', count: 1 },
+            { kind: 'webhook_unconfigured', org: ORG, detail: 'aplikasi tanpa nomor di Qissah; webhook menjawab 503, Meta mengirim ulang', count: 1 },
         ]);
         expect(h.db.ingests()).toEqual([]);
     });

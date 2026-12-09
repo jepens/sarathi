@@ -1,70 +1,91 @@
-// One-off PWA icon generator. Draws the Sarathi "Chakra-dial" mark geometrically
-// (no font dependency, crisp at any size): a nila (indigo) spoked chariot wheel
-// with a heritage-gold hub and one gold "lit" spoke — the active stage on the
-// dial. Mirrors components/sarathi-mark.tsx exactly (48-unit viewBox geometry).
+// One-off icon generator. Draws the Qissah mark (a letter Q whose tail is the
+// tail of a chat bubble) geometrically, so it has no font dependency and is
+// crisp at any size. Mirrors components/landing/qissah-mark.tsx (32-unit viewBox).
 // Run: `node scripts/generate-icons.mjs`
 import { createCanvas } from 'canvas';
 import { mkdirSync, writeFileSync } from 'fs';
 
 mkdirSync('public', { recursive: true });
 
-const INK = '#0b0b0e'; // base malam
-const NILA = '#818cf8'; // wheel (brand-indigo-lit)
-const GOLD = '#e6b450'; // hub + lit spoke (Kanaka)
-const SPOKES = 8;
-const LIT = 1; // gold "active" spoke, clockwise from top
+const MALAM = '#0b0e22'; // tile (--q-malam)
+const RING = '#f6f7fd'; // the Q
+const KUNYIT = '#ffc940'; // its tail (--q-kunyit)
 
-function icon(size, { scale = 1 } = {}) {
+// scale: how much of the icon the mark's 32-unit viewBox covers.
+// rounded: a tile with transparent rounded corners, for the browser tab.
+// Otherwise the tile is full-bleed, because a phone cuts its own icon shape.
+function icon(size, { scale, rounded = false }) {
     const c = createCanvas(size, size);
     const ctx = c.getContext('2d');
 
-    // Background — brand ink, full-bleed (also fills the maskable safe zone).
-    ctx.fillStyle = INK;
+    if (rounded) {
+        const r = size * 0.22;
+        ctx.beginPath();
+        ctx.moveTo(r, 0);
+        ctx.arcTo(size, 0, size, size, r);
+        ctx.arcTo(size, size, 0, size, r);
+        ctx.arcTo(0, size, 0, 0, r);
+        ctx.arcTo(0, 0, size, 0, r);
+        ctx.closePath();
+        ctx.clip();
+    }
+    ctx.fillStyle = MALAM;
     ctx.fillRect(0, 0, size, size);
 
-    const cx = size / 2;
-    const cy = size / 2;
-    // viewBox(48) → px, carrying the maskable `scale` so the mark pulls into
-    // the safe zone without distorting its proportions.
-    const u = (n) => ((size * n) / 48) * scale;
+    // viewBox units → px. The mark is centred on its own bounding box, whose
+    // middle is (16.2, 16.05) because the tail reaches further than the ring.
+    const k = (size * scale) / 32;
+    const x = (n) => size / 2 + (n - 16.2) * k;
+    const y = (n) => size / 2 + (n - 16.05) * k;
 
-    // rim
-    ctx.strokeStyle = NILA;
-    ctx.globalAlpha = 0.9;
-    ctx.lineWidth = u(2);
+    // ring
+    ctx.strokeStyle = RING;
+    ctx.lineWidth = 4.8 * k;
     ctx.beginPath();
-    ctx.arc(cx, cy, u(19), 0, Math.PI * 2);
+    ctx.arc(x(15), y(14.5), 9.4 * k, 0, Math.PI * 2);
     ctx.stroke();
 
-    // spokes — one gold-lit
-    ctx.lineCap = 'round';
-    for (let i = 0; i < SPOKES; i++) {
-        const a = ((-90 + (360 / SPOKES) * i) * Math.PI) / 180;
-        const isLit = i === LIT;
-        ctx.strokeStyle = isLit ? GOLD : NILA;
-        ctx.globalAlpha = isLit ? 1 : 0.5;
-        ctx.lineWidth = isLit ? u(2.75) : u(1.5);
-        ctx.beginPath();
-        ctx.moveTo(cx + u(7) * Math.cos(a), cy + u(7) * Math.sin(a));
-        ctx.lineTo(cx + u(17) * Math.cos(a), cy + u(17) * Math.sin(a));
-        ctx.stroke();
-    }
-
-    // hub
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = GOLD;
+    // tail
+    ctx.fillStyle = KUNYIT;
     ctx.beginPath();
-    ctx.arc(cx, cy, u(3.4), 0, Math.PI * 2);
+    ctx.moveTo(x(22.4), y(16.9));
+    ctx.lineTo(x(29.2), y(29.4));
+    ctx.lineTo(x(16.9), y(22.5));
+    ctx.closePath();
     ctx.fill();
 
     return c.toBuffer('image/png');
 }
 
-writeFileSync('public/icon-192x192.png', icon(192));
-writeFileSync('public/icon-512x512.png', icon(512));
-writeFileSync('public/icon-512-maskable.png', icon(512, { scale: 0.66 }));
-writeFileSync('public/apple-icon.png', icon(180));
-// Browser-tab favicon — Next's app router auto-wires app/icon.png.
-writeFileSync('app/icon.png', icon(512));
+// An .ico file holding one PNG image per size.
+function ico(sizes, options) {
+    const images = sizes.map((size) => ({ size, png: icon(size, options) }));
+    const header = Buffer.alloc(6);
+    header.writeUInt16LE(1, 2); // type: icon
+    header.writeUInt16LE(images.length, 4);
+    let offset = 6 + 16 * images.length;
+    const entries = images.map(({ size, png }) => {
+        const e = Buffer.alloc(16);
+        e[0] = size; // width
+        e[1] = size; // height
+        e.writeUInt16LE(1, 4); // colour planes
+        e.writeUInt16LE(32, 6); // bits per pixel
+        e.writeUInt32LE(png.length, 8);
+        e.writeUInt32LE(offset, 12);
+        offset += png.length;
+        return e;
+    });
+    return Buffer.concat([header, ...entries, ...images.map((i) => i.png)]);
+}
 
-console.log('Generated Sarathi PWA icons in public/ and app/icon.png');
+// Installed app (PWA) and notifications.
+writeFileSync('public/icon-192x192.png', icon(192, { scale: 0.74 }));
+writeFileSync('public/icon-512x512.png', icon(512, { scale: 0.74 }));
+// Maskable: the mark stays inside the safe zone (the middle 80%).
+writeFileSync('public/icon-512-maskable.png', icon(512, { scale: 0.6 }));
+writeFileSync('public/apple-icon.png', icon(180, { scale: 0.74 }));
+// Browser tab. Next's app router wires app/icon.png and app/favicon.ico.
+writeFileSync('app/icon.png', icon(512, { scale: 0.8, rounded: true }));
+writeFileSync('app/favicon.ico', ico([16, 32, 48], { scale: 0.8, rounded: true }));
+
+console.log('Generated Qissah icons in public/, app/icon.png and app/favicon.ico');

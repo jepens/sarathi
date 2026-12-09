@@ -92,7 +92,7 @@ export default function DashboardPage() {
             <div>
                 <h2 className="text-lg font-bold tracking-tight sm:text-2xl lg:text-3xl">Beranda</h2>
                 <p className="text-muted-foreground">
-                    Selamat datang di Sarathi — asisten AI WhatsApp untuk bisnis Anda.
+                    Selamat datang di Qissah — asisten AI WhatsApp untuk bisnis Anda.
                 </p>
             </div>
 

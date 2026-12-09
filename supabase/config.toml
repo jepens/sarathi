@@ -3,7 +3,7 @@
 # A string used to distinguish different Supabase projects on the same host. Defaults to the
 # working directory name when running `supabase init`.
 #
-# Sarathi: this file only configures the LOCAL stack (`supabase start`) used for
+# Qissah: this file only configures the LOCAL stack (`supabase start`) used for
 # replaying supabase/migrations and running the pgTAP suite (supabase/tests).
 # Production is NOT linked or pushed from here — see supabase/README.md.
 # Ports are shifted to 563xx so the stack can run next to other local Supabase
@@ -72,7 +72,7 @@ schema_paths = []
 
 [db.seed]
 # If enabled, seeds the database after migrations during a db reset.
-# Sarathi has no seed file: the migrations themselves create the default org
+# Qissah has no seed file: the migrations themselves create the default org
 # (0026) and its starter rows; the pgTAP tests create their own fixtures.
 enabled = false
 # Specifies an ordered list of seed files to load during db reset.
@@ -267,11 +267,11 @@ otp_expiry = 3600
 # Same templates as production (the owner pastes these files into the dashboard).
 # Links are token_hash links to /auth/confirm (app/auth/confirm/route.ts).
 [auth.email.template.invite]
-subject = "Undangan ke Sarathi"
+subject = "Undangan ke Qissah"
 content_path = "./supabase/templates/invite.html"
 
 [auth.email.template.recovery]
-subject = "Atur ulang password Sarathi"
+subject = "Atur ulang password Qissah"
 content_path = "./supabase/templates/recovery.html"
 
 # Uncomment to customize notification email template
@@ -398,7 +398,7 @@ authorization_url_path = "/oauth/consent"
 allow_dynamic_registration = false
 
 [edge_runtime]
-# Sarathi has no Edge Functions.
+# Qissah has no Edge Functions.
 enabled = false
 # Supported request policies: `oneshot`, `per_worker`.
 # `per_worker` (default) — enables hot reload during local development.

@@ -63,7 +63,7 @@ const HOUR = 60 * 60 * 1000;
 // The texts the spec fixes (D23-1, C2_SPEC section 8), and the placeholder's.
 const WARNING = 'Mohon tunggu sebentar sebelum mengirim pesan lagi.';
 const RATE_NOTE = 'Rate limit exceeded. User warned.';
-const PLACEHOLDER = 'Pesan jenis "text" tidak bisa diproses otomatis (isinya tidak ditampilkan di Sarathi)';
+const PLACEHOLDER = 'Pesan jenis "text" tidak bisa diproses otomatis (isinya tidak ditampilkan di Qissah)';
 const INGEST_SIGNATURE =
     'uuid, text, text, text, timestamptz, text, text, text, text, text, text, text, jsonb, boolean, text, integer, boolean, text, integer, text, jsonb';
 
@@ -945,7 +945,7 @@ describe.skipIf(!ENABLED)('webhook against a local Supabase stack (PR-C2 end to 
             ['wamid.e2e.h2', '🔘 Pilihan: Paket Hemat', {}],
             ['wamid.e2e.h3', '🔘 Pilihan: Sabtu pagi', {}],
             // Its line only says that it arrived: kept out of the AI history.
-            ['wamid.e2e.h4', 'Pesan jenis "order" (isinya tidak ditampilkan di Sarathi)', { unprocessable: 'order' }],
+            ['wamid.e2e.h4', 'Pesan jenis "order" (isinya tidak ditampilkan di Qissah)', { unprocessable: 'order' }],
             ['wamid.e2e.h5', '📍 Lokasi: Gedung Contoh, Jl. Contoh No. 1', {}],
         ]);
         expect(rows.every((m) => m.wa_timestamp !== null)).toBe(true);
@@ -961,7 +961,7 @@ describe.skipIf(!ENABLED)('webhook against a local Supabase stack (PR-C2 end to 
             '🔘 Tombol: Ya, lanjut',
             '🔘 Pilihan: Paket Hemat',
             '🔘 Pilihan: Sabtu pagi',
-            'Pesan jenis "order" (isinya tidak ditampilkan di Sarathi)',
+            'Pesan jenis "order" (isinya tidak ditampilkan di Qissah)',
             '📍 Lokasi',
         ]);
         expect(sendsTo(H)).toEqual([]);
@@ -1129,7 +1129,7 @@ describe.skipIf(!ENABLED)('webhook against a local Supabase stack (PR-C2 end to 
         expect(await deliver(delivery([change({ contacts: [contactOf(L)], messages: [photo] })]))).toBe(200);
         expect((await messagesOf(L)).map((m) => [m.wa_message_id, m.content, m.metadata])).toContainEqual([
             'wamid.e2e.l2',
-            'Pesan jenis "image" tidak bisa diproses otomatis (isinya tidak ditampilkan di Sarathi)',
+            'Pesan jenis "image" tidak bisa diproses otomatis (isinya tidak ditampilkan di Qissah)',
             { unprocessable: 'image' },
         ]);
         expect((await events('webhook_payload_invalid')).count).toBe(invalid.count + 2);
