@@ -1,14 +1,14 @@
-# Kebijakan Privasi Sarathi
+# Kebijakan Privasi Qissah
 
 > **DRAF — perlu ditinjau ahli hukum, bukan nasihat hukum.** Berlaku sejak `[TANGGAL BERLAKU]`.
 
-Sarathi (merek Qissah) adalah asisten WhatsApp berbasis AI untuk usaha, disediakan oleh **PT Sailendra Dua Sejahtera**, Jl. Bougenvile Blok IW No. 15, RT 6/RW 5, Kelurahan Kelapa Dua Wetan, Kecamatan Ciracas, Kota Jakarta Timur 13730 ("**kami**"). Kebijakan ini menjelaskan data pribadi apa yang kami proses, untuk apa, dan hak Anda menurut UU 27/2022 tentang Pelindungan Data Pribadi.
+Qissah adalah asisten WhatsApp berbasis AI untuk usaha, disediakan oleh **PT Sailendra Dua Sejahtera**, Jl. Bougenvile Blok IW No. 15, RT 6/RW 5, Kelurahan Kelapa Dua Wetan, Kecamatan Ciracas, Kota Jakarta Timur 13730 ("**kami**"). Kebijakan ini menjelaskan data pribadi apa yang kami proses, untuk apa, dan hak Anda menurut UU 27/2022 tentang Pelindungan Data Pribadi.
 
 ## 1. Untuk siapa kebijakan ini
 
 - **Pengguna dashboard**: karyawan usaha pelanggan kami yang login ke `app.qissah.id`. Untuk data akun Anda, kami adalah **pengendali**.
 - **Pengunjung situs** `qissah.id`.
-- **Orang yang chat dengan usaha yang memakai Sarathi** lewat WhatsApp. Percakapan Anda dikelola oleh **usaha tersebut sebagai pengendali**; kami memprosesnya atas nama dan sesuai instruksi usaha itu (bagian 3).
+- **Orang yang chat dengan usaha yang memakai Qissah** lewat WhatsApp. Percakapan Anda dikelola oleh **usaha tersebut sebagai pengendali**; kami memprosesnya atas nama dan sesuai instruksi usaha itu (bagian 3).
 
 ## 2. Data pengguna dashboard dan pengunjung
 
@@ -23,7 +23,7 @@ Sarathi (merek Qissah) adalah asisten WhatsApp berbasis AI untuk usaha, disediak
 
 ## 3. Data percakapan WhatsApp
 
-Bila Anda chat dengan usaha yang memakai Sarathi, usaha itu menentukan bagaimana data Anda diproses. Kami memprosesnya atas nama usaha itu untuk:
+Bila Anda chat dengan usaha yang memakai Qissah, usaha itu menentukan bagaimana data Anda diproses. Kami memprosesnya atas nama usaha itu untuk:
 
 - menerima, menyimpan dan menampilkan percakapan kepada tim usaha;
 - membalas pesan Anda dengan **asisten AI**. Asisten ini diatur untuk mengaku sebagai asisten virtual bila Anda bertanya langsung, dan tim usaha dapat mengambil alih percakapan;
@@ -59,7 +59,7 @@ Server aplikasi kami berada di Indonesia, tetapi sebagian penyedia di atas berad
 ## 6. Berapa lama data disimpan
 
 - Data akun: selama akun aktif, dan dihapus atas permintaan usaha pelanggan atau Anda.
-- Data percakapan: sesuai keputusan usaha yang Anda ajak chat; data dihapus bila usaha itu menghapus kontak Anda atau berhenti memakai Sarathi.
+- Data percakapan: sesuai keputusan usaha yang Anda ajak chat; data dihapus bila usaha itu menghapus kontak Anda atau berhenti memakai Qissah.
 - Log operasional: paling lama 30 hari untuk kejadian operasional; log server dirotasi otomatis (paling banyak 3 × 10 MB per layanan) dan terhapus saat aplikasi diperbarui.
 
 ## 7. Keamanan
@@ -86,7 +86,7 @@ Untuk data akun, kirim permintaan ke `privacy@sailendra.co.id`. Kami menanggapi 
 
 ## 9. Anak
 
-Dashboard Sarathi tidak ditujukan untuk anak-anak.
+Dashboard Qissah tidak ditujukan untuk anak-anak.
 
 ## 10. Perubahan
 

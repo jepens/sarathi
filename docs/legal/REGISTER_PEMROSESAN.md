@@ -1,4 +1,4 @@
-# Register Aktivitas Pemrosesan Data Pribadi — Sarathi
+# Register Aktivitas Pemrosesan Data Pribadi — Qissah
 
 > **DRAF — perlu ditinjau ahli hukum, bukan nasihat hukum.** Disusun dari kode per 7 Desember 2026 (UU PDP Pasal 31). Diperbarui setiap ada fitur atau sub-pemroses baru.
 
@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | Penyedia | PT Sailendra Dua Sejahtera, Jl. Bougenvile Blok IW No. 15, RT 6/RW 5, Kelurahan Kelapa Dua Wetan, Kecamatan Ciracas, Kota Jakarta Timur 13730, NIB 0220001180547, NPWP 93.911.096.1-061.000 |
-| Sistem | Sarathi (merek Qissah), dashboard di `app.qissah.id` |
+| Sistem | Qissah, dashboard di `app.qissah.id` |
 | Narahubung privasi | Tim Pelindungan Data, `privacy@sailendra.co.id` |
 | Fungsi sistem | Asisten WhatsApp berbasis AI untuk usaha: menerima dan membalas chat pelanggan, mencatat prospek dan pesanan, membuat jadwal meeting dan proposal, dengan dashboard untuk tim usaha |
 
