@@ -169,12 +169,12 @@ Kode keluar `wa-provision`:
 - 2 = salah argumen atau pengaman aktif (tidak ada yang dikerjakan).
 
 ### Fitur opsional (D40)
-Email pengirim, proposal/FNA, meeting, Zoom, digest pagi, follow-up AI dan transkrip pesan suara adalah fitur opsional per org (tabel `org_features`, migrasi 0076 dan 0077). Org baru tidak punya baris, jadi semuanya mati sampai tim menyalakannya. Selama meeting mati, AI tenant menawarkan tindak lanjut lewat kontak hand-off, bukan meeting online. Jangan janjikan fitur apa pun ke klien sebelum lulus uji asapnya. Langkah per fitur dan urutan menyalakannya: `docs/ORG_FEATURES_DESIGN.md` bagian 3 (skrip: lampiran G).
+Email pengirim, proposal/FNA, meeting, Zoom, digest pagi, follow-up AI, transkrip pesan suara dan bacaan foto adalah fitur opsional per org (tabel `org_features`, migrasi 0076, 0077 dan 0078). Org baru tidak punya baris, jadi semuanya mati sampai tim menyalakannya. Selama meeting mati, AI tenant menawarkan tindak lanjut lewat kontak hand-off, bukan meeting online. Jangan janjikan fitur apa pun ke klien sebelum lulus uji asapnya. Langkah per fitur dan urutan menyalakannya: `docs/ORG_FEATURES_DESIGN.md` bagian 3 (skrip: lampiran G).
 
 Tim memakai `scripts/org-features.mjs`. Claude menjalankan dry-run, lalu pemilik menyetujui perintah yang sama dengan `--confirm`:
 ```
 node --env-file=.env.local scripts/org-features.mjs --expect-ref=<project ref> --phase=status [--org=<org id>]
-node --env-file=.env.local scripts/org-features.mjs --expect-ref=<project ref> --phase=set --org=<org id> --feature=<email|proposals|zoom|meetings|digest|ai_followups|voice_notes> --config=<file .json di luar repo> [--enable|--disable] [--note="<catatan>"]
+node --env-file=.env.local scripts/org-features.mjs --expect-ref=<project ref> --phase=set --org=<org id> --feature=<email|proposals|zoom|meetings|digest|ai_followups|voice_notes|photo_reading> --config=<file .json di luar repo> [--enable|--disable] [--note="<catatan>"]
 ```
 - **`set`** mengganti config seluruhnya dengan isi file. File disimpan di luar repo karena berisi email dan nomor; skrip menolak file di dalam repo git mana pun. Isinya divalidasi dengan skema yang sama dengan aplikasi. Dry-run menampilkan nilai lama → baru (email dan nomor disamarkan); config yang tidak valid hanya ditampilkan nama kolomnya, tanpa nilai. Tanpa `--config`, config lama dipakai (cukup `--enable` atau `--disable`). Perubahan berlaku paling lama 60 detik.
 - **Proposal** tenant dikirim dari pengirim `email` org itu (tanpa `from`, proposal disimpan tanpa terkirim). Subjek dan tanda tangan emailnya diambil dari Profil Bisnis, dan nomor proposalnya memakai `ref_prefix` (bawaan `PRP`).

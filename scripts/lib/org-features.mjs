@@ -36,6 +36,7 @@ export const REQUIRED_FIELDS = {
     digest: ['to'],
     ai_followups: ['steps'],
     voice_notes: [],
+    photo_reading: [],
 };
 /** The features whose missing fields the default org still reads from env until PR-12 (appendix B). */
 const ENV_FALLBACK = new Set(['email', 'zoom', 'meetings', 'digest']);

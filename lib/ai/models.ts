@@ -22,6 +22,9 @@ export const SUMMARY_MODEL = 'gpt-6-luna';
  */
 export const TRANSCRIBE_MODEL = 'gpt-transcribe';
 
+/** A customer's photo as a short note for the team (lib/whatsapp/photo-reading.ts). */
+export const PHOTO_MODEL = 'gpt-6-luna';
+
 // gpt-4o and earlier: no reasoning_effort, and the output cap is `max_tokens`.
 // Only the eval's gpt-4o baseline and a rollback need this; it can go once
 // those models are shut down.

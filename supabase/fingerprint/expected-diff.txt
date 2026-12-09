@@ -14,3 +14,8 @@
 #    migration is applied to production with apply_migration, refresh
 #    production.txt and delete these lines in the same commit.
 #
+
+# pending production apply: 0078_org_features_photo_reading
+# D53 (photo readings per org): the list of accepted features gains photo_reading; an expand migration, safe before or after the code deploy; applied only with the owner's approval (D1); delete this block when production.txt is refreshed after 0078.
+< con public.org_features org_features_feature_check CHECK ((feature = ANY (ARRAY['email'::text, 'proposals'::text, 'meetings'::text, 'zoom'::text, 'digest'::text, 'ai_followups'::text, 'voice_notes'::text])))
+> con public.org_features org_features_feature_check CHECK ((feature = ANY (ARRAY['email'::text, 'proposals'::text, 'meetings'::text, 'zoom'::text, 'digest'::text, 'ai_followups'::text, 'voice_notes'::text, 'photo_reading'::text])))

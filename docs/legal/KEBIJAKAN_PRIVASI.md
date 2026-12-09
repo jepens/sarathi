@@ -29,9 +29,10 @@ Bila Anda chat dengan usaha yang memakai Qissah, usaha itu menentukan bagaimana 
 - membalas pesan Anda dengan **asisten AI**. Asisten ini diatur untuk mengaku sebagai asisten virtual bila Anda bertanya langsung, dan tim usaha dapat mengambil alih percakapan;
 - mencatat kebutuhan Anda (misalnya nama, email, perusahaan, rincian acara, anggaran) serta pesanan dan jadwal meeting;
 - bila diaktifkan usaha itu: mengirim proposal atau undangan meeting lewat email dan mengirim pesan susulan;
-- bila diaktifkan usaha itu: mengubah pesan suara Anda (sampai 5 menit) menjadi teks dengan layanan transkripsi AI, supaya tim usaha dapat membacanya.
+- bila diaktifkan usaha itu: mengubah pesan suara Anda (sampai 5 menit) menjadi teks dengan layanan transkripsi AI, supaya tim usaha dapat membacanya;
+- bila diaktifkan usaha itu: membuat catatan singkat tentang isi foto yang Anda kirim (misalnya rincian bukti transfer) dengan model AI, supaya tim usaha lebih cepat memahaminya.
 
-Nomor WhatsApp Anda tidak dikirim ke model AI sebagai data tersendiri; nomor yang Anda tulis atau bagikan di chat dapat ikut terkirim sebagai bagian dari isi percakapan. Gambar tidak diproses AI. Rekaman suara hanya diproses untuk transkripsi di atas: asisten AI tidak membalas pesan suara dan tidak membaca transkripnya.
+Nomor WhatsApp Anda tidak dikirim ke model AI sebagai data tersendiri; nomor yang Anda tulis atau bagikan di chat dapat ikut terkirim sebagai bagian dari isi percakapan. Foto hanya diproses untuk catatan di atas dan rekaman suara hanya untuk transkripsi di atas: asisten AI tidak membalas foto maupun pesan suara, dan tidak membaca catatan atau transkripnya. Stiker, video dan dokumen yang Anda kirim tidak diproses AI.
 
 Untuk meminta akses, perbaikan atau penghapusan data percakapan, hubungi usaha yang Anda ajak chat. Bila Anda menghubungi kami, kami akan meneruskan permintaan Anda kepada usaha tersebut.
 
@@ -42,7 +43,7 @@ Kami tidak menjual data pribadi. Kami memakai penyedia layanan berikut:
 | Penyedia | Fungsi | Lokasi |
 |---|---|---|
 | Supabase | Database, autentikasi, penyimpanan berkas | Singapura |
-| OpenAI | Model AI untuk balasan, pencarian dan transkripsi pesan suara | Amerika Serikat |
+| OpenAI | Model AI untuk balasan, pencarian, transkripsi pesan suara dan bacaan foto | Amerika Serikat |
 | Resend | Pengiriman email | Amerika Serikat, Jepang |
 | Cloudflare | Perlindungan anti-bot di halaman login | Global |
 | Hostinger | Server aplikasi | Indonesia (Jakarta) |

@@ -108,8 +108,9 @@ interface Message {
     media_filename?: string | null;
     wa_message_id?: string | null;
     reply_to_wamid?: string | null;
-    // A voice note's transcript (lib/whatsapp/voice-transcript.ts), among other keys.
-    metadata?: { transcript?: unknown; transcript_skipped?: unknown } | null;
+    // A voice note's transcript (lib/whatsapp/voice-transcript.ts) and a photo's
+    // note (lib/whatsapp/photo-reading.ts), among other keys.
+    metadata?: { transcript?: unknown; transcript_skipped?: unknown; photo_reading?: unknown } | null;
 }
 
 // Merge rows read by id into the open thread: replace the known ids, add the
@@ -1049,6 +1050,16 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                                                     </span>
                                                 </div>
                                             ))}
+                                        {msg.media_type === 'image' &&
+                                            typeof msg.metadata?.photo_reading === 'string' &&
+                                            msg.metadata.photo_reading !== '' && (
+                                                <div className="mb-1">
+                                                    <span className="block text-[11px] text-[var(--wa-text-muted)]">
+                                                        Bacaan otomatis (bisa keliru)
+                                                    </span>
+                                                    <p className="leading-relaxed whitespace-pre-wrap">{msg.metadata.photo_reading}</p>
+                                                </div>
+                                            )}
                                         {msg.media_type === 'audio' &&
                                             (msg.media_url ? (
                                                 <ChatMediaPlayer
