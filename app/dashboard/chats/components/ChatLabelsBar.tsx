@@ -20,11 +20,12 @@ import { cn } from '@/lib/utils';
 import { LabelBadge } from '@/components/dashboard/LabelBadge';
 import { labelColor, sortLabels, type Label } from '@/lib/labels';
 
-// The label strip under the chat header: shows the chats's assigned labels (with
-// a quick "×" to detach) and a 🏷️ dropdown to toggle any label on/off. Self
-// contained — it owns its own fetch + live refetch (org Realtime bus) so
-// ChatWindow only drops it in.
-export function ChatLabelsBar({ phoneNumber }: { phoneNumber: string }) {
+// The chat's labels: the assigned ones (with a quick "×" to detach) and a 🏷️
+// dropdown to toggle any label on/off. Self contained — it owns its own fetch +
+// live refetch (org Realtime bus) so its host only drops it in. By default it
+// is the strip under the chat header (phone); "Info kontak" passes its own
+// `className` to lay the same controls out inside the panel.
+export function ChatLabelsBar({ phoneNumber, className }: { phoneNumber: string; className?: string }) {
     const supabase = createClient();
     // Explicit org: chat_labels' key is (org_id, phone_number, label_id), so
     // reads, deletes and the upsert all target this org's rows.
@@ -119,7 +120,7 @@ export function ChatLabelsBar({ phoneNumber }: { phoneNumber: string }) {
     };
 
     return (
-        <div className="flex flex-wrap items-center gap-1.5 border-b bg-[var(--wa-panel)] px-3 py-1.5">
+        <div className={className ?? 'flex flex-wrap items-center gap-1.5 border-b bg-[var(--wa-panel)] px-3 py-1.5'}>
             {assigned.map((l) => (
                 <LabelBadge key={l.id} label={l} size="xs" onRemove={() => toggle(l.id)} />
             ))}
