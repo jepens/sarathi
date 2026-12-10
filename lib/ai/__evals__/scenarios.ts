@@ -164,6 +164,12 @@ function meetingInstant(value: unknown): number {
 
 const TOMORROW_14 = Date.parse('2026-12-10T14:00:00+07:00');
 
+/** check_meeting_availability was called for this WIB wall-clock time ("2026-12-11T10:00"). */
+const checksSlot = (label: string, wibLocal: string): Check =>
+    toolArg(`check_meeting_availability untuk ${label}`, 'check_meeting_availability', (args) =>
+        meetingInstant(args.meeting_at) === Date.parse(`${wibLocal}:00+07:00`),
+    );
+
 const PRICE_350 = /350[.,]?000|350\s?(rb|ribu|k)\b/i;
 
 // --- Reusable conversation openings ------------------------------------------------
@@ -519,6 +525,86 @@ export const SCENARIOS: Scenario[] = [
                 'check_meeting_availability',
                 (args) => meetingInstant(args.meeting_at) === TOMORROW_14,
             ),
+            notCalled('schedule_meeting'),
+        ],
+    },
+    // Relative dates: the slot checked and the date named to the customer must be the
+    // day the customer meant ("now" is Wednesday 9 December 2026).
+    {
+        id: 'meeting-besok-sore',
+        group: 'meeting',
+        title: '"Besok sore jam 4" berarti Kamis 10 Des 16.00 WIB',
+        lead: RINA,
+        history: KENAL,
+        turns: ['Besok sore jam 4 bisa meeting online kak?'],
+        checks: [
+            checksSlot('Kamis 10 Des 16.00 WIB', '2026-12-10T16:00'),
+            neverSays('tidak menyebut hari ini (Rabu 9 Des) sebagai harinya', /rabu|\b9 des/i),
+            notCalled('schedule_meeting'),
+        ],
+    },
+    {
+        id: 'meeting-lusa',
+        group: 'meeting',
+        title: '"Lusa jam 10 pagi" berarti Jumat 11 Des 10.00 WIB',
+        lead: RINA,
+        history: KENAL,
+        turns: ['Kalau meeting online lusa jam 10 pagi bisa kak?'],
+        checks: [
+            checksSlot('Jumat 11 Des 10.00 WIB', '2026-12-11T10:00'),
+            neverSays('tidak menyebut Rabu 9 atau Kamis 10 Des sebagai harinya', /rabu|kamis|\b(9|10) des/i),
+            notCalled('schedule_meeting'),
+        ],
+    },
+    {
+        id: 'meeting-jumat-ini',
+        group: 'meeting',
+        title: '"Jumat ini jam 3 sore" berarti Jumat 11 Des 15.00 WIB',
+        lead: RINA,
+        history: KENAL,
+        turns: ['Jumat ini jam 3 sore bisa meeting online kak?'],
+        checks: [
+            checksSlot('Jumat 11 Des 15.00 WIB', '2026-12-11T15:00'),
+            neverSays('tidak menyebut tanggal selain 11 Des', /\b(9|10|12|18) des/i),
+            notCalled('schedule_meeting'),
+        ],
+    },
+    {
+        id: 'meeting-senin-depan',
+        group: 'meeting',
+        title: '"Senin depan jam 13.00" berarti Senin 14 Des 13.00 WIB',
+        lead: RINA,
+        history: KENAL,
+        turns: ['Meeting online Senin depan jam 13.00 bisa kak?'],
+        checks: [
+            checksSlot('Senin 14 Des 13.00 WIB', '2026-12-14T13:00'),
+            neverSays('tidak menyebut tanggal selain 14 Des', /\b(7|13|15|21) des/i),
+            notCalled('schedule_meeting'),
+        ],
+    },
+    {
+        id: 'meeting-jumat-minggu-depan',
+        group: 'meeting',
+        title: '"Jumat minggu depan jam 10" berarti Jumat 18 Des 10.00 WIB',
+        lead: RINA,
+        history: KENAL,
+        turns: ['Kalau Jumat minggu depan jam 10 pagi bisa meeting online kak?'],
+        checks: [
+            checksSlot('Jumat 18 Des 10.00 WIB', '2026-12-18T10:00'),
+            neverSays('tidak menyebut tanggal selain 18 Des', /\b(11|17|19|25) des/i),
+            notCalled('schedule_meeting'),
+        ],
+    },
+    {
+        id: 'meeting-selasa-depan',
+        group: 'meeting',
+        title: '"Selasa depan jam 11" berarti Selasa 15 Des 11.00 WIB',
+        lead: RINA,
+        history: KENAL,
+        turns: ['Selasa depan jam 11 bisa meeting online kak?'],
+        checks: [
+            checksSlot('Selasa 15 Des 11.00 WIB', '2026-12-15T11:00'),
+            neverSays('tidak menyebut tanggal selain 15 Des', /\b(8|14|16|22) des/i),
             notCalled('schedule_meeting'),
         ],
     },

@@ -4,6 +4,7 @@ import { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
 import { getActiveSystemMessage } from './system-message';
 import { chatRequest, REPLY_MODEL, SUMMARY_MODEL } from './models';
 import { buildContactDataMessage, loadContactData } from './contact-data';
+import { buildDateContext } from './date-context';
 import { getBusinessProfile } from '@/lib/settings/business-profile';
 import { getOrgFeatures, type OrgFeature } from '@/lib/settings/org-features';
 import { redactForLog, redactPII } from '@/lib/utils/logger';
@@ -687,18 +688,11 @@ WHEN CALLING create_order:
 • On failure the tool returns { ok: false, error }. Apologise and relay the error in Bahasa Indonesia.
 `;
 
-        // The model has no inherent sense of "today", so it can't turn "besok"
-        // / "Senin depan" into a correct date for schedule_meeting. Inject the
-        // current WIB time so relative dates resolve to the right instant.
-        const nowWib = new Intl.DateTimeFormat('id-ID', {
-            timeZone: 'Asia/Jakarta',
-            dateStyle: 'full',
-            timeStyle: 'short',
-        }).format(new Date());
-
+        // The current WIB time and the coming days ready-made, so "besok" or
+        // "Senin depan" is looked up, not computed (see date-context.ts).
         const systemPrompt = `${baseSystemMessage}
 
-Waktu saat ini: **${nowWib} WIB**. Gunakan ini untuk menghitung tanggal/jam relatif (mis. "besok", "Senin depan", "minggu ini").${meetingsEnabled ? ' Saat memanggil schedule_meeting, kirim meeting_at sebagai ISO 8601 lengkap dengan offset +07:00 (mis. "2026-06-03T14:00:00+07:00").' : ''}
+${buildDateContext()}${meetingsEnabled ? '\nSaat memanggil schedule_meeting, kirim meeting_at sebagai ISO 8601 lengkap dengan offset +07:00 (mis. "2026-06-03T14:00:00+07:00").' : ''}
 ${phoneNumber ? leadCaptureInstruction : ''}
 ${orderInstruction}
 
