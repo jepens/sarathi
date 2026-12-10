@@ -18,7 +18,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { sortLabels, type Label } from '@/lib/labels';
+import { labelColor, sortLabels, type Label } from '@/lib/labels';
 import { formatChatListTime } from '@/lib/whatsapp/chat-time';
 
 interface Chat {
@@ -302,7 +302,10 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                 })}
             </div>
 
-            <div className="flex-1 overflow-y-auto">
+            {/* `relative`: a row's screen-reader-only text ("Manual" between md
+                and xl) is absolutely positioned; without a positioned scroller
+                it escapes the clipping and makes the whole page scroll. */}
+            <div className="relative flex-1 overflow-y-auto">
                 {loading ? (
                     <div className="divide-y divide-border/40">
                         {Array.from({ length: 8 }).map((_, i) => (
@@ -346,6 +349,7 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                     <div>
                         {filteredChats.map((chat) => {
                             const reply = needsReply(chat);
+                            const rowLabels = labelsByPhone.get(chat.phone_number) ?? [];
                             return (
                             <button
                                 key={chat.phone_number}
@@ -384,6 +388,25 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                                             {chat.last_message}
                                         </p>
                                         <span className="flex shrink-0 items-center gap-1">
+                                            {/* Labels as colour dots, so every row keeps the same
+                                                height; the names are in the tooltip, in the label
+                                                filter above and in "Info kontak". */}
+                                            {rowLabels.length > 0 && (
+                                                <span
+                                                    title={`Label: ${rowLabels.map((l) => l.name).join(', ')}`}
+                                                    aria-label={`Label: ${rowLabels.map((l) => l.name).join(', ')}`}
+                                                    className="flex items-center gap-0.5"
+                                                >
+                                                    {rowLabels.slice(0, 3).map((l) => (
+                                                        <span key={l.id} className={cn('h-2 w-2 rounded-full', labelColor(l.color).dot)} />
+                                                    ))}
+                                                    {rowLabels.length > 3 && (
+                                                        <span className="text-[10px] font-medium leading-none text-[var(--wa-text-muted)]">
+                                                            +{rowLabels.length - 3}
+                                                        </span>
+                                                    )}
+                                                </span>
+                                            )}
                                             {chat.ai_enabled === false && (
                                                 <span
                                                     title="AI dimatikan untuk chat ini — dibalas tim"
@@ -414,22 +437,6 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                                             )}
                                         </span>
                                     </div>
-                                    {(() => {
-                                        const rowLabels = labelsByPhone.get(chat.phone_number);
-                                        if (!rowLabels || rowLabels.length === 0) return null;
-                                        return (
-                                            <div className="mt-1 flex items-center gap-1 overflow-hidden">
-                                                {rowLabels.slice(0, 3).map((l) => (
-                                                    <LabelBadge key={l.id} label={l} size="xs" className="max-w-28" />
-                                                ))}
-                                                {rowLabels.length > 3 && (
-                                                    <span className="text-[10px] font-medium text-[var(--wa-text-muted)]">
-                                                        +{rowLabels.length - 3}
-                                                    </span>
-                                                )}
-                                            </div>
-                                        );
-                                    })()}
                                 </div>
                             </button>
                             );

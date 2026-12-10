@@ -7,7 +7,7 @@ import { useCoalesced, useOrgRealtime, useOrgRefetch } from '@/components/realti
 import { createListGuard } from '@/lib/realtime/list-guard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Send, MoreVertical, Check, CheckCheck, AlertCircle, FileText, Store, Clock, ChevronLeft, Trash2, Paperclip, X, Loader2, Download, ImageOff, Mic, Film, Zap, Smile, Search, ChevronUp, ChevronDown, Reply } from 'lucide-react';
+import { Send, MoreVertical, Check, CheckCheck, AlertCircle, FileText, Store, Clock, ChevronLeft, Trash2, Paperclip, X, Loader2, Download, ImageOff, Mic, Film, Zap, Smile, Search, ChevronUp, ChevronDown, Reply, Info, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { SendTemplateDialog } from './SendTemplateDialog';
@@ -27,6 +27,8 @@ import { EmojiPickerPanel } from './EmojiPicker';
 import { HighlightedText } from './HighlightedText';
 import { QuotedMessage } from './QuotedMessage';
 import { ChatLabelsBar } from './ChatLabelsBar';
+import { ContactInfoPanel, type ContactDetail } from './ContactInfoPanel';
+import { useIsDesktop } from './use-is-desktop';
 import { ChatMediaPlayer } from './ChatMediaPlayer';
 import { formatClock, formatDayLabel } from '@/lib/whatsapp/chat-time';
 import {
@@ -36,6 +38,7 @@ import {
     type QuickReply,
 } from '@/lib/quick-replies';
 import { chatMediaHref } from '@/lib/storage/chat-media';
+import { stripAuditLines } from '@/lib/proposals/notes';
 
 const STAGE_LABELS: Record<string, string> = {
     new: 'Baru',
@@ -104,8 +107,18 @@ interface Message {
     wa_message_id?: string | null;
     reply_to_wamid?: string | null;
     // A voice note's transcript (lib/whatsapp/voice-transcript.ts) and a photo's
-    // note (lib/whatsapp/photo-reading.ts), among other keys.
-    metadata?: { transcript?: unknown; transcript_skipped?: unknown; photo_reading?: unknown } | null;
+    // note (lib/whatsapp/photo-reading.ts), and who wrote an outgoing message
+    // (`source`), among other keys.
+    metadata?: { transcript?: unknown; transcript_skipped?: unknown; photo_reading?: unknown; source?: unknown } | null;
+}
+
+// Whether the AI wrote an outgoing message: its replies and its follow-ups are
+// the only sends that say so in the data. A message without the mark came from
+// the team, from a Flow, or from the AI before the mark existed, so nothing is
+// claimed about it.
+function aiSourceOf(msg: Message): 'ai' | 'ai_followup' | null {
+    const source = msg.metadata?.source;
+    return source === 'ai' || source === 'ai_followup' ? source : null;
 }
 
 // Merge rows read by id into the open thread: replace the known ids, add the
@@ -172,6 +185,11 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
         location_pref: string | null;
         vendor_category: string | null;
         vendor_offering: string | null;
+        email: string | null;
+        event_date_pref: string | null;
+        event_goals: string | null;
+        budget_range: string | null;
+        notes: string | null;
         ai_enabled: boolean;
     }>({
         lead_stage: null,
@@ -180,6 +198,11 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
         location_pref: null,
         vendor_category: null,
         vendor_offering: null,
+        email: null,
+        event_date_pref: null,
+        event_goals: null,
+        budget_range: null,
+        notes: null,
         ai_enabled: true,
     });
     const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
@@ -191,6 +214,11 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
     const [replyingTo, setReplyingTo] = useState<Message | null>(null);
     const [lightbox, setLightbox] = useState<{ url: string; name: string } | null>(null);
     const [contactCompany, setContactCompany] = useState<string | null>(null);
+    // "Info kontak" beside the conversation (laptop). Stays as it is when
+    // another chat is picked, like WhatsApp Web.
+    const [infoOpen, setInfoOpen] = useState(false);
+    const infoTriggerRef = useRef<HTMLButtonElement>(null);
+    const isDesktop = useIsDesktop();
     // Quick replies (balasan cepat): the full list + the two ways to invoke them
     // — the ⚡ picker (searchable) and the "/" autocomplete (keyboard-driven).
     const [quickReplies, setQuickReplies] = useState<QuickReply[]>([]);
@@ -238,12 +266,12 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
         atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
     }, []);
 
-    // Contact info for the header + CRM strip.
+    // Contact info for the header, the CRM strip (phone) and "Info kontak".
     const fetchHeader = useCallback(async () => {
         if (!orgId) return;
         const { data: contactData } = await supabase
             .from('whatsapp_chats')
-            .select('contact_name, contact_type, company, last_message_at, last_inbound_at, lead_stage, event_interest, participant_count, location_pref, vendor_category, vendor_offering, ai_enabled')
+            .select('contact_name, contact_type, company, last_message_at, last_inbound_at, lead_stage, event_interest, participant_count, location_pref, vendor_category, vendor_offering, email, event_date_pref, event_goals, budget_range, notes, ai_enabled')
             .eq('org_id', orgId)
             .eq('phone_number', phoneNumber)
             .single();
@@ -262,6 +290,11 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                 location_pref: contactData.location_pref,
                 vendor_category: contactData.vendor_category,
                 vendor_offering: contactData.vendor_offering,
+                email: contactData.email,
+                event_date_pref: contactData.event_date_pref,
+                event_goals: contactData.event_goals,
+                budget_range: contactData.budget_range,
+                notes: contactData.notes,
                 ai_enabled: contactData.ai_enabled ?? true,
             });
         }
@@ -646,6 +679,50 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
 
     const windowExpired = isWindowExpired(lastInboundAt);
 
+    // What the team knows about the contact: one line under the name in the
+    // header, the full list in "Info kontak".
+    const isVendor = contactType === 'vendor';
+    const stageLabel = crm.lead_stage ? (STAGE_LABELS[crm.lead_stage] ?? crm.lead_stage) : null;
+    const pax = crm.participant_count ? `${crm.participant_count} pax` : null;
+    // Stored as a lowercase key ("catering", "mc"); shown as on the Vendors page.
+    const vendorCategory = !crm.vendor_category
+        ? null
+        : crm.vendor_category === 'mc'
+          ? 'MC'
+          : crm.vendor_category.charAt(0).toUpperCase() + crm.vendor_category.slice(1);
+    const crmSummary = (
+        isVendor
+            ? [vendorCategory, crm.vendor_offering]
+            : [stageLabel && `Tahap ${stageLabel}`, crm.event_interest, pax, crm.location_pref]
+    )
+        .filter(Boolean)
+        .join(' · ');
+    const notes = stripAuditLines(crm.notes) || null;
+    const contactDetails: ContactDetail[] = isVendor
+        ? [
+              { label: 'Kategori', value: vendorCategory },
+              { label: 'Tawaran', value: crm.vendor_offering },
+              { label: 'Email', value: crm.email },
+              { label: 'Catatan', value: notes, multiline: true },
+          ]
+        : [
+              { label: 'Tahap', value: stageLabel },
+              { label: 'Jenis acara', value: crm.event_interest },
+              { label: 'Peserta', value: pax },
+              { label: 'Lokasi', value: crm.location_pref },
+              { label: 'Tanggal', value: crm.event_date_pref },
+              { label: 'Budget', value: crm.budget_range },
+              { label: 'Tujuan', value: crm.event_goals },
+              { label: 'Instansi', value: contactCompany },
+              { label: 'Email', value: crm.email },
+              { label: 'Catatan', value: notes, multiline: true },
+          ];
+
+    const closeInfo = () => {
+        setInfoOpen(false);
+        infoTriggerRef.current?.focus();
+    };
+
     // ---- Quick replies: derived menu state + insert/keyboard handlers ----
     const qrVars = { nama: contactName, perusahaan: contactCompany, event: crm.event_interest };
     const slashQuery = parseSlashQuery(newMessage);
@@ -838,8 +915,34 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
         }
     };
 
+    const headerAvatar = (
+        <span className="h-10 w-10 rounded-full bg-[var(--wa-avatar)] flex items-center justify-center shrink-0">
+            {isVendor ? (
+                <Store className="w-5 h-5 text-orange-500" />
+            ) : (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 text-[var(--wa-icon)]" aria-hidden="true">
+                    <path fillRule="evenodd" d="M7.5 6a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM3.751 20.105a8.25 8.25 0 0116.498 0 .75.75 0 01-.437.695A18.683 18.683 0 0112 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 01-.437-.695z" clipRule="evenodd" />
+                </svg>
+            )}
+        </span>
+    );
+
+    // AI/Manual takeover: in the header on a laptop, in the CRM strip on a phone.
+    const aiSwitch = (
+        <div
+            className="flex shrink-0 items-center gap-1.5 select-none"
+            title="Saat Manual, AI berhenti membalas otomatis dan Anda menangani chat ini sendiri."
+        >
+            <span className={cn('text-[12px] font-medium', crm.ai_enabled ? 'text-emerald-600' : 'text-zinc-500')}>
+                {crm.ai_enabled ? 'AI aktif' : 'Manual'}
+            </span>
+            <Switch checked={crm.ai_enabled} onCheckedChange={toggleAi} aria-label="Toggle balasan otomatis AI" />
+        </div>
+    );
+
     return (
-        <div className="flex flex-col h-full bg-[var(--wa-paper)]">
+        <div className="relative flex h-full">
+        <div className="flex min-w-0 flex-1 flex-col bg-[var(--wa-paper)]">
             <div className="p-3 border-b flex justify-between items-center gap-2 bg-[var(--wa-panel)] shadow-sm flex-shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
                     {onBack && (
@@ -852,24 +955,45 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                             <ChevronLeft className="h-5 w-5" />
                         </button>
                     )}
-                    <div className="h-10 w-10 rounded-full bg-[var(--wa-avatar)] flex items-center justify-center shrink-0">
-                        {contactType === 'vendor' ? (
-                            <Store className="w-5 h-5 text-orange-500" />
-                        ) : (
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 text-[var(--wa-icon)]">
-                                <path fillRule="evenodd" d="M7.5 6a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM3.751 20.105a8.25 8.25 0 0116.498 0 .75.75 0 01-.437.695A18.683 18.683 0 0112 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 01-.437-.695z" clipRule="evenodd" />
-                            </svg>
-                        )}
-                    </div>
-                    <div className="min-w-0">
-                        <h2 className="font-semibold text-sm text-[var(--wa-text)] flex items-center gap-2 min-w-0">
-                            <span className="truncate">{contactName || phoneNumber}</span>
-                            <ContactTypeBadge type={contactType} />
+                    {isDesktop ? (
+                        // Laptop: one row, as in WhatsApp Web. The name opens
+                        // "Info kontak"; what the team knows sits under it.
+                        <h2 className="-ml-1 min-w-0">
+                            <button
+                                ref={infoTriggerRef}
+                                type="button"
+                                onClick={() => setInfoOpen((open) => !open)}
+                                aria-expanded={infoOpen}
+                                title="Info kontak"
+                                className="-my-1 flex max-w-full items-center gap-2 rounded-lg py-1 pl-1 pr-2 text-left hover:bg-black/5 dark:hover:bg-white/10"
+                            >
+                                {headerAvatar}
+                                <span className="min-w-0">
+                                    <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[var(--wa-text)]">
+                                        <span className="truncate">{contactName || phoneNumber}</span>
+                                        <ContactTypeBadge type={contactType} className="shrink-0" />
+                                    </span>
+                                    <span className="block truncate text-xs font-normal text-[var(--wa-text-muted)]">
+                                        {crmSummary || formatLastActive(lastMessageAt) || phoneNumber}
+                                    </span>
+                                </span>
+                            </button>
                         </h2>
-                        <p className="text-xs text-[var(--wa-text-muted)] truncate">{formatLastActive(lastMessageAt) || phoneNumber}</p>
-                    </div>
+                    ) : (
+                        <>
+                            {headerAvatar}
+                            <div className="min-w-0">
+                                <h2 className="font-semibold text-sm text-[var(--wa-text)] flex items-center gap-2 min-w-0">
+                                    <span className="truncate">{contactName || phoneNumber}</span>
+                                    <ContactTypeBadge type={contactType} />
+                                </h2>
+                                <p className="text-xs text-[var(--wa-text-muted)] truncate">{formatLastActive(lastMessageAt) || phoneNumber}</p>
+                            </div>
+                        </>
+                    )}
                 </div>
-                <div className="flex gap-4 text-[var(--wa-header-icon)] shrink-0">
+                <div className="flex items-center gap-4 text-[var(--wa-header-icon)] shrink-0">
+                    {isDesktop && aiSwitch}
                     <button
                         type="button"
                         aria-label="Cari dalam percakapan"
@@ -889,6 +1013,12 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                             </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                            {isDesktop && (
+                                <DropdownMenuItem onClick={() => setInfoOpen(true)}>
+                                    <Info className="mr-2 h-4 w-4" />
+                                    Info kontak
+                                </DropdownMenuItem>
+                            )}
                             <DropdownMenuItem
                                 onClick={() => setDeleteOpen(true)}
                                 className="text-red-600 focus:text-red-600 dark:text-red-400 dark:focus:text-red-400"
@@ -901,7 +1031,8 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                 </div>
             </div>
 
-            <ChatLabelsBar phoneNumber={phoneNumber} />
+            {/* Phone only: on a laptop the labels live in "Info kontak". */}
+            {!isDesktop && <ChatLabelsBar phoneNumber={phoneNumber} />}
 
             {searchOpen && (
                 <div className="flex items-center gap-2 border-b bg-[var(--wa-panel)] px-3 py-2">
@@ -954,7 +1085,9 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                 </div>
             )}
 
-            {/* CRM context + AI/Manual takeover toggle */}
+            {/* CRM context + AI/Manual takeover toggle. Phone only: on a laptop
+                the header and "Info kontak" carry both. */}
+            {!isDesktop && (
             <div className="px-3 py-1.5 bg-[var(--wa-crm)] border-b flex items-center justify-between gap-3">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-[var(--wa-text-muted)]">
                     {contactType === 'vendor' ? (
@@ -983,16 +1116,9 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                         <span className="italic">Belum ada detail lead</span>
                     )}
                 </div>
-                <div
-                    className="flex shrink-0 items-center gap-1.5 select-none"
-                    title="Saat Manual, AI berhenti membalas otomatis dan Anda menangani chat ini sendiri."
-                >
-                    <span className={cn('text-[12px] font-medium', crm.ai_enabled ? 'text-emerald-600' : 'text-zinc-500')}>
-                        {crm.ai_enabled ? 'AI aktif' : 'Manual'}
-                    </span>
-                    <Switch checked={crm.ai_enabled} onCheckedChange={toggleAi} aria-label="Toggle balasan otomatis AI" />
-                </div>
+                {aiSwitch}
             </div>
+            )}
 
             <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto p-4">
                 <div className="flex flex-col space-y-4 pb-4">
@@ -1021,6 +1147,7 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
 
                                 const isOutbound = msg.role === 'assistant';
                                 const failed = isOutbound && msg.status === 'failed';
+                                const aiSource = isOutbound ? aiSourceOf(msg) : null;
                                 const replyParent = msg.reply_to_wamid
                                     ? messageByWamid.get(msg.reply_to_wamid)
                                     : undefined;
@@ -1195,6 +1322,15 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                                             </p>
                                         )}
                                         <div className="flex items-center justify-end gap-1 mt-1 text-[10px] text-[var(--wa-text-muted)]">
+                                            {aiSource && (
+                                                <span
+                                                    title={aiSource === 'ai_followup' ? 'Follow-up otomatis dari AI' : 'Dibalas otomatis oleh AI'}
+                                                    className="inline-flex items-center gap-0.5 rounded bg-black/[0.06] px-1 py-px font-semibold dark:bg-white/10"
+                                                >
+                                                    <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                                                    {aiSource === 'ai_followup' ? 'AI · follow-up' : 'AI'}
+                                                </span>
+                                            )}
                                             <span>
                                                 {formatClock(new Date(msg.created_at))}
                                             </span>
@@ -1438,6 +1574,19 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                     </form>
                 </div>
             </div>
+        </div>
+
+            {isDesktop && infoOpen && (
+                <ContactInfoPanel
+                    phoneNumber={phoneNumber}
+                    contactName={contactName}
+                    contactType={contactType}
+                    lastActive={formatLastActive(lastMessageAt)}
+                    details={contactDetails}
+                    onClose={closeInfo}
+                    onDelete={() => setDeleteOpen(true)}
+                />
+            )}
 
             <Dialog open={!!lightbox} onOpenChange={(o) => { if (!o) setLightbox(null); }}>
                 <DialogContent className="max-w-2xl">
