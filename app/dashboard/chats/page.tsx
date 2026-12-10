@@ -13,6 +13,17 @@ function ChatsInbox() {
     const [selectedPhone, setSelectedPhone] = useState<string | null>(
         () => searchParams.get('phone')
     );
+    // A message picked from the search results: its chat opens at it. A new
+    // object per pick, so picking the same result again goes there again.
+    const [jump, setJump] = useState<{ phone: string; id: string } | null>(null);
+    const openChat = (phone: string | null) => {
+        setJump(null);
+        setSelectedPhone(phone);
+    };
+    const openMessage = (phone: string, id: string) => {
+        setSelectedPhone(phone);
+        setJump({ phone, id });
+    };
 
     return (
         // Master-detail: ONE pane on mobile — the list, then it swaps to the
@@ -37,7 +48,12 @@ function ChatsInbox() {
                     selectedPhone ? 'hidden md:block' : 'block'
                 )}
             >
-                <ChatList selectedPhone={selectedPhone} onSelect={setSelectedPhone} />
+                <ChatList
+                    selectedPhone={selectedPhone}
+                    onSelect={openChat}
+                    onOpenMessage={openMessage}
+                    selectedMessageId={jump?.id ?? null}
+                />
             </div>
             <div
                 className={cn(
@@ -48,7 +64,8 @@ function ChatsInbox() {
                 {selectedPhone ? (
                     <ChatWindow
                         phoneNumber={selectedPhone}
-                        onBack={() => setSelectedPhone(null)}
+                        onBack={() => openChat(null)}
+                        jumpTo={jump}
                     />
                 ) : (
                     <div className="flex h-full flex-col items-center justify-center p-8 text-center text-muted-foreground">
