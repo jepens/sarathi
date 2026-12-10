@@ -157,6 +157,7 @@ import { POST as chatSendPOST } from '@/app/api/chat/send/route';
 import { POST as chatSendMediaPOST } from '@/app/api/chat/send-media/route';
 import { POST as ingestPOST } from '@/app/api/ingest/route';
 import { POST as knowledgePOST } from '@/app/api/knowledge/text/route';
+import { GET as questionsGET, POST as questionsPOST } from '@/app/api/knowledge/questions/route';
 import { POST as productsPOST } from '@/app/api/products/route';
 import { DELETE as documentsDELETE } from '@/app/api/documents/route';
 import { GET as statsGET } from '@/app/api/dashboard/stats/route';
@@ -239,6 +240,22 @@ const routes: RouteCase[] = [
         name: 'POST /api/knowledge/text',
         request: () => jsonReq('http://localhost/api/knowledge/text', { title: 'T', content: 'C' }),
         call: (r) => knowledgePOST(r),
+    },
+    {
+        name: 'GET /api/knowledge/questions',
+        request: () => new Request('http://localhost/api/knowledge/questions'),
+        call: () => questionsGET(),
+    },
+    {
+        name: 'POST /api/knowledge/questions',
+        request: () =>
+            jsonReq('http://localhost/api/knowledge/questions', {
+                id: '0b0e6c1e-1111-4222-8333-444455556666',
+                action: 'save',
+                question: 'Q',
+                answer: 'A',
+            }),
+        call: (r) => questionsPOST(r),
     },
     {
         name: 'POST /api/products',

@@ -79,6 +79,15 @@ describe('logSystemMessage', () => {
         expect(h.fake.calls[1].payload).not.toHaveProperty('wa_message_id');
     });
 
+    it('stores the marks a note is given (metadata), and only then', async () => {
+        const metadata = { team_question: { question: 'Apakah bisa cicilan?', status: 'new' } };
+        await logSystemMessage(ORG, PHONE, 'Catatan uji', { metadata });
+        expect(h.fake.calls[1].payload).toEqual({ org_id: ORG, phone_number: PHONE, role: 'system', content: 'Catatan uji', metadata });
+        h.fake = makeFakeSupabase({});
+        await logSystemMessage(ORG, PHONE, 'Catatan uji');
+        expect(h.fake.calls[1].payload).not.toHaveProperty('metadata');
+    });
+
     it("a second note for the same inbound message (23505) is a 'duplicate', not an error", async () => {
         h.fake = makeFakeSupabase({
             resolve: (c) => (c.table === 'whatsapp_messages' ? { data: null, error: { code: '23505' } } : { data: null, error: null }),

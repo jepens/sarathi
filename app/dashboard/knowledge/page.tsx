@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { UploadZone } from '@/components/knowledge/upload-zone';
+import { TeamQuestions } from '@/components/knowledge/team-questions';
 import { DocumentList } from '@/components/dashboard/DocumentList';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -84,6 +85,9 @@ export default function KnowledgePage() {
                     </CardContent>
                 </Card>
             </div>
+
+            {/* Questions the AI passed to the team: answered here, they become KB entries */}
+            <TeamQuestions onSaved={fetchDocuments} />
 
             <div className="grid gap-4 sm:gap-8 md:grid-cols-2">
                 <div className="space-y-4">

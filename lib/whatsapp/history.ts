@@ -18,6 +18,9 @@ import { whatsappLogger } from '@/lib/utils/logger';
 // contact-card note, D23-3): the unique index on (org_id, wa_message_id,
 // role) then turns a second note for the same message, from a redelivery,
 // into a 23505, reported as 'duplicate'.
+//
+// metadata marks what the note is about, for a page that lists such notes
+// (a question the AI passed to the team: lib/whatsapp/team-question.ts).
 
 export interface SystemMessageResult {
     status: 'stored' | 'duplicate' | 'failed';
@@ -31,7 +34,7 @@ export async function logSystemMessage(
     orgId: string,
     phoneNumber: string,
     content: string,
-    opts: { touchChat?: boolean; waMessageId?: string } = {},
+    opts: { touchChat?: boolean; waMessageId?: string; metadata?: Record<string, unknown> } = {},
 ): Promise<SystemMessageResult> {
     try {
         const supabase = await createServiceOrServerClient();
@@ -64,6 +67,7 @@ export async function logSystemMessage(
                 role: 'system',
                 content: content,
                 ...(opts.waMessageId ? { wa_message_id: opts.waMessageId } : {}),
+                ...(opts.metadata ? { metadata: opts.metadata } : {}),
             });
         if (noteError) {
             if (opts.waMessageId && (noteError as { code?: unknown }).code === '23505') {
