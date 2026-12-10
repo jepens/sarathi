@@ -767,7 +767,10 @@ describe('processQueue — a question for the team is noted in the chat after th
         expect(queueUpdates(fake.calls, 'completed')).toHaveLength(1);
         expect(teamQuestionNotice(QUESTION)).toContain(`"${QUESTION}"`);
         expect(logSystemMock).toHaveBeenCalledTimes(1);
-        expect(logSystemMock).toHaveBeenCalledWith(ORG, PHONE, teamQuestionNotice(QUESTION));
+        // The mark in metadata is what the Knowledge Base page lists the question by.
+        expect(logSystemMock).toHaveBeenCalledWith(ORG, PHONE, teamQuestionNotice(QUESTION), {
+            metadata: { team_question: { question: QUESTION, status: 'new' } },
+        });
         expect(aiOff(fake.calls)).toBe(false);
     });
 

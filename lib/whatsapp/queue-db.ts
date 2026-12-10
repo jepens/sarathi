@@ -9,6 +9,7 @@ import { logSystemMessage } from '@/lib/whatsapp/history';
 import { describeErrorForOps, isWhatsAppTokenError, recordOpsEvent } from '@/lib/ops/events';
 import { consumeOrgQuota } from '@/lib/quota/org-quota';
 import { isOtherNumberRow } from '@/lib/whatsapp/other-number';
+import { teamQuestionMetadata, teamQuestionNotice } from '@/lib/whatsapp/team-question';
 
 import { SupabaseClient } from '@supabase/supabase-js';
 
@@ -62,10 +63,9 @@ function isUnprocessableRow(metadata: unknown): boolean {
 export const HANDOFF_MANUAL_MODE_NOTICE =
     'Handoff ke tim: balasan otomatis AI dimatikan untuk chat ini. Balas customer secara manual, atau nyalakan lagi lewat switch "AI aktif".';
 
-// Operator-facing note logged for a question the AI passed to the team (ask_team).
-export function teamQuestionNotice(question: string): string {
-    return `Pertanyaan pelanggan yang belum bisa dijawab AI: "${question}". Jawab pelanggan di chat ini (AI tetap aktif). Bila jawabannya berlaku umum, tambahkan ke Knowledge Base supaya AI bisa menjawabnya sendiri.`;
-}
+// Operator-facing note logged for a question the AI passed to the team
+// (ask_team). Its text and the mark on its row: team-question.ts.
+export { teamQuestionNotice };
 
 // Operator-facing notes of the off-topic rule (owner decision 2026-12-08): a
 // contact whose messages are not about the business leaves the leads, and
@@ -441,9 +441,12 @@ async function processConversation(jobs: QueueJob[], supabase: SupabaseClient): 
         // Questions the AI passed to the team (ask_team): a note per question
         // in the chat thread, where the operators answer. Also only now, after
         // the reply was delivered: a retried turn would note them twice. The AI
-        // stays on. Best-effort (logSystemMessage reports, never throws).
+        // stays on. Best-effort (logSystemMessage reports, never throws). The
+        // mark in metadata is what the Knowledge Base page lists the question by.
         for (const question of aiResponse.teamQuestions ?? []) {
-            await logSystemMessage(orgId, phoneNumber, teamQuestionNotice(question));
+            await logSystemMessage(orgId, phoneNumber, teamQuestionNotice(question), {
+                metadata: teamQuestionMetadata(question),
+            });
         }
 
         // The off-topic rule, also only after the reply was delivered and
