@@ -44,6 +44,7 @@ type NavItem = {
 // mobile drawer so the two can never drift apart.
 const NAV_ITEMS: NavItem[] = [
     { href: "/dashboard", label: "Beranda", icon: Home },
+    { href: "/dashboard/chats", label: "WhatsApp", icon: MessageCircle, match: "startsWith" },
     { href: "/dashboard/knowledge", label: "Knowledge Base", icon: BookOpen },
     { href: "/dashboard/products", label: "Paket Acara", icon: ShoppingBag },
     { href: "/dashboard/orders", label: "Bookings", icon: ClipboardList },
@@ -52,7 +53,6 @@ const NAV_ITEMS: NavItem[] = [
     { href: "/dashboard/calendar", label: "Kalender", icon: Calendar },
     { href: "/dashboard/reports", label: "Laporan", icon: BarChart3 },
     { href: "/dashboard/chat", label: "AI Chat", icon: MessageSquare },
-    { href: "/dashboard/chats", label: "WhatsApp Inbox", icon: MessageCircle, match: "startsWith" },
     { href: "/dashboard/contacts", label: "Kontak", icon: Users, match: "startsWith" },
     { href: "/dashboard/vendors", label: "Vendors", icon: Building2, match: "startsWith" },
     { href: "/dashboard/settings", label: "Pengaturan", icon: Settings },
@@ -62,6 +62,18 @@ const NAV_ITEMS: NavItem[] = [
 // read server-side in the dashboard layout, sets the initial width with no
 // collapse/expand flash on load.
 const COLLAPSE_COOKIE = "sidebar_collapsed"
+// The inbox keeps a choice of its own. It is an edge-to-edge workspace (see
+// app/dashboard/chats/page.tsx) that opens with the icon rail, as in WhatsApp
+// Web, until the user shows the menu there; the choice made on the other
+// pages is left alone.
+const CHATS_COLLAPSE_COOKIE = "sidebar_collapsed_chats"
+
+// Row height of the icon rail. The rail holds 18 rows (brand, toggle, 13
+// destinations, 3 utilities); at the default 36px plus the roomier spacing of
+// the full menu it is 800px tall, more than a laptop window (about 630 to 730px
+// of page height). At 32px with tight spacing it is about 650px. A window
+// shorter than that scrolls the rail.
+const RAIL_ROW = "h-8"
 
 function isActive(pathname: string, item: NavItem): boolean {
     return item.match === "startsWith"
@@ -72,11 +84,12 @@ function isActive(pathname: string, item: NavItem): boolean {
 // Active state is a left "you are here" rail (a 2px --primary bar inset on the
 // edge) plus a quiet accent fill — a tab-style marker rather than a filled
 // button, shared identically by the rail and the drawer. Collapsed centres the
-// icon and drops the gap/padding so it reads as a pure icon rail.
+// icon and drops the gap/padding so it reads as a pure icon rail; its rows are
+// a step shorter (see RAIL_ROW) so the whole rail fits a laptop window.
 function navItemClasses(active: boolean, collapsed: boolean): string {
     return cn(
         "relative w-full font-normal text-sidebar-foreground/70",
-        collapsed ? "justify-center gap-0 px-0" : "justify-start gap-2",
+        collapsed ? cn(RAIL_ROW, "justify-center gap-0 px-0") : "justify-start gap-2",
         "hover:bg-sidebar-accent hover:text-sidebar-foreground",
         active &&
             "bg-sidebar-accent font-medium text-sidebar-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand-gold before:content-['']"
@@ -118,13 +131,16 @@ export function SidebarNav({
     }
 
     return (
-        <div className="flex flex-1 flex-col justify-between overflow-y-auto">
-            <div className="space-y-4 py-4">
-                <div className={cn("py-2", collapsed ? "px-2" : "px-3")}>
+        // `relative` keeps absolutely positioned bits (the sr-only label of the
+        // theme button) inside this scroller; without it they sit at their
+        // unscrolled position and make the page itself scrollable.
+        <div className="relative flex flex-1 flex-col justify-between overflow-y-auto [scrollbar-color:color-mix(in_srgb,var(--sidebar-foreground)_25%,transparent)_transparent] [scrollbar-width:thin]">
+            <div className={collapsed ? "py-2" : "py-4"}>
+                <div className={collapsed ? "px-2" : "px-3 py-2"}>
                     <div
                         className={cn(
-                            "mb-3 flex items-center",
-                            collapsed ? "flex-col gap-2" : "gap-1 px-4"
+                            "flex items-center",
+                            collapsed ? "mb-2 flex-col gap-1" : "mb-3 gap-1 px-4"
                         )}
                     >
                         <Brand collapsed={collapsed} />
@@ -132,8 +148,8 @@ export function SidebarNav({
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                aria-label={collapsed ? "Lebarkan menu" : "Ciutkan menu"}
-                                title={collapsed ? "Lebarkan menu (Ctrl/⌘ B)" : "Ciutkan menu (Ctrl/⌘ B)"}
+                                aria-label={collapsed ? "Tampilkan menu" : "Ciutkan menu"}
+                                title={collapsed ? "Tampilkan menu (Ctrl/⌘ B)" : "Ciutkan menu (Ctrl/⌘ B)"}
                                 onClick={onToggleCollapse}
                                 className={cn(
                                     "size-8 shrink-0 text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground",
@@ -156,7 +172,7 @@ export function SidebarNav({
                             {businessName}
                         </p>
                     )}
-                    <nav className="space-y-1">
+                    <nav className={collapsed ? "space-y-0.5" : "space-y-1"}>
                         {NAV_ITEMS.map((item) => {
                             const Icon = item.icon
                             return (
@@ -197,25 +213,26 @@ export function SidebarNav({
                 </div>
             </div>
             <div
-                className={cn(
-                    "space-y-1 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]",
-                    collapsed ? "px-2" : "px-3"
-                )}
+                className={
+                    collapsed
+                        ? "space-y-0.5 px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+                        : "space-y-1 px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+                }
             >
                 {collapsed ? (
-                    <div className="flex justify-center">
+                    <div className={cn(RAIL_ROW, "flex items-center justify-center")}>
                         <NotificationBell variant="icon" />
                     </div>
                 ) : (
                     <NotificationBell variant="row" />
                 )}
-                <ModeToggle collapsed={collapsed} />
+                <ModeToggle collapsed={collapsed} className={collapsed ? RAIL_ROW : undefined} />
                 <Button
                     variant="ghost"
                     title={collapsed ? "Keluar" : undefined}
                     className={cn(
                         "w-full gap-2 text-red-500 hover:bg-red-500/10 hover:text-red-600 dark:hover:bg-red-950/40",
-                        collapsed ? "justify-center px-0" : "justify-start"
+                        collapsed ? cn(RAIL_ROW, "justify-center px-0") : "justify-start"
                     )}
                     onClick={handleLogout}
                 >
@@ -230,6 +247,8 @@ export function SidebarNav({
 type SidebarProps = React.HTMLAttributes<HTMLDivElement> & {
     /** Initial collapsed state, read from the cookie server-side (avoids a flash). */
     defaultCollapsed?: boolean
+    /** The same for the inbox, which opens collapsed unless the user chose otherwise. */
+    defaultChatsCollapsed?: boolean
     /** The org's own business name (D42), or null to show none. */
     businessName?: string | null
 }
@@ -237,31 +256,33 @@ type SidebarProps = React.HTMLAttributes<HTMLDivElement> & {
 /**
  * Desktop rail. Hidden below md, where <MobileNav /> takes over with a drawer.
  * Collapses to an icon-only rail (WhatsApp-Web style); the choice persists via a
- * cookie and toggles with the control in the header or Cmd/Ctrl+B.
+ * cookie and toggles with the control in the header or Cmd/Ctrl+B. The inbox
+ * remembers its own choice (see CHATS_COLLAPSE_COOKIE).
  */
-export function Sidebar({ className, defaultCollapsed = false, businessName }: SidebarProps) {
+export function Sidebar({
+    className,
+    defaultCollapsed = false,
+    defaultChatsCollapsed = true,
+    businessName,
+}: SidebarProps) {
     const [collapsed, setCollapsed] = useState(defaultCollapsed)
-    // The inbox is an edge-to-edge workspace (see app/dashboard/chats/page.tsx):
-    // there the nav is always the icon rail, as in WhatsApp Web, and exactly one
-    // screen tall so a long menu scrolls inside the rail instead of moving the
-    // conversation. The saved wide/narrow choice still applies everywhere else.
-    const railOnly = usePathname().startsWith("/dashboard/chats")
+    const [chatsCollapsed, setChatsCollapsed] = useState(defaultChatsCollapsed)
+    const inChats = usePathname().startsWith("/dashboard/chats")
 
     const toggle = useCallback(() => {
-        setCollapsed((c) => {
+        const set = inChats ? setChatsCollapsed : setCollapsed
+        const cookie = inChats ? CHATS_COLLAPSE_COOKIE : COLLAPSE_COOKIE
+        set((c) => {
             const next = !c
-            document.cookie = `${COLLAPSE_COOKIE}=${next ? "1" : "0"}; path=/; max-age=31536000; SameSite=Lax`
+            document.cookie = `${cookie}=${next ? "1" : "0"}; path=/; max-age=31536000; SameSite=Lax`
             return next
         })
-    }, [])
+    }, [inChats])
 
     // Cmd/Ctrl+B toggles the rail — same shortcut shadcn/ui's sidebar uses. The
     // setState lives in a keydown handler (not the effect body), so it stays clear
     // of the repo's no-setState-in-effect rule.
     useEffect(() => {
-        // No toggle while the rail is fixed: it would flip the saved choice
-        // with nothing to show for it.
-        if (railOnly) return
         const onKey = (e: KeyboardEvent) => {
             if (e.key.toLowerCase() === "b" && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault()
@@ -270,24 +291,22 @@ export function Sidebar({ className, defaultCollapsed = false, businessName }: S
         }
         window.addEventListener("keydown", onKey)
         return () => window.removeEventListener("keydown", onKey)
-    }, [toggle, railOnly])
+    }, [toggle])
 
-    const isCollapsed = railOnly || collapsed
+    const isCollapsed = inChats ? chatsCollapsed : collapsed
 
     return (
         <aside
             className={cn(
                 "hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-in-out md:flex",
-                railOnly ? "md:h-dvh" : "md:min-h-dvh",
+                // The inbox is exactly one screen tall, so a long menu scrolls
+                // inside the sidebar instead of moving the conversation.
+                inChats ? "md:h-dvh" : "md:min-h-dvh",
                 isCollapsed ? "w-16" : "w-64",
                 className
             )}
         >
-            <SidebarNav
-                collapsed={isCollapsed}
-                onToggleCollapse={railOnly ? undefined : toggle}
-                businessName={businessName}
-            />
+            <SidebarNav collapsed={isCollapsed} onToggleCollapse={toggle} businessName={businessName} />
         </aside>
     )
 }

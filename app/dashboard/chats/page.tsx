@@ -52,7 +52,7 @@ function ChatsInbox() {
                     />
                 ) : (
                     <div className="flex h-full flex-col items-center justify-center p-8 text-center text-muted-foreground">
-                        <h3 className="text-lg font-medium mb-2">WhatsApp Inbox</h3>
+                        <h3 className="text-lg font-medium mb-2">WhatsApp</h3>
                         <p className="text-sm">Pilih percakapan dari daftar untuk melihat riwayat & membalas.</p>
                     </div>
                 )}

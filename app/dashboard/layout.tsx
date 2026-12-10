@@ -17,7 +17,10 @@ export default async function DashboardLayout({
 }) {
     // Read the persisted collapse choice server-side so the rail renders at its
     // final width immediately (no collapse/expand flash on load).
-    const sidebarCollapsed = (await cookies()).get("sidebar_collapsed")?.value === "1"
+    const cookieStore = await cookies()
+    const sidebarCollapsed = cookieStore.get("sidebar_collapsed")?.value === "1"
+    // The inbox has its own choice and opens with the icon rail by default.
+    const chatsSidebarCollapsed = cookieStore.get("sidebar_collapsed_chats")?.value !== "0"
     // Defense in depth behind the proxy redirect: no verified session → login.
     // The same cached context (React cache) is reused by pages below, and
     // gives client components that write tenant rows the user's org — the
@@ -52,7 +55,11 @@ export default async function DashboardLayout({
                             still controls the whole app origin. */}
                         <SwRegister />
                         <NavProgress />
-                        <Sidebar defaultCollapsed={sidebarCollapsed} businessName={businessName} />
+                        <Sidebar
+                            defaultCollapsed={sidebarCollapsed}
+                            defaultChatsCollapsed={chatsSidebarCollapsed}
+                            businessName={businessName}
+                        />
                         <div className="flex min-w-0 flex-1 flex-col">
                             <MobileNav businessName={businessName} />
                             {/* A page whose root carries `data-fullbleed`

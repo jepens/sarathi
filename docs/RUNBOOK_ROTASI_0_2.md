@@ -74,7 +74,7 @@ Tidak ikut dirotasi:
 
    Ini dry-run (tanpa `--confirm`): harus mencetak `Dry-run: re-run with --confirm to enter the new value.` Kalau malah menolak karena bukan terminal interaktif, ganti aplikasi terminalnya.
 7. **Kabari tim Sailendra:** ada perawatan pukul 21.00–23.00 WIB. Pesan WhatsApp bisa terlambat beberapa menit, dan jangan kirim broadcast atau template selama itu. Pesan yang masuk saat jeda bisa tidak dibalas AI; agen akan menyebut chat-nya, dan tim membalas manual.
-8. **Siapkan satu HP** untuk mengirim pesan uji ke nomor Sailendra. Buka chat HP itu di WhatsApp Inbox dan pastikan jendela chat menulis **AI aktif**, bukan **Manual**.
+8. **Siapkan satu HP** untuk mengirim pesan uji ke nomor Sailendra. Buka chat HP itu di menu WhatsApp dan pastikan jendela chat menulis **AI aktif**, bukan **Manual**.
 
 ## Hari H
 Kabari agen di chat "mulai rotasi". Agen mencatat jamnya dan mengecek kondisi awal: alarm, antrean, dan galat.

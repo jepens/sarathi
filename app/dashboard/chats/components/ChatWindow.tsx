@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useCurrentOrgId } from '@/components/current-org-provider';
 import { useCoalesced, useOrgRealtime, useOrgRefetch } from '@/components/realtime/org-realtime-provider';
@@ -20,14 +20,8 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { QuickReplyMenu } from './QuickReplyMenu';
 import { EmojiPickerPanel } from './EmojiPicker';
 import { HighlightedText } from './HighlightedText';
@@ -221,6 +215,14 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
     // poll, realtime inserts) only auto-scroll when this holds — so scrolling up
     // to read history is never yanked back down.
     const atBottomRef = useRef(true);
+    // "N pesan belum dibaca", as in WhatsApp: a divider above the first message
+    // that arrived since the chat was last opened. Captured once per open,
+    // before the badge is cleared. `phone` keeps a marker that resolves late
+    // from showing in another chat.
+    const [unreadMarker, setUnreadMarker] = useState<{ phone: string; beforeId: string; count: number } | null>(null);
+    const unreadDividerRef = useRef<HTMLDivElement>(null);
+    // The marker the view has already jumped to (once per marker).
+    const jumpedToMarkerRef = useRef<string | null>(null);
     const supabase = createClient();
     const orgId = useCurrentOrgId();
     // The chat on screen. This component is not remounted per chat, so a read
@@ -320,6 +322,37 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
             .gt('unread_count', 0);
     }, [phoneNumber, supabase, orgId]);
 
+    // On open: note how many messages are unread and which is the first of
+    // them, then clear the badge. The count has to be read before it is reset.
+    const openUnread = useCallback(async () => {
+        if (!orgId) return;
+        const { data: chat } = await supabase
+            .from('whatsapp_chats')
+            .select('unread_count')
+            .eq('org_id', orgId)
+            .eq('phone_number', phoneNumber)
+            .maybeSingle();
+        const count = chat?.unread_count ?? 0;
+        if (count > 0) {
+            // unread_count counts customer messages, so the first unread one
+            // is the count-th customer message from the end. Fewer rows than
+            // that (history trimmed) → no divider.
+            const { data: rows } = await supabase
+                .from('whatsapp_messages')
+                .select('id')
+                .eq('org_id', orgId)
+                .eq('phone_number', phoneNumber)
+                .eq('role', 'user')
+                .order('created_at', { ascending: false })
+                .range(count - 1, count - 1);
+            const first = rows?.[0];
+            if (first && phoneRef.current === phoneNumber) {
+                setUnreadMarker({ phone: phoneNumber, beforeId: first.id, count });
+            }
+        }
+        await markChatRead();
+    }, [orgId, phoneNumber, supabase, markChatRead]);
+
     // Quick replies are org-global (not per-chat). Load on mount, and refresh
     // whenever the operator invokes them (see the rising-edge effect below) so
     // replies authored in Settings appear without a full page reload.
@@ -343,8 +376,10 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
         setMessages([]);
         listGuardRef.current = createListGuard<Message>();
         fetchChat();
-        // Opening the chat clears its unread badge.
-        void markChatRead();
+        // Opening the chat clears its unread badge, after noting where the
+        // unread messages start (the divider of the previous chat goes first).
+        setUnreadMarker(null);
+        void openUnread();
         // Switching chats: reset the composer + quick-reply UI so a typed draft,
         // an attached file, or an open "/" menu never bleeds into — and gets sent
         // to — the next customer.
@@ -367,7 +402,7 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
         return () => {
             clearInterval(pollInterval);
         };
-    }, [phoneNumber, fetchChat, markChatRead]);
+    }, [phoneNumber, fetchChat, openUnread]);
 
     // Live, from the org Realtime bus. A whatsapp_messages event names its rows
     // by id, never the chat: INSERT = new message; UPDATE = delivery-status
@@ -422,20 +457,33 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
     // Contacts page, AI mode, the 24 h window) — keep the header + badge live.
     useOrgRefetch('whatsapp_chats', fetchHeader);
 
+    const marker = unreadMarker?.phone === phoneNumber ? unreadMarker : null;
+    const markerKey = marker ? `${marker.phone}:${marker.beforeId}` : null;
+
     useEffect(() => {
+        // A chat opened with unread messages lands on the divider once, so
+        // reading starts at the first unread message. The scroll handler then
+        // updates atBottomRef from where the view ended up.
+        const divider = unreadDividerRef.current;
+        if (divider && markerKey && jumpedToMarkerRef.current !== markerKey) {
+            jumpedToMarkerRef.current = markerKey;
+            divider.scrollIntoView({ block: 'start' });
+            return;
+        }
         // Follow new messages only when the user is already at the bottom; if
         // they've scrolled up to read history, leave their scroll position alone.
         if (atBottomRef.current && scrollRef.current) {
             scrollRef.current.scrollIntoView({ behavior: 'smooth' });
         }
-    }, [messages]);
+    }, [messages, markerKey]);
 
     const handleSend = async () => {
         if (!newMessage.trim()) return;
 
         // The admin just sent → jump to the bottom to show their new bubble, even
-        // if they'd scrolled up.
+        // if they'd scrolled up. Replying also ends "belum dibaca".
         atBottomRef.current = true;
+        setUnreadMarker(null);
         setSending(true);
         try {
             const response = await fetch('/api/chat/send', {
@@ -977,9 +1025,20 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                                     ? messageByWamid.get(msg.reply_to_wamid)
                                     : undefined;
                                 return (
+                                    <Fragment key={msg.id}>
+                                    {marker?.beforeId === msg.id && (
+                                        <div
+                                            ref={unreadDividerRef}
+                                            role="separator"
+                                            className="-mx-4 flex scroll-mt-14 justify-center bg-black/[0.04] py-1.5 dark:bg-white/[0.05]"
+                                        >
+                                            <span className="rounded-full bg-[var(--wa-bubble-in)] px-3 py-1 text-xs font-medium text-[var(--wa-text-muted)] shadow-sm">
+                                                {marker.count} pesan belum dibaca
+                                            </span>
+                                        </div>
+                                    )}
                                     <div
                                         id={`msg-${msg.id}`}
-                                        key={msg.id}
                                         className={cn(
                                             "group max-w-[80%] rounded-lg p-2 px-3 text-sm shadow-sm relative",
                                             msg.role === 'user'
@@ -1157,6 +1216,7 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                                             </div>
                                         )}
                                     </div>
+                                    </Fragment>
                                 );
                             })}
                         </div>
@@ -1405,27 +1465,21 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
                 </DialogContent>
             </Dialog>
 
-            <Dialog open={deleteOpen} onOpenChange={(o) => { if (!deleting) setDeleteOpen(o); }}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Hapus kontak ini?</DialogTitle>
-                        <DialogDescription>
-                            Seluruh <strong>chat, file media (foto, dokumen, pesan suara), proposal, memori AI, dan data kontak</strong> untuk{' '}
-                            <strong>{contactName || phoneNumber}</strong> akan dihapus permanen
-                            dan tidak bisa dikembalikan. Bila kontak punya booking, penghapusan
-                            ditolak demi menjaga data pesanan.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setDeleteOpen(false)} disabled={deleting}>
-                            Batal
-                        </Button>
-                        <Button variant="destructive" onClick={handleDeleteContact} disabled={deleting}>
-                            {deleting ? 'Menghapus…' : 'Hapus permanen'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <ConfirmDialog
+                open={deleteOpen}
+                onOpenChange={setDeleteOpen}
+                tone="danger"
+                title="Hapus kontak ini?"
+                confirmLabel="Hapus permanen"
+                busyLabel="Menghapus…"
+                busy={deleting}
+                onConfirm={handleDeleteContact}
+            >
+                Seluruh <strong>chat, file media (foto, dokumen, pesan suara), proposal, memori AI, dan data kontak</strong> untuk{' '}
+                <strong>{contactName || phoneNumber}</strong> akan dihapus permanen
+                dan tidak bisa dikembalikan. Bila kontak punya booking, penghapusan
+                ditolak demi menjaga data pesanan.
+            </ConfirmDialog>
 
             <SendTemplateDialog
                 open={templateDialogOpen}
