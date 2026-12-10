@@ -183,6 +183,9 @@ describe('loadContactData', () => {
     });
 
     it('reads the contact and their orders, both scoped to the org', async () => {
+        // loadContactData reads the real clock, and the meeting in the fixture
+        // only counts while it is still ahead: hold the clock at NOW.
+        vi.spyOn(Date, 'now').mockReturnValue(NOW);
         const client = fakeClient({
             whatsapp_chats: { data: { contact_name: 'Rina', lead_stage: 'new' }, error: null },
             orders: { data: [meeting()], error: null },
