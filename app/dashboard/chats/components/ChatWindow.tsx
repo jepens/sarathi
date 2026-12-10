@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useCurrentOrgId } from '@/components/current-org-provider';
 import { useCoalesced, useOrgRealtime, useOrgRefetch } from '@/components/realtime/org-realtime-provider';
 import { createListGuard } from '@/lib/realtime/list-guard';
+import { fetchAllRows } from '@/lib/supabase/fetch-all';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Send, MoreVertical, Check, CheckCheck, AlertCircle, FileText, Store, Clock, ChevronLeft, Trash2, Paperclip, X, Loader2, Download, ImageOff, Mic, Film, Zap, Smile, Search, ChevronUp, ChevronDown, Reply, Info, Sparkles } from 'lucide-react';
@@ -134,10 +135,27 @@ function upsertMessages(prev: Message[], rows: Message[]): Message[] {
     return Array.from(byId.values()).sort(byCreatedAt);
 }
 
+// Shows which message the view has just gone to (from a search result or a
+// quoted reply): a ring around it that fades.
+function flashMessage(el: HTMLElement) {
+    const ring = '3px solid rgb(16 185 129 / 0.9)';
+    el.animate(
+        [
+            { outline: ring, outlineOffset: '2px' },
+            { outline: ring, outlineOffset: '2px', offset: 0.7 },
+            { outline: '3px solid rgb(16 185 129 / 0)', outlineOffset: '2px' },
+        ],
+        { duration: 2200 },
+    );
+}
+
 interface ChatWindowProps {
     phoneNumber: string;
     // Mobile master-detail: returns from the conversation to the chat list.
     onBack?: () => void;
+    // A message found by the inbox search: the conversation opens at it. A new
+    // object per pick (the same result picked again goes there again).
+    jumpTo?: { phone: string; id: string } | null;
 }
 
 // Placeholder bubbles shown while a chat's history loads — alternating sides
@@ -169,7 +187,7 @@ function NoCopyNote() {
     return <span className="block text-xs">Salinan tidak disimpan</span>;
 }
 
-export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
+export function ChatWindow({ phoneNumber, onBack, jumpTo }: ChatWindowProps) {
     const [messages, setMessages] = useState<Message[]>([]);
     const [loadingMsgs, setLoadingMsgs] = useState(true);
     const [newMessage, setNewMessage] = useState('');
@@ -251,6 +269,12 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
     const unreadDividerRef = useRef<HTMLDivElement>(null);
     // The marker the view has already jumped to (once per marker).
     const jumpedToMarkerRef = useRef<string | null>(null);
+    // The message asked for by a search result, while this is its chat, and
+    // the request the view has already gone to.
+    const jump = jumpTo && jumpTo.phone === phoneNumber ? jumpTo : null;
+    const jumpDoneRef = useRef<object | null>(null);
+    // The chat whose thread `messages` holds; null while one is loading.
+    const threadPhoneRef = useRef<string | null>(null);
     const supabase = createClient();
     const orgId = useCurrentOrgId();
     // The chat on screen. This component is not remounted per chat, so a read
@@ -305,7 +329,9 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
     // keeps a slow read from undoing a newer merge or delete. One per chat.
     const listGuardRef = useRef(createListGuard<Message>());
 
-    // The whole thread.
+    // The whole thread, however long. One request holds at most 1,000 rows,
+    // and they come oldest first: read in one go, a longer conversation would
+    // lose its NEWEST messages without any error.
     const fetchMessages = useCallback(async () => {
         if (!orgId) {
             setLoadingMsgs(false);
@@ -313,12 +339,17 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
         }
         const guard = listGuardRef.current;
         const ticket = guard.begin();
-        const { data, error } = await supabase
-            .from('whatsapp_messages')
-            .select('*')
-            .eq('org_id', orgId)
-            .eq('phone_number', phoneNumber)
-            .order('created_at', { ascending: true });
+        const { data, error } = await fetchAllRows<Message>((from, to) =>
+            supabase
+                .from('whatsapp_messages')
+                .select('*')
+                .eq('org_id', orgId)
+                .eq('phone_number', phoneNumber)
+                .order('created_at', { ascending: true })
+                // A total order, so that pages neither overlap nor skip a row.
+                .order('id', { ascending: true })
+                .range(from, to),
+        );
         // Another chat is open now, or this chat was left and opened again (a
         // new guard): this read belongs to an earlier visit.
         if (phoneRef.current !== phoneNumber || listGuardRef.current !== guard) return;
@@ -327,8 +358,9 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
             console.error('Error fetching messages:', error);
             toast.error('Failed to load messages');
         } else {
+            threadPhoneRef.current = phoneNumber;
             setMessages((prev) => {
-                const next = guard.settle(ticket, (data as Message[] | null) ?? [], prev);
+                const next = guard.settle(ticket, data ?? [], prev);
                 return next ? next.sort(byCreatedAt) : prev;
             });
         }
@@ -407,6 +439,7 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
         atBottomRef.current = true;
         setLoadingMsgs(true);
         setMessages([]);
+        threadPhoneRef.current = null;
         listGuardRef.current = createListGuard<Message>();
         fetchChat();
         // Opening the chat clears its unread badge, after noting where the
@@ -494,21 +527,39 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
     const markerKey = marker ? `${marker.phone}:${marker.beforeId}` : null;
 
     useEffect(() => {
+        // Opened from a search result: go to that message once, as soon as
+        // its thread is on screen. Until then nothing moves (the thread of
+        // the previous chat may still be the one rendered).
+        if (jump && jumpDoneRef.current !== jump) {
+            if (threadPhoneRef.current !== jump.phone) return;
+            jumpDoneRef.current = jump;
+            const target = document.getElementById(`msg-${jump.id}`);
+            if (target) {
+                atBottomRef.current = false;
+                target.scrollIntoView({ block: 'center' });
+                flashMessage(target);
+                return;
+            }
+            // Deleted since the search: the chat opens as it usually does.
+        }
         // A chat opened with unread messages lands on the divider once, so
         // reading starts at the first unread message. The scroll handler then
-        // updates atBottomRef from where the view ended up.
+        // updates atBottomRef from where the view ended up. Not when the chat
+        // was opened at a found message: the divider shows, the view stays.
         const divider = unreadDividerRef.current;
         if (divider && markerKey && jumpedToMarkerRef.current !== markerKey) {
             jumpedToMarkerRef.current = markerKey;
-            divider.scrollIntoView({ block: 'start' });
-            return;
+            if (!jump) {
+                divider.scrollIntoView({ block: 'start' });
+                return;
+            }
         }
         // Follow new messages only when the user is already at the bottom; if
         // they've scrolled up to read history, leave their scroll position alone.
         if (atBottomRef.current && scrollRef.current) {
             scrollRef.current.scrollIntoView({ behavior: 'smooth' });
         }
-    }, [messages, markerKey]);
+    }, [messages, markerKey, jump]);
 
     const handleSend = async () => {
         if (!newMessage.trim()) return;
@@ -849,8 +900,11 @@ export function ChatWindow({ phoneNumber, onBack }: ChatWindowProps) {
     };
 
     const scrollToMessage = (id: string) => {
+        const target = document.getElementById(`msg-${id}`);
+        if (!target) return;
         atBottomRef.current = false;
-        document.getElementById(`msg-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        flashMessage(target);
     };
 
     const insertQuickReply = (qr: QuickReply) => {

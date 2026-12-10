@@ -1,15 +1,17 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useCurrentOrgId } from '@/components/current-org-provider';
 import { useOrgRefetch } from '@/components/realtime/org-realtime-provider';
 import { Input } from '@/components/ui/input';
-import { Search, Clock, Store, UserRound, Tag, ChevronDown } from 'lucide-react';
+import { Search, Clock, Store, UserRound, Tag, ChevronDown, Check, SquareCheck, Trash2, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { ContactTypeBadge } from '@/components/dashboard/ContactTypeBadge';
 import { LabelBadge } from '@/components/dashboard/LabelBadge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -20,6 +22,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { labelColor, sortLabels, type Label } from '@/lib/labels';
 import { formatChatListTime } from '@/lib/whatsapp/chat-time';
+import { fetchAllRows } from '@/lib/supabase/fetch-all';
+import { MIN_MESSAGE_TERM, likeContains, phoneMatches, snippetAround } from '@/lib/whatsapp/inbox-search';
+import { MAX_DELETE_AT_ONCE, deleteChats, deleteSummary, removedPhones } from '@/lib/whatsapp/inbox-delete';
+import { HighlightedText } from './HighlightedText';
 
 interface Chat {
     phone_number: string;
@@ -31,6 +37,25 @@ interface Chat {
     unread_count: number;
     ai_enabled: boolean;
 }
+
+// Only what a row shows: the list is read whole on every refresh, and the
+// contact's other columns (notes, CRM details) would travel with it for nothing.
+const CHAT_COLUMNS =
+    'phone_number, contact_name, contact_type, last_message, last_message_at, last_inbound_at, unread_count, ai_enabled';
+
+// A message found by the search field.
+interface MessageHit {
+    id: string;
+    phone_number: string;
+    role: string;
+    content: string;
+    created_at: string;
+}
+
+// The newest matches shown; a longer list is a sign to type more.
+const MESSAGE_HITS = 30;
+// Wait for a pause in typing before asking the server.
+const MESSAGE_SEARCH_DELAY_MS = 300;
 
 const WINDOW_MS = 24 * 60 * 60 * 1000; // Meta 24-hour customer service window
 const LABEL_TABLES = ['labels', 'chat_labels'] as const;
@@ -83,12 +108,20 @@ const CHIP = 'whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] leading-5 t
 const CHIP_OFF = 'bg-[var(--wa-search)] text-[var(--wa-text-muted)] hover:text-[var(--wa-text)]';
 const CHIP_ON = 'bg-emerald-500/15 font-medium text-emerald-700 dark:text-emerald-300';
 
+const SECTION_TITLE = 'px-3 pb-1 pt-3 text-[13px] font-medium text-emerald-700 dark:text-emerald-400';
+
 interface ChatListProps {
     selectedPhone: string | null;
     onSelect: (phone: string) => void;
+    // A message found by the search: open its chat at that message. The one
+    // that is open stays marked in the results.
+    onOpenMessage: (phone: string, messageId: string) => void;
+    selectedMessageId?: string | null;
+    // Chats deleted from the list (the open one may be among them).
+    onDeleted?: (phones: string[]) => void;
 }
 
-export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
+export function ChatList({ selectedPhone, onSelect, onOpenMessage, selectedMessageId, onDeleted }: ChatListProps) {
     const [chats, setChats] = useState<Chat[]>([]);
     const [search, setSearch] = useState('');
     const [loading, setLoading] = useState(true);
@@ -98,6 +131,24 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
     const [labelsByPhone, setLabelsByPhone] = useState<Map<string, Label[]>>(new Map());
     const [activeLabelId, setActiveLabelId] = useState<string | null>(null);
     const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
+    // The answer of the message search, kept with the search it answers (`key`):
+    // an answer to an earlier term is never taken for the current one.
+    const [found, setFound] = useState<{
+        key: string;
+        orgId: string;
+        term: string;
+        hits: MessageHit[];
+        more: boolean;
+        failed: boolean;
+    } | null>(null);
+    const [searchAttempt, setSearchAttempt] = useState(0);
+    // Picking several chats to delete together, as with WhatsApp's "Pilih chat".
+    const [selecting, setSelecting] = useState(false);
+    const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+    // The chats a delete was asked for, while its confirmation is open, and
+    // how many of them are behind while it runs (null = not running).
+    const [toDelete, setToDelete] = useState<Chat[] | null>(null);
+    const [deletedSoFar, setDeletedSoFar] = useState<number | null>(null);
     const supabase = createClient();
     // The org of the tab's live channel: every read below is scoped to it
     // (RLS admits the member's orgs; this keeps lists and events in step).
@@ -108,20 +159,36 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
             setLoading(false);
             return;
         }
-        const { data, error } = await supabase
-            .from('whatsapp_chats')
-            // Only conversations that actually exist. Manually added / imported
-            // leads have last_message_at = null until they message us, so they
-            // stay out of the Inbox (they live in Pipeline / Contacts instead).
-            .select('*')
-            .eq('org_id', orgId)
-            .not('last_message_at', 'is', null)
-            .order('last_message_at', { ascending: false });
+        // The whole inbox, however long: the search and the chip counts are
+        // worked out from this list, so a list cut at the API's row cap would
+        // quietly hide the older chats from both.
+        const { data, error } = await fetchAllRows<Chat>((from, to) =>
+            supabase
+                .from('whatsapp_chats')
+                // Only conversations that actually exist. Manually added / imported
+                // leads have last_message_at = null until they message us, so they
+                // stay out of the Inbox (they live in Pipeline / Contacts instead).
+                .select(CHAT_COLUMNS)
+                .eq('org_id', orgId)
+                .not('last_message_at', 'is', null)
+                .order('last_message_at', { ascending: false })
+                .order('phone_number', { ascending: true })
+                .range(from, to),
+        );
 
-        if (error) {
+        if (error || !data) {
             console.error('Error fetching chats:', error);
         } else {
-            setChats(data || []);
+            // A chat that receives a message between two pages moves up and
+            // can come back a second time: its first, newer row is kept.
+            const seen = new Set<string>();
+            setChats(
+                data.filter((chat) => {
+                    if (seen.has(chat.phone_number)) return false;
+                    seen.add(chat.phone_number);
+                    return true;
+                }),
+            );
         }
         setLoading(false);
     }, [supabase, orgId]);
@@ -190,7 +257,55 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
 
     const activeLabel = labels.find((l) => l.id === effectiveLabelId) ?? null;
 
-    const q = search.toLowerCase();
+    const term = search.trim();
+    // What was said is looked up on the server, in every message of every chat.
+    const messageTerm = term.length >= MIN_MESSAGE_TERM ? term : '';
+    const searchKey = messageTerm && orgId ? `${orgId}\n${messageTerm}\n${searchAttempt}` : '';
+
+    useEffect(() => {
+        if (!searchKey || !orgId) return;
+        const controller = new AbortController();
+        const timer = setTimeout(async () => {
+            const { data, error } = await supabase
+                .from('whatsapp_messages')
+                .select('id, phone_number, role, content, created_at')
+                .eq('org_id', orgId)
+                .ilike('content', likeContains(messageTerm))
+                .order('created_at', { ascending: false })
+                // One more than is shown, to know whether there are more.
+                .limit(MESSAGE_HITS + 1)
+                .abortSignal(controller.signal);
+            if (controller.signal.aborted) return; // a newer search has taken over
+            if (error) console.error('Error searching messages:', error);
+            const rows = (data ?? []) as MessageHit[];
+            setFound({
+                key: searchKey,
+                orgId,
+                term: messageTerm,
+                hits: rows.slice(0, MESSAGE_HITS),
+                more: rows.length > MESSAGE_HITS,
+                failed: Boolean(error),
+            });
+        }, MESSAGE_SEARCH_DELAY_MS);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [supabase, orgId, messageTerm, searchKey]);
+
+    // While the answer to the current term is on its way, the previous answer
+    // stays on screen (dimmed) instead of the list jumping at every letter.
+    // (Emptying the field drops it: see changeSearch.)
+    const answer = found?.key === searchKey ? found : null;
+    const searchingMessages = searchKey !== '' && !answer;
+    const previous = found && !found.failed && found.orgId === orgId ? found : null;
+    const shownSearch = searchKey === '' ? null : (answer ?? previous);
+    const messageHits = shownSearch?.hits ?? [];
+    const showMessages = searchingMessages || Boolean(answer?.failed) || messageHits.length > 0;
+
+    const chatByPhone = useMemo(() => new Map(chats.map((c) => [c.phone_number, c] as const)), [chats]);
+
+    const q = term.toLowerCase();
     const filteredChats = chats.filter((chat) => {
         // Under "Belum dibaca" the open chat stays in the list: opening it
         // marks it read, and a row that vanishes while being read is jarring.
@@ -200,10 +315,13 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
             const rowLabels = labelsByPhone.get(chat.phone_number);
             if (!rowLabels || !rowLabels.some((l) => l.id === effectiveLabelId)) return false;
         }
+        if (!term) return true;
         return (
-            chat.phone_number.includes(search) ||
+            phoneMatches(chat.phone_number, term) ||
             (chat.contact_name && chat.contact_name.toLowerCase().includes(q)) ||
-            chat.last_message?.toLowerCase().includes(q)
+            // Once the message search runs, it covers the last message too
+            // (and all the earlier ones), under "Pesan".
+            (!messageTerm && chat.last_message?.toLowerCase().includes(q))
         );
     });
 
@@ -213,24 +331,114 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
         needs_reply: chats.filter(needsReply).length,
     };
 
-    const filtersActive = quickFilter !== 'all' || effectiveLabelId !== null || search !== '';
+    const filtersActive = quickFilter !== 'all' || effectiveLabelId !== null || term !== '';
+    const changeSearch = (value: string) => {
+        setSearch(value);
+        // A new search starts clean, not from the answer to the one before.
+        if (value.trim().length < MIN_MESSAGE_TERM) setFound(null);
+    };
     const resetFilters = () => {
         setQuickFilter('all');
         setActiveLabelId(null);
-        setSearch('');
+        changeSearch('');
+    };
+
+    // Only picked rows that are on screen count: a chat that a filter has
+    // hidden is not deleted behind the user's back.
+    const pickedChats = selecting ? filteredChats.filter((c) => picked.has(c.phone_number)) : [];
+    const startSelecting = (phone: string) => {
+        setSelecting(true);
+        setPicked(new Set([phone]));
+    };
+    const stopSelecting = () => {
+        setSelecting(false);
+        setPicked(new Set());
+    };
+    const togglePick = (phone: string) => {
+        if (!picked.has(phone) && picked.size >= MAX_DELETE_AT_ONCE) {
+            toast.info(`Paling banyak ${MAX_DELETE_AT_ONCE} chat sekali hapus.`);
+            return;
+        }
+        setPicked((prev) => {
+            const next = new Set(prev);
+            if (!next.delete(phone)) next.add(phone);
+            return next;
+        });
+    };
+
+    // Esc leaves the picking mode, unless a menu or a dialog took the key.
+    useEffect(() => {
+        if (!selecting) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            setSelecting(false);
+            setPicked(new Set());
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, [selecting]);
+
+    // The permanent delete of "Hapus kontak", for one chat or for the picked
+    // ones, one after another. What could not be deleted stays picked.
+    const deleting = deletedSoFar !== null;
+    const confirmDelete = async () => {
+        if (!toDelete) return;
+        const targets = toDelete;
+        setDeletedSoFar(0);
+        const results = await deleteChats(targets.map((c) => c.phone_number), setDeletedSoFar);
+        const removed = new Set(removedPhones(results));
+        const names = new Map(targets.map((c) => [c.phone_number, c.contact_name || c.phone_number] as const));
+        const { done, problems } = deleteSummary(results, (phone) => names.get(phone) ?? phone);
+        if (done) toast.success(done);
+        for (const problem of problems) toast.error(problem, { duration: 10_000 });
+        // The rows leave at once; the refetch below (and the live one) confirm it.
+        setChats((prev) => prev.filter((c) => !removed.has(c.phone_number)));
+        setFound((prev) => prev && { ...prev, hits: prev.hits.filter((h) => !removed.has(h.phone_number)) });
+        if (removed.size === targets.length) stopSelecting();
+        else setPicked((prev) => new Set([...prev].filter((phone) => !removed.has(phone))));
+        setToDelete(null);
+        setDeletedSoFar(null);
+        if (removed.size > 0) onDeleted?.([...removed]);
+        void fetchChats();
     };
 
     return (
         <div className="flex flex-col h-full bg-[var(--wa-list)]">
+            {selecting ? (
+            <div className="flex flex-shrink-0 items-center gap-2 bg-[var(--wa-panel)] px-3 pt-3 pb-1">
+                <button
+                    type="button"
+                    onClick={stopSelecting}
+                    aria-label="Batal memilih"
+                    title="Batal memilih"
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                    <X className="h-5 w-5" />
+                </button>
+                <p role="status" className="min-w-0 flex-1 truncate text-[15px] font-medium text-[var(--wa-text)]">
+                    {pickedChats.length === 0 ? 'Pilih chat' : `${pickedChats.length} dipilih`}
+                </p>
+                <button
+                    type="button"
+                    disabled={pickedChats.length === 0}
+                    onClick={() => setToDelete(pickedChats)}
+                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-red-600 transition-colors hover:bg-red-500/10 disabled:pointer-events-none disabled:opacity-40 dark:text-red-400"
+                >
+                    <Trash2 className="h-4 w-4" />
+                    Hapus
+                </button>
+            </div>
+            ) : (
             <div className="flex flex-shrink-0 items-center gap-2 bg-[var(--wa-panel)] px-3 pt-3 pb-1">
                 <div className="relative min-w-0 flex-1">
                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-[var(--wa-text-muted)]" />
                     <Input
-                        placeholder="Cari nama atau nomor"
-                        aria-label="Cari nama atau nomor"
+                        placeholder="Cari chat atau pesan"
+                        aria-label="Cari nama, nomor, atau isi pesan"
+                        maxLength={100}
                         className="pl-10 bg-[var(--wa-search)] border-none focus-visible:ring-1 rounded-lg text-[var(--wa-text)] placeholder:text-[var(--wa-text-muted)]"
                         value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        onChange={(e) => changeSearch(e.target.value)}
                     />
                 </div>
                 {/* Labels are the org's own, so their number is open-ended:
@@ -274,6 +482,7 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                     </DropdownMenu>
                 )}
             </div>
+            )}
 
             {/* On a phone the row scrolls sideways under the thumb. With a
                 mouse that scroll is hard to reach, so from md up it wraps: a
@@ -318,15 +527,17 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                             </div>
                         ))}
                     </div>
-                ) : filteredChats.length === 0 ? (
+                ) : filteredChats.length === 0 && !showMessages ? (
                     <div className="p-6 text-center text-sm text-muted-foreground">
                         {chats.length === 0 ? (
                             'Belum ada chat. Pesan pelanggan ke nomor WhatsApp bisnis Anda akan muncul di sini.'
                         ) : (
                             <>
                                 <p>
-                                    {search !== ''
-                                        ? 'Tidak ada chat yang cocok dengan pencarian.'
+                                    {term !== ''
+                                        ? messageTerm
+                                            ? 'Tidak ada chat atau pesan yang cocok dengan pencarian.'
+                                            : 'Tidak ada chat yang cocok dengan pencarian.'
                                         : !effectiveLabelId
                                           ? EMPTY_BY_FILTER[quickFilter]
                                           : quickFilter === 'all'
@@ -347,18 +558,38 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                     </div>
                 ) : (
                     <div>
+                        {messageTerm !== '' && filteredChats.length > 0 && <h3 className={SECTION_TITLE}>Chat</h3>}
                         {filteredChats.map((chat) => {
                             const reply = needsReply(chat);
                             const rowLabels = labelsByPhone.get(chat.phone_number) ?? [];
+                            const isPicked = selecting && picked.has(chat.phone_number);
                             return (
-                            <button
+                            // The row is a wrapper so that its menu button can sit beside
+                            // the row button (a button cannot hold another button).
+                            <div
                                 key={chat.phone_number}
-                                onClick={() => onSelect(chat.phone_number)}
                                 className={cn(
-                                    "flex items-center gap-3 p-3 border-b border-border/40 text-left hover:bg-[var(--wa-hover)] transition-colors w-full",
-                                    selectedPhone === chat.phone_number && "bg-[var(--wa-selected)]"
+                                    "group relative border-b border-border/40 transition-colors hover:bg-[var(--wa-hover)]",
+                                    (selecting ? isPicked : selectedPhone === chat.phone_number) && "bg-[var(--wa-selected)]"
                                 )}
                             >
+                            <button
+                                type="button"
+                                onClick={() => (selecting ? togglePick(chat.phone_number) : onSelect(chat.phone_number))}
+                                aria-pressed={selecting ? isPicked : undefined}
+                                className="flex w-full items-center gap-3 p-3 text-left"
+                            >
+                                {selecting && (
+                                    <span
+                                        aria-hidden="true"
+                                        className={cn(
+                                            "grid h-5 w-5 shrink-0 place-items-center rounded border-2",
+                                            isPicked ? "border-emerald-600 bg-emerald-600 text-white" : "border-[var(--wa-icon)]"
+                                        )}
+                                    >
+                                        {isPicked && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                                    </span>
+                                )}
                                 <div className="h-12 w-12 rounded-full bg-[var(--wa-avatar)] flex items-center justify-center shrink-0">
                                     {chat.contact_type === 'vendor' ? (
                                         <Store className="w-6 h-6 text-orange-500" />
@@ -387,7 +618,13 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                                         <p className={cn("text-[13px] truncate leading-5", reply ? "text-[var(--wa-text)] font-medium" : "text-[var(--wa-text-muted)]")}>
                                             {chat.last_message}
                                         </p>
-                                        <span className="flex shrink-0 items-center gap-1">
+                                        <span
+                                            className={cn(
+                                                "flex shrink-0 items-center gap-1",
+                                                // Makes room for the row's menu button when it shows.
+                                                !selecting && "group-hover:pr-6 group-has-[:focus-visible]:pr-6 group-has-[[data-state=open]]:pr-6"
+                                            )}
+                                        >
                                             {/* Labels as colour dots, so every row keeps the same
                                                 height; the names are in the tooltip, in the label
                                                 filter above and in "Info kontak". */}
@@ -439,11 +676,140 @@ export function ChatList({ selectedPhone, onSelect }: ChatListProps) {
                                     </div>
                                 </div>
                             </button>
+                            {/* As in WhatsApp Web: shown on hover (or keyboard focus) at
+                                the end of the row. Not on touch screens, where it would be
+                                an unseen target over the badges. */}
+                            {!selecting && (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <button
+                                            type="button"
+                                            aria-label={`Menu chat ${chat.contact_name || chat.phone_number}`}
+                                            className="absolute bottom-2.5 right-2 grid h-6 w-6 place-items-center rounded-full text-[var(--wa-icon)] opacity-0 hover:bg-black/10 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 data-[state=open]:opacity-100 dark:hover:bg-white/10 [@media(hover:none)]:hidden"
+                                        >
+                                            <ChevronDown className="h-4 w-4" />
+                                        </button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuItem onClick={() => startSelecting(chat.phone_number)}>
+                                            <SquareCheck className="mr-2 h-4 w-4" />
+                                            Pilih chat
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                            onClick={() => setToDelete([chat])}
+                                            className="text-red-600 focus:text-red-600 dark:text-red-400 dark:focus:text-red-400"
+                                        >
+                                            <Trash2 className="mr-2 h-4 w-4" />
+                                            Hapus chat
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            )}
+                            </div>
                             );
                         })}
+                        {showMessages && !selecting && (
+                            <section aria-busy={searchingMessages}>
+                                <h3 className={SECTION_TITLE}>
+                                    Pesan
+                                    {(quickFilter !== 'all' || effectiveLabelId !== null) && (
+                                        <span className="font-normal text-[var(--wa-text-muted)]"> · dari semua chat</span>
+                                    )}
+                                </h3>
+                                {answer?.failed ? (
+                                    <p className="px-3 py-3 text-sm text-[var(--wa-text-muted)]">
+                                        Pencarian pesan gagal.{' '}
+                                        <button
+                                            type="button"
+                                            onClick={() => setSearchAttempt((n) => n + 1)}
+                                            className="font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-400"
+                                        >
+                                            Coba lagi
+                                        </button>
+                                    </p>
+                                ) : messageHits.length === 0 ? (
+                                    <p role="status" className="px-3 py-3 text-sm text-[var(--wa-text-muted)]">
+                                        Mencari pesan…
+                                    </p>
+                                ) : (
+                                    <div className={cn('transition-opacity', searchingMessages && 'opacity-60')}>
+                                        {messageHits.map((hit) => {
+                                            const chat = chatByPhone.get(hit.phone_number);
+                                            const shownTerm = shownSearch?.term ?? messageTerm;
+                                            return (
+                                                <button
+                                                    key={hit.id}
+                                                    type="button"
+                                                    onClick={() => onOpenMessage(hit.phone_number, hit.id)}
+                                                    className={cn(
+                                                        'block w-full border-b border-border/40 px-3 py-2.5 text-left transition-colors hover:bg-[var(--wa-hover)]',
+                                                        selectedMessageId === hit.id && 'bg-[var(--wa-selected)]',
+                                                    )}
+                                                >
+                                                    <span className="flex items-center justify-between gap-2">
+                                                        <span className="min-w-0 truncate text-[15px] font-medium text-[var(--wa-text)]">
+                                                            {chat?.contact_name || hit.phone_number}
+                                                        </span>
+                                                        <span className="shrink-0 text-[12px] text-[var(--wa-text-muted)]">
+                                                            {formatChatListTime(new Date(hit.created_at))}
+                                                        </span>
+                                                    </span>
+                                                    <span className="mt-0.5 block truncate text-[13px] leading-5 text-[var(--wa-text-muted)]">
+                                                        {hit.role === 'assistant' && 'Anda: '}
+                                                        <HighlightedText text={snippetAround(hit.content, shownTerm)} query={shownTerm} />
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                        {shownSearch?.more && (
+                                            <p className="px-3 py-3 text-center text-xs text-[var(--wa-text-muted)]">
+                                                Menampilkan {MESSAGE_HITS} pesan terbaru yang cocok. Tambah kata supaya lebih tepat.
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                            </section>
+                        )}
                     </div>
                 )}
             </div>
+
+            <ConfirmDialog
+                open={toDelete !== null}
+                onOpenChange={(open) => !open && setToDelete(null)}
+                tone="danger"
+                title={toDelete && toDelete.length > 1 ? `Hapus ${toDelete.length} chat?` : 'Hapus chat ini?'}
+                confirmLabel="Hapus permanen"
+                busyLabel={
+                    toDelete && toDelete.length > 1
+                        ? `Menghapus ${(deletedSoFar ?? 0) + 1} dari ${toDelete.length}…`
+                        : 'Menghapus…'
+                }
+                busy={deleting}
+                onConfirm={confirmDelete}
+                details={
+                    toDelete && toDelete.length > 1 ? (
+                        <ul className="max-h-40 space-y-1 overflow-y-auto rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+                            {toDelete.map((c) => (
+                                <li key={c.phone_number} className="truncate">
+                                    {c.contact_name || c.phone_number}
+                                </li>
+                            ))}
+                        </ul>
+                    ) : undefined
+                }
+            >
+                Seluruh <strong>chat, file media (foto, dokumen, pesan suara), proposal, memori AI, dan data kontak</strong> untuk{' '}
+                <strong>
+                    {toDelete && toDelete.length > 1
+                        ? `${toDelete.length} kontak di bawah ini`
+                        : toDelete?.[0]?.contact_name || toDelete?.[0]?.phone_number}
+                </strong>{' '}
+                akan dihapus permanen dan tidak bisa dikembalikan.{' '}
+                {toDelete && toDelete.length > 1
+                    ? 'Kontak yang punya booking tidak ikut dihapus, demi menjaga data pesanan.'
+                    : 'Bila kontak punya booking, penghapusan ditolak demi menjaga data pesanan.'}
+            </ConfirmDialog>
         </div>
     );
 }
