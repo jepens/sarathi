@@ -15,14 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label as FieldLabel } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from 'sonner';
 import { Loader2, Plus, Pencil, Trash2, X, Tag, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -274,25 +267,19 @@ export function LabelsEditor() {
                 </div>
             </CardContent>
 
-            <Dialog open={!!deleteTarget} onOpenChange={(o) => { if (!deleting && !o) setDeleteTarget(null); }}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Hapus label?</DialogTitle>
-                        <DialogDescription>
-                            Label <strong>{deleteTarget?.name}</strong> akan dihapus permanen dan
-                            dilepas dari semua chat yang memakainya. Pesan &amp; chat tidak terpengaruh.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleting}>
-                            Batal
-                        </Button>
-                        <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
-                            {deleting ? 'Menghapus…' : 'Hapus'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <ConfirmDialog
+                open={!!deleteTarget}
+                onOpenChange={(o) => !o && setDeleteTarget(null)}
+                tone="danger"
+                title="Hapus label?"
+                confirmLabel="Hapus"
+                busyLabel="Menghapus…"
+                busy={deleting}
+                onConfirm={handleDelete}
+            >
+                Label <strong>{deleteTarget?.name}</strong> akan dihapus permanen dan
+                dilepas dari semua chat yang memakainya. Pesan &amp; chat tidak terpengaruh.
+            </ConfirmDialog>
         </Card>
     );
 }

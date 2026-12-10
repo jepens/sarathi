@@ -58,6 +58,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { VENDOR_CATEGORIES } from '@/lib/vendors/categories';
 import { ContactTypeBadge } from '@/components/dashboard/ContactTypeBadge';
 
@@ -863,30 +864,28 @@ export function ContactList() {
             </Dialog>
 
             {/* Delete Dialog */}
-            <Dialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Hapus Nama Kontak</DialogTitle>
-                        <DialogDescription>
-                            Yakin menghapus nama kontak ini? Riwayat chat tetap tersimpan, dan AI kembali boleh mengisi nama otomatis.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="py-4">
-                        <p className="text-sm text-muted-foreground">
+            <ConfirmDialog
+                open={isDeleteOpen}
+                onOpenChange={setIsDeleteOpen}
+                tone="danger"
+                title="Hapus nama kontak ini?"
+                confirmLabel="Hapus nama"
+                onConfirm={handleDelete}
+                details={
+                    <div className="space-y-1 text-sm text-muted-foreground">
+                        <p>
                             Nomor: <span className="font-medium text-foreground">{contactToDelete?.phone_number}</span>
                         </p>
                         {contactToDelete?.contact_name && (
-                            <p className="text-sm text-muted-foreground">
+                            <p>
                                 Nama: <span className="font-medium text-foreground">{contactToDelete.contact_name}</span>
                             </p>
                         )}
                     </div>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsDeleteOpen(false)}>Batal</Button>
-                        <Button variant="destructive" onClick={handleDelete}>Hapus Nama</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                }
+            >
+                Riwayat chat tetap tersimpan, dan AI kembali boleh mengisi nama otomatis.
+            </ConfirmDialog>
 
             <LeadDialog open={addOpen} onOpenChange={setAddOpen} onSuccess={fetchContacts} />
             <LeadDialog
@@ -902,38 +901,24 @@ export function ContactList() {
                 onSuccess={fetchContacts}
             />
 
-            <Dialog open={!!deleteContact} onOpenChange={(o) => !o && setDeleteContact(null)}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Hapus kontak permanen?</DialogTitle>
-                        <DialogDescription>
-                            <span className="font-medium text-foreground">
-                                {deleteContact?.contact_name || deleteContact?.phone_number}
-                            </span>{' '}
-                            akan dihapus permanen beserta riwayat chat, file media
-                            (foto, dokumen, pesan suara), proposal (termasuk PDF yang
-                            diunggah), dan data lead-nya. Kontak yang punya booking tidak
-                            bisa dihapus.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button
-                            variant="outline"
-                            onClick={() => setDeleteContact(null)}
-                            disabled={deleting}
-                        >
-                            Batal
-                        </Button>
-                        <Button
-                            variant="destructive"
-                            onClick={handleDeleteContact}
-                            disabled={deleting}
-                        >
-                            {deleting ? 'Menghapus…' : 'Hapus permanen'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <ConfirmDialog
+                open={!!deleteContact}
+                onOpenChange={(o) => !o && setDeleteContact(null)}
+                tone="danger"
+                title="Hapus kontak permanen?"
+                confirmLabel="Hapus permanen"
+                busyLabel="Menghapus…"
+                busy={deleting}
+                onConfirm={handleDeleteContact}
+            >
+                <span className="font-medium text-foreground">
+                    {deleteContact?.contact_name || deleteContact?.phone_number}
+                </span>{' '}
+                akan dihapus permanen beserta riwayat chat, file media
+                (foto, dokumen, pesan suara), proposal (termasuk PDF yang
+                diunggah), dan data lead-nya. Kontak yang punya booking tidak
+                bisa dihapus.
+            </ConfirmDialog>
         </div>
     );
 }

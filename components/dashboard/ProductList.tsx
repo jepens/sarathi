@@ -1,18 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { Package, Trash2, Loader2, Edit, AlertTriangle } from 'lucide-react';
+import { Package, Trash2, Loader2, Edit } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 interface Product {
     id: string;
@@ -148,29 +141,16 @@ export function ProductList({ products, onProductDeleted, onEditProduct }: Produ
                 ))}
             </div>
 
-            <Dialog open={!!productToDelete} onOpenChange={(open) => !open && setProductToDelete(null)}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2 text-destructive">
-                            <AlertTriangle className="h-5 w-5" />
-                            Delete Product
-                        </DialogTitle>
-                        <DialogDescription>
-                            Are you sure you want to delete <strong>{productToDelete?.name}</strong>?
-                            <br />
-                            This action cannot be undone.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setProductToDelete(null)}>
-                            Cancel
-                        </Button>
-                        <Button variant="destructive" onClick={confirmDelete}>
-                            Delete
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <ConfirmDialog
+                open={!!productToDelete}
+                onOpenChange={(open) => !open && setProductToDelete(null)}
+                tone="danger"
+                title="Hapus paket?"
+                confirmLabel="Hapus"
+                onConfirm={confirmDelete}
+            >
+                <strong>{productToDelete?.name}</strong> akan dihapus. Tindakan ini tidak bisa dibatalkan.
+            </ConfirmDialog>
         </>
     );
 }

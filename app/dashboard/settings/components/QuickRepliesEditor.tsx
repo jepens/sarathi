@@ -16,14 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from 'sonner';
 import { Loader2, Plus, Pencil, Trash2, X, Zap } from 'lucide-react';
 import type { QuickReply } from '@/lib/quick-replies';
@@ -275,24 +268,18 @@ export function QuickRepliesEditor() {
                 </div>
             </CardContent>
 
-            <Dialog open={!!deleteTarget} onOpenChange={(o) => { if (!deleting && !o) setDeleteTarget(null); }}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Hapus balasan cepat?</DialogTitle>
-                        <DialogDescription>
-                            <code>/{deleteTarget?.shortcut}</code> akan dihapus permanen.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleting}>
-                            Batal
-                        </Button>
-                        <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
-                            {deleting ? 'Menghapus…' : 'Hapus'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <ConfirmDialog
+                open={!!deleteTarget}
+                onOpenChange={(o) => !o && setDeleteTarget(null)}
+                tone="danger"
+                title="Hapus balasan cepat?"
+                confirmLabel="Hapus"
+                busyLabel="Menghapus…"
+                busy={deleting}
+                onConfirm={handleDelete}
+            >
+                <code>/{deleteTarget?.shortcut}</code> akan dihapus permanen.
+            </ConfirmDialog>
         </Card>
     );
 }

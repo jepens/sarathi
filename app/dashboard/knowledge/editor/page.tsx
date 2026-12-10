@@ -14,16 +14,9 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from 'sonner';
-import { ArrowLeft, Loader2, Save, FileText, Trash2, Plus, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Loader2, Save, FileText, Trash2, Plus } from 'lucide-react';
 import { KB_TEMPLATES, getKbTemplate } from '@/lib/knowledge/templates';
 
 interface KbSource {
@@ -249,26 +242,16 @@ export default function KnowledgeEditorPage() {
                 </Card>
             </div>
 
-            <Dialog open={!!toDelete} onOpenChange={(open) => !open && setToDelete(null)}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2 text-destructive">
-                            <AlertTriangle className="h-5 w-5" /> Hapus Dokumen
-                        </DialogTitle>
-                        <DialogDescription>
-                            Hapus <strong>{toDelete}</strong> dari Knowledge Base? Asisten tidak akan memakai isinya lagi. Aksi ini tidak bisa dibatalkan.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setToDelete(null)}>
-                            Batal
-                        </Button>
-                        <Button variant="destructive" onClick={confirmDelete}>
-                            Hapus
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <ConfirmDialog
+                open={!!toDelete}
+                onOpenChange={(open) => !open && setToDelete(null)}
+                tone="danger"
+                title="Hapus dokumen?"
+                confirmLabel="Hapus"
+                onConfirm={confirmDelete}
+            >
+                <strong>{toDelete}</strong> akan dihapus dari Knowledge Base. Asisten tidak akan memakai isinya lagi. Tindakan ini tidak bisa dibatalkan.
+            </ConfirmDialog>
         </div>
     );
 }

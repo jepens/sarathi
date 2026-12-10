@@ -1,15 +1,8 @@
 import { useState } from 'react';
-import { FileText, Trash2, Loader2, AlertTriangle } from 'lucide-react';
+import { FileText, Trash2, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 interface Document {
     id: string;
@@ -118,29 +111,16 @@ export function DocumentList({ documents, onDocumentDeleted }: DocumentListProps
                 ))}
             </div>
 
-            <Dialog open={!!docToDelete} onOpenChange={(open) => !open && setDocToDelete(null)}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2 text-destructive">
-                            <AlertTriangle className="h-5 w-5" />
-                            Hapus dokumen
-                        </DialogTitle>
-                        <DialogDescription>
-                            Hapus <strong>{docToDelete?.file_name}</strong>?
-                            <br />
-                            Asisten tidak akan memakai isi dokumen ini lagi. Tindakan ini tidak bisa dibatalkan.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setDocToDelete(null)}>
-                            Batal
-                        </Button>
-                        <Button variant="destructive" onClick={confirmDelete}>
-                            Hapus
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <ConfirmDialog
+                open={!!docToDelete}
+                onOpenChange={(open) => !open && setDocToDelete(null)}
+                tone="danger"
+                title="Hapus dokumen?"
+                confirmLabel="Hapus"
+                onConfirm={confirmDelete}
+            >
+                <strong>{docToDelete?.file_name}</strong> akan dihapus. Asisten tidak akan memakai isi dokumen ini lagi. Tindakan ini tidak bisa dibatalkan.
+            </ConfirmDialog>
         </>
     );
 }

@@ -7,7 +7,6 @@ import {
     Trash2,
     Loader2,
     Edit,
-    AlertTriangle,
     Mail,
     Phone,
     MapPin,
@@ -17,14 +16,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from 'sonner';
 import type { Vendor } from './VendorDialog';
 
@@ -245,31 +237,16 @@ export function VendorList({ vendors, onRefresh, onEditVendor }: VendorListProps
                 ))}
             </div>
 
-            <Dialog
+            <ConfirmDialog
                 open={!!vendorToDelete}
                 onOpenChange={(open) => !open && setVendorToDelete(null)}
+                tone="danger"
+                title="Hapus vendor?"
+                confirmLabel="Hapus"
+                onConfirm={confirmDelete}
             >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2 text-destructive">
-                            <AlertTriangle className="h-5 w-5" />
-                            Hapus Vendor
-                        </DialogTitle>
-                        <DialogDescription>
-                            Hapus <strong>{vendorToDelete?.name}</strong>? Aksi ini tidak bisa
-                            dibatalkan.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setVendorToDelete(null)}>
-                            Batal
-                        </Button>
-                        <Button variant="destructive" onClick={confirmDelete}>
-                            Hapus
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                <strong>{vendorToDelete?.name}</strong> akan dihapus. Tindakan ini tidak bisa dibatalkan.
+            </ConfirmDialog>
         </>
     );
 }
