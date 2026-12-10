@@ -5,11 +5,13 @@ import { createClient } from '@/lib/supabase/client';
 import { useCurrentOrgId } from '@/components/current-org-provider';
 import { useOrgRefetch } from '@/components/realtime/org-realtime-provider';
 import { Input } from '@/components/ui/input';
-import { Search, Clock, Store, UserRound, Tag, ChevronDown } from 'lucide-react';
+import { Search, Clock, Store, UserRound, Tag, ChevronDown, Check, SquareCheck, Trash2, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { ContactTypeBadge } from '@/components/dashboard/ContactTypeBadge';
 import { LabelBadge } from '@/components/dashboard/LabelBadge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -22,6 +24,7 @@ import { labelColor, sortLabels, type Label } from '@/lib/labels';
 import { formatChatListTime } from '@/lib/whatsapp/chat-time';
 import { fetchAllRows } from '@/lib/supabase/fetch-all';
 import { MIN_MESSAGE_TERM, likeContains, phoneMatches, snippetAround } from '@/lib/whatsapp/inbox-search';
+import { MAX_DELETE_AT_ONCE, deleteChats, deleteSummary, removedPhones } from '@/lib/whatsapp/inbox-delete';
 import { HighlightedText } from './HighlightedText';
 
 interface Chat {
@@ -114,9 +117,11 @@ interface ChatListProps {
     // that is open stays marked in the results.
     onOpenMessage: (phone: string, messageId: string) => void;
     selectedMessageId?: string | null;
+    // Chats deleted from the list (the open one may be among them).
+    onDeleted?: (phones: string[]) => void;
 }
 
-export function ChatList({ selectedPhone, onSelect, onOpenMessage, selectedMessageId }: ChatListProps) {
+export function ChatList({ selectedPhone, onSelect, onOpenMessage, selectedMessageId, onDeleted }: ChatListProps) {
     const [chats, setChats] = useState<Chat[]>([]);
     const [search, setSearch] = useState('');
     const [loading, setLoading] = useState(true);
@@ -137,6 +142,13 @@ export function ChatList({ selectedPhone, onSelect, onOpenMessage, selectedMessa
         failed: boolean;
     } | null>(null);
     const [searchAttempt, setSearchAttempt] = useState(0);
+    // Picking several chats to delete together, as with WhatsApp's "Pilih chat".
+    const [selecting, setSelecting] = useState(false);
+    const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+    // The chats a delete was asked for, while its confirmation is open, and
+    // how many of them are behind while it runs (null = not running).
+    const [toDelete, setToDelete] = useState<Chat[] | null>(null);
+    const [deletedSoFar, setDeletedSoFar] = useState<number | null>(null);
     const supabase = createClient();
     // The org of the tab's live channel: every read below is scoped to it
     // (RLS admits the member's orgs; this keeps lists and events in step).
@@ -331,8 +343,92 @@ export function ChatList({ selectedPhone, onSelect, onOpenMessage, selectedMessa
         changeSearch('');
     };
 
+    // Only picked rows that are on screen count: a chat that a filter has
+    // hidden is not deleted behind the user's back.
+    const pickedChats = selecting ? filteredChats.filter((c) => picked.has(c.phone_number)) : [];
+    const startSelecting = (phone: string) => {
+        setSelecting(true);
+        setPicked(new Set([phone]));
+    };
+    const stopSelecting = () => {
+        setSelecting(false);
+        setPicked(new Set());
+    };
+    const togglePick = (phone: string) => {
+        if (!picked.has(phone) && picked.size >= MAX_DELETE_AT_ONCE) {
+            toast.info(`Paling banyak ${MAX_DELETE_AT_ONCE} chat sekali hapus.`);
+            return;
+        }
+        setPicked((prev) => {
+            const next = new Set(prev);
+            if (!next.delete(phone)) next.add(phone);
+            return next;
+        });
+    };
+
+    // Esc leaves the picking mode, unless a menu or a dialog took the key.
+    useEffect(() => {
+        if (!selecting) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            setSelecting(false);
+            setPicked(new Set());
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, [selecting]);
+
+    // The permanent delete of "Hapus kontak", for one chat or for the picked
+    // ones, one after another. What could not be deleted stays picked.
+    const deleting = deletedSoFar !== null;
+    const confirmDelete = async () => {
+        if (!toDelete) return;
+        const targets = toDelete;
+        setDeletedSoFar(0);
+        const results = await deleteChats(targets.map((c) => c.phone_number), setDeletedSoFar);
+        const removed = new Set(removedPhones(results));
+        const names = new Map(targets.map((c) => [c.phone_number, c.contact_name || c.phone_number] as const));
+        const { done, problems } = deleteSummary(results, (phone) => names.get(phone) ?? phone);
+        if (done) toast.success(done);
+        for (const problem of problems) toast.error(problem, { duration: 10_000 });
+        // The rows leave at once; the refetch below (and the live one) confirm it.
+        setChats((prev) => prev.filter((c) => !removed.has(c.phone_number)));
+        setFound((prev) => prev && { ...prev, hits: prev.hits.filter((h) => !removed.has(h.phone_number)) });
+        if (removed.size === targets.length) stopSelecting();
+        else setPicked((prev) => new Set([...prev].filter((phone) => !removed.has(phone))));
+        setToDelete(null);
+        setDeletedSoFar(null);
+        if (removed.size > 0) onDeleted?.([...removed]);
+        void fetchChats();
+    };
+
     return (
         <div className="flex flex-col h-full bg-[var(--wa-list)]">
+            {selecting ? (
+            <div className="flex flex-shrink-0 items-center gap-2 bg-[var(--wa-panel)] px-3 pt-3 pb-1">
+                <button
+                    type="button"
+                    onClick={stopSelecting}
+                    aria-label="Batal memilih"
+                    title="Batal memilih"
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                    <X className="h-5 w-5" />
+                </button>
+                <p role="status" className="min-w-0 flex-1 truncate text-[15px] font-medium text-[var(--wa-text)]">
+                    {pickedChats.length === 0 ? 'Pilih chat' : `${pickedChats.length} dipilih`}
+                </p>
+                <button
+                    type="button"
+                    disabled={pickedChats.length === 0}
+                    onClick={() => setToDelete(pickedChats)}
+                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-red-600 transition-colors hover:bg-red-500/10 disabled:pointer-events-none disabled:opacity-40 dark:text-red-400"
+                >
+                    <Trash2 className="h-4 w-4" />
+                    Hapus
+                </button>
+            </div>
+            ) : (
             <div className="flex flex-shrink-0 items-center gap-2 bg-[var(--wa-panel)] px-3 pt-3 pb-1">
                 <div className="relative min-w-0 flex-1">
                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-[var(--wa-text-muted)]" />
@@ -386,6 +482,7 @@ export function ChatList({ selectedPhone, onSelect, onOpenMessage, selectedMessa
                     </DropdownMenu>
                 )}
             </div>
+            )}
 
             {/* On a phone the row scrolls sideways under the thumb. With a
                 mouse that scroll is hard to reach, so from md up it wraps: a
@@ -465,15 +562,34 @@ export function ChatList({ selectedPhone, onSelect, onOpenMessage, selectedMessa
                         {filteredChats.map((chat) => {
                             const reply = needsReply(chat);
                             const rowLabels = labelsByPhone.get(chat.phone_number) ?? [];
+                            const isPicked = selecting && picked.has(chat.phone_number);
                             return (
-                            <button
+                            // The row is a wrapper so that its menu button can sit beside
+                            // the row button (a button cannot hold another button).
+                            <div
                                 key={chat.phone_number}
-                                onClick={() => onSelect(chat.phone_number)}
                                 className={cn(
-                                    "flex items-center gap-3 p-3 border-b border-border/40 text-left hover:bg-[var(--wa-hover)] transition-colors w-full",
-                                    selectedPhone === chat.phone_number && "bg-[var(--wa-selected)]"
+                                    "group relative border-b border-border/40 transition-colors hover:bg-[var(--wa-hover)]",
+                                    (selecting ? isPicked : selectedPhone === chat.phone_number) && "bg-[var(--wa-selected)]"
                                 )}
                             >
+                            <button
+                                type="button"
+                                onClick={() => (selecting ? togglePick(chat.phone_number) : onSelect(chat.phone_number))}
+                                aria-pressed={selecting ? isPicked : undefined}
+                                className="flex w-full items-center gap-3 p-3 text-left"
+                            >
+                                {selecting && (
+                                    <span
+                                        aria-hidden="true"
+                                        className={cn(
+                                            "grid h-5 w-5 shrink-0 place-items-center rounded border-2",
+                                            isPicked ? "border-emerald-600 bg-emerald-600 text-white" : "border-[var(--wa-icon)]"
+                                        )}
+                                    >
+                                        {isPicked && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                                    </span>
+                                )}
                                 <div className="h-12 w-12 rounded-full bg-[var(--wa-avatar)] flex items-center justify-center shrink-0">
                                     {chat.contact_type === 'vendor' ? (
                                         <Store className="w-6 h-6 text-orange-500" />
@@ -502,7 +618,13 @@ export function ChatList({ selectedPhone, onSelect, onOpenMessage, selectedMessa
                                         <p className={cn("text-[13px] truncate leading-5", reply ? "text-[var(--wa-text)] font-medium" : "text-[var(--wa-text-muted)]")}>
                                             {chat.last_message}
                                         </p>
-                                        <span className="flex shrink-0 items-center gap-1">
+                                        <span
+                                            className={cn(
+                                                "flex shrink-0 items-center gap-1",
+                                                // Makes room for the row's menu button when it shows.
+                                                !selecting && "group-hover:pr-6 group-has-[:focus-visible]:pr-6 group-has-[[data-state=open]]:pr-6"
+                                            )}
+                                        >
                                             {/* Labels as colour dots, so every row keeps the same
                                                 height; the names are in the tooltip, in the label
                                                 filter above and in "Info kontak". */}
@@ -554,9 +676,39 @@ export function ChatList({ selectedPhone, onSelect, onOpenMessage, selectedMessa
                                     </div>
                                 </div>
                             </button>
+                            {/* As in WhatsApp Web: shown on hover (or keyboard focus) at
+                                the end of the row. Not on touch screens, where it would be
+                                an unseen target over the badges. */}
+                            {!selecting && (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <button
+                                            type="button"
+                                            aria-label={`Menu chat ${chat.contact_name || chat.phone_number}`}
+                                            className="absolute bottom-2.5 right-2 grid h-6 w-6 place-items-center rounded-full text-[var(--wa-icon)] opacity-0 hover:bg-black/10 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 data-[state=open]:opacity-100 dark:hover:bg-white/10 [@media(hover:none)]:hidden"
+                                        >
+                                            <ChevronDown className="h-4 w-4" />
+                                        </button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuItem onClick={() => startSelecting(chat.phone_number)}>
+                                            <SquareCheck className="mr-2 h-4 w-4" />
+                                            Pilih chat
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                            onClick={() => setToDelete([chat])}
+                                            className="text-red-600 focus:text-red-600 dark:text-red-400 dark:focus:text-red-400"
+                                        >
+                                            <Trash2 className="mr-2 h-4 w-4" />
+                                            Hapus chat
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            )}
+                            </div>
                             );
                         })}
-                        {showMessages && (
+                        {showMessages && !selecting && (
                             <section aria-busy={searchingMessages}>
                                 <h3 className={SECTION_TITLE}>
                                     Pesan
@@ -621,6 +773,43 @@ export function ChatList({ selectedPhone, onSelect, onOpenMessage, selectedMessa
                     </div>
                 )}
             </div>
+
+            <ConfirmDialog
+                open={toDelete !== null}
+                onOpenChange={(open) => !open && setToDelete(null)}
+                tone="danger"
+                title={toDelete && toDelete.length > 1 ? `Hapus ${toDelete.length} chat?` : 'Hapus chat ini?'}
+                confirmLabel="Hapus permanen"
+                busyLabel={
+                    toDelete && toDelete.length > 1
+                        ? `Menghapus ${(deletedSoFar ?? 0) + 1} dari ${toDelete.length}…`
+                        : 'Menghapus…'
+                }
+                busy={deleting}
+                onConfirm={confirmDelete}
+                details={
+                    toDelete && toDelete.length > 1 ? (
+                        <ul className="max-h-40 space-y-1 overflow-y-auto rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+                            {toDelete.map((c) => (
+                                <li key={c.phone_number} className="truncate">
+                                    {c.contact_name || c.phone_number}
+                                </li>
+                            ))}
+                        </ul>
+                    ) : undefined
+                }
+            >
+                Seluruh <strong>chat, file media (foto, dokumen, pesan suara), proposal, memori AI, dan data kontak</strong> untuk{' '}
+                <strong>
+                    {toDelete && toDelete.length > 1
+                        ? `${toDelete.length} kontak di bawah ini`
+                        : toDelete?.[0]?.contact_name || toDelete?.[0]?.phone_number}
+                </strong>{' '}
+                akan dihapus permanen dan tidak bisa dikembalikan.{' '}
+                {toDelete && toDelete.length > 1
+                    ? 'Kontak yang punya booking tidak ikut dihapus, demi menjaga data pesanan.'
+                    : 'Bila kontak punya booking, penghapusan ditolak demi menjaga data pesanan.'}
+            </ConfirmDialog>
         </div>
     );
 }

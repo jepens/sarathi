@@ -53,6 +53,10 @@ function ChatsInbox() {
                     onSelect={openChat}
                     onOpenMessage={openMessage}
                     selectedMessageId={jump?.id ?? null}
+                    onDeleted={(phones) => {
+                        // The open chat was among them: nothing is left to show.
+                        if (selectedPhone && phones.includes(selectedPhone)) openChat(null);
+                    }}
                 />
             </div>
             <div
