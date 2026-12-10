@@ -2,7 +2,9 @@
 // Deliberately conservative: it does NOT cache Next.js's hashed assets (which
 // would risk serving stale code) — it only intercepts top-level navigations and
 // serves a cached offline page when the network is unavailable.
-const CACHE = 'qissah-v1';
+// Bump the version whenever offline.html changes: the page is cached once, at
+// install, and only a changed worker file makes installed apps fetch it again.
+const CACHE = 'qissah-v2';
 const OFFLINE_URL = '/offline.html';
 
 self.addEventListener('install', (event) => {

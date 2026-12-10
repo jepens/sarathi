@@ -333,3 +333,12 @@ html:has(.q-landing) body {
   --wa-crm: #1d282f;
   --wa-header-icon: #aebac1;
 }
+/* The two scrolling panes (chat list, messages) get a thin, quiet scrollbar;
+   the Windows default is a wide bar with arrow buttons. In the base layer so
+   a utility on one element (the chip row hides its bar) still wins. */
+@layer base {
+  .wa-inbox * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--wa-icon) 50%, transparent) transparent;
+  }
+}

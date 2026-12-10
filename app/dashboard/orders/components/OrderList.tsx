@@ -32,6 +32,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
     Select,
     SelectContent,
@@ -717,39 +718,31 @@ export function OrderList() {
             </Dialog>
 
             {/* Delete confirm */}
-            <Dialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>
-                            {deleteTarget && isMeeting(deleteTarget) ? 'Batalkan meeting?' : 'Hapus booking?'}
-                        </DialogTitle>
-                        <DialogDescription>
-                            {deleteTarget && isMeeting(deleteTarget) ? (
-                                <>
-                                    Meeting{' '}
-                                    <span className="font-medium text-foreground">{deleteTarget?.customer_name}</span>{' '}
-                                    akan dibatalkan & dihapus dari kalender, dan slot-nya kembali kosong. Tindakan ini
-                                    tidak bisa dibatalkan.
-                                </>
-                            ) : (
-                                <>
-                                    Booking{' '}
-                                    <span className="font-medium text-foreground">{deleteTarget?.customer_name}</span>{' '}
-                                    akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.
-                                </>
-                            )}
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={busy}>
-                            Batal
-                        </Button>
-                        <Button variant="destructive" onClick={handleDelete} disabled={busy}>
-                            {busy ? 'Memproses…' : deleteTarget && isMeeting(deleteTarget) ? 'Batalkan meeting' : 'Hapus'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <ConfirmDialog
+                open={!!deleteTarget}
+                onOpenChange={(o) => !o && setDeleteTarget(null)}
+                tone="danger"
+                title={deleteTarget && isMeeting(deleteTarget) ? 'Batalkan meeting?' : 'Hapus booking?'}
+                confirmLabel={deleteTarget && isMeeting(deleteTarget) ? 'Batalkan meeting' : 'Hapus'}
+                busyLabel="Memproses…"
+                busy={busy}
+                onConfirm={handleDelete}
+            >
+                {deleteTarget && isMeeting(deleteTarget) ? (
+                    <>
+                        Meeting{' '}
+                        <span className="font-medium text-foreground">{deleteTarget?.customer_name}</span>{' '}
+                        akan dibatalkan & dihapus dari kalender, dan slot-nya kembali kosong. Tindakan ini
+                        tidak bisa dibatalkan.
+                    </>
+                ) : (
+                    <>
+                        Booking{' '}
+                        <span className="font-medium text-foreground">{deleteTarget?.customer_name}</span>{' '}
+                        akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.
+                    </>
+                )}
+            </ConfirmDialog>
         </>
     );
 

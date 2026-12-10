@@ -152,7 +152,7 @@ Mulai sejak awal: tinjauan Meta bisa makan beberapa hari.
    - Klien membuka **Settings → WhatsApp**: "Dikelola tim Qissah" dengan status **Terhubung**.
    - Tim bukan anggota org klien (D9), jadi klien yang login ke dashboard-nya. HP tim berperan sebagai pelanggan.
    - Minta klien mengisi **Profil Bisnis** dan **Knowledge Base** dulu, karena AI bisa langsung membalas.
-   - Mulai dengan teks dari HP tim ke nomor klien, karena teks dan media keluar hanya bisa dikirim dalam 24 jam setelah pesan pelanggan. Pesan itu harus muncul di **WhatsApp Inbox** klien, bukan di inbox Sailendra. Balasan AI datang dari nomor klien, dan status terkirim/dibaca muncul di pesan keluar.
+   - Mulai dengan teks dari HP tim ke nomor klien, karena teks dan media keluar hanya bisa dikirim dalam 24 jam setelah pesan pelanggan. Pesan itu harus muncul di menu **WhatsApp** klien, bukan di inbox Sailendra. Balasan AI datang dari nomor klien, dan status terkirim/dibaca muncul di pesan keluar.
 
    Lalu uji keempat jalur ini:
    - **Teks**: klien membalas chat itu dari dashboard.

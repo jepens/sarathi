@@ -30,14 +30,7 @@ import {
     DropdownMenuTrigger,
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogDescription,
-    DialogFooter,
-} from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
 import { sourceLabel, leadToCsvRow, isSyntheticPhone } from '@/lib/leads/schema';
 import { downloadCsv, csvDateStamp } from '@/lib/utils/csv';
@@ -327,39 +320,25 @@ export function PipelineBoard({
                 onSuccess={fetchLeads}
                 prefill={bookingPrefill}
             />
-            <Dialog open={!!deleteLead} onOpenChange={(o) => !o && setDeleteLead(null)}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Hapus lead?</DialogTitle>
-                        <DialogDescription>
-                            Lead{' '}
-                            <span className="font-medium text-foreground">
-                                {deleteLead?.contact_name || deleteLead?.phone_number}
-                            </span>{' '}
-                            akan dihapus permanen beserta riwayat chat, file media
-                            (foto, dokumen, pesan suara), proposal (termasuk PDF yang
-                            diunggah), dan data lead-nya. Lead yang punya booking tidak
-                            bisa dihapus. Tindakan ini tidak bisa dibatalkan.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button
-                            variant="outline"
-                            onClick={() => setDeleteLead(null)}
-                            disabled={deleting}
-                        >
-                            Batal
-                        </Button>
-                        <Button
-                            variant="destructive"
-                            onClick={handleDeleteLead}
-                            disabled={deleting}
-                        >
-                            {deleting ? 'Menghapus…' : 'Hapus'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <ConfirmDialog
+                open={!!deleteLead}
+                onOpenChange={(o) => !o && setDeleteLead(null)}
+                tone="danger"
+                title="Hapus lead?"
+                confirmLabel="Hapus"
+                busyLabel="Menghapus…"
+                busy={deleting}
+                onConfirm={handleDeleteLead}
+            >
+                Lead{' '}
+                <span className="font-medium text-foreground">
+                    {deleteLead?.contact_name || deleteLead?.phone_number}
+                </span>{' '}
+                akan dihapus permanen beserta riwayat chat, file media
+                (foto, dokumen, pesan suara), proposal (termasuk PDF yang
+                diunggah), dan data lead-nya. Lead yang punya booking tidak
+                bisa dihapus. Tindakan ini tidak bisa dibatalkan.
+            </ConfirmDialog>
         </>
     );
 

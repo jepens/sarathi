@@ -43,7 +43,10 @@ test.describe('Login page', () => {
 
         await page.getByRole('link', { name: 'Lupa password?' }).click();
         await expect(page).toHaveURL(/\/auth\/forgot-password$/);
-        await expect(page.getByText('Atur ulang password')).toBeVisible();
+        // By role: after the client-side navigation Next's route announcer
+        // repeats the heading text, so a plain text match finds two elements
+        // whenever the announcer wins the race.
+        await expect(page.getByRole('heading', { name: 'Atur ulang password' })).toBeVisible();
     });
 
     test('the forgot-password submit stays disabled until an email is typed', async ({ page }) => {
