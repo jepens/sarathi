@@ -83,7 +83,7 @@ type Segment = 'all' | 'event' | 'meeting';
 const STATUSES = ['pending', 'paid', 'shipped', 'completed', 'cancelled'] as const;
 
 // Meetings only ever use these statuses. Excluding paid/cancelled keeps the
-// admin from triggering updateOrderStatus's payment/cancellation WhatsApp
+// admin from triggering updateOrderStatus's payment/cancellation stock
 // side-effects (meaningless for a free consultation). Cancelling a meeting is
 // done by DELETING it (the "Batalkan" action) — which also frees the slot;
 // a 'cancelled' status would leave the slot blocked (the RPC keys off row

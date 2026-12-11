@@ -1,16 +1,13 @@
 /**
  * Server Actions for Order Status Updates
- * Handles stock operations and notifications server-side
+ * Handles stock operations server-side
  */
 
 'use server';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { reduceStock, returnStock } from '@/lib/inventory/stock';
-import { sendPaymentNotification, sendCancellationNotification } from '@/lib/notifications/notifications';
 import { requireOrgContext } from '@/lib/settings/org-context';
-import { getOrgWhatsAppCreds, WhatsAppNotConfiguredError, type WaCreds } from '@/lib/whatsapp/credentials';
-import { resolveSendTarget } from '@/lib/whatsapp/recipient';
 import { isBookingStatus, planStatusSideEffects } from '@/lib/bookings/status-effects';
 import { createOrFillLead } from '@/lib/leads/create';
 import { normalizePhone } from '@/lib/leads/schema';
@@ -28,51 +25,27 @@ interface OrderItem {
     price?: number;
 }
 
-// The order row as the status transition reads it from the DB (nullable
-// columns included — normalised before the notification helpers see them).
+// The order row as the status transition reads it from the DB.
 interface OrderRow {
     id: string;
     status: string | null;
-    customer_name: string | null;
-    customer_phone: string | null;
     items: OrderItem[] | null;
-    total_amount: number | null;
-    delivery_info: string | null;
-    order_type: 'product' | 'service' | null;
 }
 
-const STATUS_ORDER_SELECT =
-    'id, status, customer_name, customer_phone, items, total_amount, delivery_info, order_type';
+const STATUS_ORDER_SELECT = 'id, status, items';
 
 /**
- * The credentials of the org's own WhatsApp number for a customer
- * notification, or null: an org without one (WhatsAppNotConfiguredError) or
- * credentials that cannot be read right now (logged) send nothing. The status
- * change itself has already succeeded.
- */
-async function orderNotifyCreds(orgId: string): Promise<WaCreds | null> {
-    try {
-        return await getOrgWhatsAppCreds(orgId);
-    } catch (error) {
-        if (!(error instanceof WhatsAppNotConfiguredError)) {
-            console.error('Order notification skipped: WhatsApp credentials could not be read', error);
-        }
-        return null;
-    }
-}
-
-/**
- * Change an order's status and run the transition's side effects (stock +
- * customer WhatsApp). Hardened (KEA-19):
+ * Change an order's status and run the transition's stock side effects.
+ * Hardened (KEA-19):
  *   - requires a signed-in org member;
  *   - loads the order from the DB (RLS + explicit org filter) — the client no
- *     longer supplies the order object, so it can't forge the name/items/total
- *     /phone that end up in a WhatsApp message;
+ *     longer supplies the order object, so it can't forge its items;
  *   - compare-and-set on the status it read, and side effects run only when
- *     that update really changed a row (no phantom notifications for a
- *     foreign/unknown id, and no double send on concurrent clicks);
- *   - WhatsApp notifications only from the org's own number (Fase 2 task
- *     2.2b; read from Vault since 2.2d).
+ *     that update really changed a row (nothing for a foreign/unknown id, and
+ *     no double stock change on concurrent clicks).
+ * The customer is not messaged: the "Pembayaran Diterima" / "Pesanan
+ * Dibatalkan" WhatsApp texts were a shop's and went out without asking
+ * (owner decision 2026-12-11, audit UXA-101); the staff write themselves.
  */
 export async function updateOrderStatus(
     orderId: string,
@@ -87,9 +60,8 @@ export async function updateOrderStatus(
         }
 
         // Strict session check (Auth-server round trip, not the local JWT
-        // check): a status change can send customer WhatsApp messages from
-        // the org's number, so a signed-out / banned user must be refused
-        // before their JWT expires — same rule as requireWhatsAppIntegration.
+        // check): a status change moves stock, so a signed-out / banned user
+        // is refused before their JWT expires.
         const access = await requireOrgContext({ strict: true });
         if (!access.ok) return { success: false, message: access.error };
         const { supabase, orgId } = access;
@@ -163,28 +135,6 @@ export async function updateOrderStatus(
             message = 'Pesanan dibatalkan';
         }
 
-        // Customer WhatsApp goes out from the org's own number only (Fase 2
-        // task 2.2b), built from the DB row; an org without one sends nothing.
-        // A phone-hidden customer (a BSUID key) is sent to its recovered phone
-        // when there is one, as the AI replies are.
-        const notifyCreds = effects.notify && order.customer_phone ? await orderNotifyCreds(orgId) : null;
-        if (effects.notify && order.customer_phone && notifyCreds) {
-            const notifyOrder = {
-                id: order.id,
-                customer_name: order.customer_name ?? '',
-                customer_phone: await resolveSendTarget(supabase, orgId, order.customer_phone),
-                items,
-                total_amount: Number(order.total_amount ?? 0),
-                delivery_info: order.delivery_info ?? '',
-                order_type: order.order_type ?? 'service',
-            };
-            if (effects.notify === 'payment') {
-                await sendPaymentNotification(notifyCreds, notifyOrder);
-            } else {
-                await sendCancellationNotification(notifyCreds, notifyOrder);
-            }
-        }
-
         return { success: true, message };
     } catch (error) {
         console.error('Error in updateOrderStatus:', error);
@@ -198,7 +148,7 @@ export async function updateOrderStatus(
 // ---------------------------------------------------------------------------
 // Manual booking management (the "Bookings" UI). A booking is an `orders` row,
 // event-focused. Status transitions still go through updateOrderStatus above
-// (which carries the stock + WhatsApp side-effects); these actions only manage
+// (which carries the stock side-effects); these actions only manage
 // the booking's data fields and payment tracking.
 // ---------------------------------------------------------------------------
 
