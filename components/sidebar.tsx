@@ -125,7 +125,11 @@ export function SidebarNav({
         // call needs the session). Best-effort and time-boxed — never blocks
         // logout.
         await unsubscribeFromPushOnLogout()
-        await supabase.auth.signOut()
+        // Only THIS device. The default scope ('global') revokes every session
+        // of the account, and a tenant whose staff share one login (IJK, D41)
+        // would see one person's "Keluar" log everyone else out (audit
+        // 2026-12-11, KEA-104).
+        await supabase.auth.signOut({ scope: "local" })
         router.push("/login")
         router.refresh()
     }
