@@ -99,12 +99,30 @@ export function aiQuotaReachedNotice(limit: number): string {
 }
 
 /**
+ * The queue could not be claimed at all (database down, a broken migration of
+ * claim_queue_jobs, a wrong key): no conversation of any org can be answered.
+ * Thrown on, unlike the failure of one conversation, so the cron endpoint can
+ * answer 5xx and stop counting the tick as healthy (audit 2026-12-11, KUA-102).
+ */
+export class QueueClaimError extends Error {
+    readonly dbError: unknown;
+    constructor(dbError: unknown) {
+        super('claim_queue_jobs failed');
+        this.name = 'QueueClaimError';
+        this.dbError = dbError;
+    }
+}
+
+/**
  * Process pending messages.
  *
  * Claims SETTLED conversations (debounced — see claim_queue_jobs), then
  * coalesces each conversation's queued messages into a single AI turn so a
  * burst of customer messages gets exactly one reply. Call from the inline
  * webhook drainer and/or a cron worker.
+ *
+ * A failed claim throws QueueClaimError (the inline drainer's runInBackground
+ * logs it); any other error is logged here and swallowed, as before.
  */
 export async function processQueue(client?: SupabaseClient): Promise<void> {
     try {
@@ -138,7 +156,7 @@ export async function processQueue(client?: SupabaseClient): Promise<void> {
             p_debounce_seconds: getDebounceSeconds(),
         });
 
-        if (error) throw error;
+        if (error) throw new QueueClaimError(error);
         if (!jobs || jobs.length === 0) return;
 
         // Group the claimed rows by conversation so a burst becomes ONE reply.
@@ -162,6 +180,7 @@ export async function processQueue(client?: SupabaseClient): Promise<void> {
 
     } catch (error) {
         whatsappLogger.error('Queue processing error', error);
+        if (error instanceof QueueClaimError) throw error;
     }
 }
 
