@@ -179,6 +179,21 @@ export function subscribedHasApp(body, metaAppId) {
     return data.some((/** @type {any} */ d) => String(d?.whatsapp_business_api_data?.id ?? '') === metaAppId);
 }
 
+/**
+ * The OTHER apps GET /{waba_id}/subscribed_apps lists, as "name (id)". Meta
+ * sends the WABA's messages to every subscribed app: a previous provider
+ * (e.g. Cekat) still subscribed with its AI on means two replies to every
+ * customer (audit 2026-12-11, KUA-109).
+ * @param {any} body @param {string} metaAppId @returns {string[]}
+ */
+export function otherSubscribedApps(body, metaAppId) {
+    const data = Array.isArray(body?.data) ? body.data : [];
+    return data
+        .map((/** @type {any} */ d) => d?.whatsapp_business_api_data ?? {})
+        .filter((/** @type {any} */ a) => String(a.id ?? '') !== metaAppId)
+        .map((/** @type {any} */ a) => `${String(a.name ?? '').trim() || 'tanpa nama'} (${String(a.id ?? '?')})`);
+}
+
 /** GET /{waba_id}/phone_numbers lists this number. @param {any} body @param {string} phoneNumberId */
 export function phoneListHas(body, phoneNumberId) {
     const data = Array.isArray(body?.data) ? body.data : [];

@@ -18,6 +18,7 @@ import {
     secretPhaseRefusal,
     secretProblem,
     subscribedHasApp,
+    otherSubscribedApps,
 } from '../wa-provision.mjs';
 
 // Helpers of the provisioning script (Fase 2 task 2.1c). Fake ids and secrets only.
@@ -136,6 +137,19 @@ describe('Graph', () => {
         expect(phoneListHas({ data: [{ id: '110000000000001' }] }, '110000000000001')).toBe(true);
         expect(phoneListHas({ data: [] }, '110000000000001')).toBe(false);
         expect(phoneListHas(null, '110000000000001')).toBe(false);
+    });
+
+    it('names the other apps subscribed to the WABA (two AIs on one number, KUA-109)', () => {
+        const subs = {
+            data: [
+                { whatsapp_business_api_data: { id: '91000000001', name: 'Qissah Klien' } },
+                { whatsapp_business_api_data: { id: '92000000009', name: 'Penyedia Lama Palsu' } },
+                { whatsapp_business_api_data: { id: '93000000003' } },
+            ],
+        };
+        expect(otherSubscribedApps(subs, '91000000001')).toEqual(['Penyedia Lama Palsu (92000000009)', 'tanpa nama (93000000003)']);
+        expect(otherSubscribedApps({ data: [subs.data[0]] }, '91000000001')).toEqual([]);
+        expect(otherSubscribedApps(null, '91000000001')).toEqual([]);
     });
 });
 
