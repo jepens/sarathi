@@ -75,6 +75,15 @@ jobs:
       - name: Run E2E tests
         run: npm run test:e2e
 
+      # Gagal bila dependensi produksi punya advisory high/critical. Paket
+      # yang hanya dev (vitest, vite, eslint) tidak dihitung; paket dev yang
+      # juga peer opsional next (playwright, typescript, compiler babel) tetap
+      # ikut diaudit. Dijalankan setelah tes supaya advisory baru tidak
+      # menyembunyikan hasil tes. Dependabot (.github/dependabot.yml) membuka
+      # PR pembaruannya.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

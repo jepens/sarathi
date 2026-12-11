@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   reactCompiler: true,
+  // No "X-Powered-By: Next.js" header: it only tells a scanner which
+  // framework (and so which advisories) to try.
+  poweredByHeader: false,
   async headers() {
     return [
       {
