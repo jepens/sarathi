@@ -930,13 +930,30 @@ describe('the rest of the batch walk (C2_SPEC sections 6 and 7)', () => {
         expect(h.db.userRows()[0]).toMatchObject({ wa_message_id: 'wamid.k-0', phone_number: phones[0] });
     });
 
+    it('another Flow than Brief Acara on the main number (e.g. a form of the previous provider) is stored as its answers, without the Brief handling or AI (KUA-108)', async () => {
+        const flow = {
+            from: A,
+            id: 'wamid.flow-asing',
+            timestamp: metaTs(),
+            type: 'interactive',
+            interactive: { type: 'nfm_reply', nfm_reply: { name: 'flow', body: 'Sent', response_json: '{"flow_token":"cekat-1","nama":"Budi Palsu","pesan":"minta katalog"}' } },
+        };
+        expect(await deliver(delivery([change({ contacts: [contactOf(A)], messages: [flow] })]))).toBe(200);
+        await settle();
+        expect(handleFlowReply).not.toHaveBeenCalled();
+        expect(h.db.userRows().map((m) => [m.wa_message_id, m.content])).toEqual([
+            ['wamid.flow-asing', '📋 Form WhatsApp dikirim\nnama: Budi Palsu\npesan: minta katalog'],
+        ]);
+        expect(h.db.ingests().map((a) => a.p_ai_eligible)).toEqual([false]);
+    });
+
     it('a Flow resend never reaches handleFlowReply again (pre-dedup), and a media resend is not downloaded again', async () => {
         const flow = {
             from: A,
             id: 'wamid.flow-1',
             timestamp: metaTs(),
             type: 'interactive',
-            interactive: { type: 'nfm_reply', nfm_reply: { name: 'flow', body: 'Sent', response_json: '{"flow_token":"t","nama":"Budi Palsu"}' } },
+            interactive: { type: 'nfm_reply', nfm_reply: { name: 'flow', body: 'Sent', response_json: '{"flow_token":"t","jenis_acara":"team_building","nama_pic":"Budi Palsu"}' } },
         };
         const image = { from: A, id: 'wamid.foto-1', timestamp: metaTs(), type: 'image', image: { id: 'media-palsu-1', mime_type: 'image/jpeg' } };
         const body = delivery([change({ contacts: [contactOf(A)], messages: [flow, image] })]);
@@ -991,7 +1008,7 @@ describe('fixes after the independent review of PR-C2 (2026-10-30)', () => {
             id: 'wamid.flow-gate',
             timestamp: metaTs(),
             type: 'interactive',
-            interactive: { type: 'nfm_reply', nfm_reply: { name: 'flow', body: 'Sent', response_json: '{"flow_token":"t","nama":"Budi\u0000 Palsu"}' } },
+            interactive: { type: 'nfm_reply', nfm_reply: { name: 'flow', body: 'Sent', response_json: '{"flow_token":"t","jenis_acara":"team_building","nama_pic":"Budi\u0000 Palsu"}' } },
         };
         const body = delivery([change({ contacts: [contactOf(A)], messages: [flow] })]);
         vi.mocked(handleFlowReply).mockImplementationOnce(async () => ({ status: 'gate_failed', error: { code: '57014' }, httpStatus: 500 }));
@@ -1325,7 +1342,7 @@ describe('pins the final review asked for (2026-10-30)', () => {
             id: 'wamid.flow-gerbang-harness',
             timestamp: metaTs(),
             type: 'interactive',
-            interactive: { type: 'nfm_reply', nfm_reply: { name: 'flow', body: 'Sent', response_json: '{"nama_pic":"Budi Palsu"}' } },
+            interactive: { type: 'nfm_reply', nfm_reply: { name: 'flow', body: 'Sent', response_json: '{"jenis_acara":"team_building","nama_pic":"Budi Palsu"}' } },
         };
         const body = delivery([change({ contacts: [contactOf(A)], messages: [flow] })]);
         h.db.fail({ target: 'whatsapp_messages.insert', match: (a) => JSON.stringify(a.payload ?? null).includes('"role":"user"'), error: { code: '57014' } });
@@ -1403,7 +1420,7 @@ describe('pins the review of the final-review fixes asked for (2026-10-31)', () 
             id: 'wamid.flow-bug',
             timestamp: metaTs(),
             type: 'interactive',
-            interactive: { type: 'nfm_reply', nfm_reply: { name: 'flow', body: 'Sent', response_json: '{"nama_pic":"Budi Palsu"}' } },
+            interactive: { type: 'nfm_reply', nfm_reply: { name: 'flow', body: 'Sent', response_json: '{"jenis_acara":"team_building","nama_pic":"Budi Palsu"}' } },
         };
         const body = delivery([change({ contacts: [contactOf(A)], messages: [flow] })]);
         expect(await deliver(body)).toBe(503);

@@ -13,6 +13,8 @@ import { ingestRow, rowResult } from '@/lib/whatsapp/webhook/handlers/row';
 // row records the sender's own phone, as for any message). Within the
 // contact's own rate limit for messages to another number (shared with text;
 // over it: not stored, one note per window).
+// Also used for a Flow other than Brief Acara on the main number (KUA-108):
+// stored the same way, then within the main number's rate limit.
 export async function storeOnlySummary(ctx: MessageContext, content: string, preview: string): Promise<ItemResult> {
     const result = await ingestRow(ctx, { content, preview, rateLimited: true, queueText: null, lateAgeMs: null });
     return rowResult(result);
