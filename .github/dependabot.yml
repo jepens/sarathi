@@ -1,0 +1,27 @@
+# Pemberitahuan dependensi yang rentan atau usang (audit 2026-12-11).
+# Seminggu sekali. Update minor/patch dikelompokkan supaya tidak banjir PR:
+# satu PR untuk dependensi produksi, satu untuk perkakas dev. Update major
+# datang sebagai PR sendiri-sendiri (paling banyak 5 terbuka). PR Dependabot
+# tetap lewat CI yang sama dan di-merge seperti PR lain.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: Asia/Jakarta
+    open-pull-requests-limit: 5
+    groups:
+      production:
+        dependency-type: production
+        update-types: [minor, patch]
+      development:
+        dependency-type: development
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
