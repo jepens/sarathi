@@ -1,6 +1,7 @@
 // Readable summaries of messages that are stored for the operators without
 // being handled, used for messages to another number of the WABA
-// (lib/whatsapp/other-number.ts): a WhatsApp Flow submission (interactive
+// (lib/whatsapp/other-number.ts), and for a Flow other than Brief Acara on
+// the main number (isBriefAcaraSubmission): a WhatsApp Flow submission (interactive
 // nfm_reply) whose form this app does not know, as "field: value" lines,
 // without the Brief Acara handling of flow-response.ts; a contact card, as
 // "name: phones" lines, without taking verified_phone from it; and any other
@@ -29,6 +30,36 @@ function record(value: unknown): Record<string, unknown> {
 
 function text(value: unknown): string {
     return typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '';
+}
+
+// The two event fields every version of the Brief Acara Flow requires
+// (docs/flow-brief-acara.json, handled in flow-response.ts). Its other fields
+// (nama_pic, nama_perusahaan, lokasi, catatan, budget, the dates) are left out
+// on purpose: a B2B lead form of another provider can have them too.
+const BRIEF_ACARA_MARKERS = ['jenis_acara', 'jumlah_peserta'] as const;
+
+/**
+ * Whether a Flow submission is a Brief Acara. Only those get the Brief
+ * handling (lead, stage new → qualifying, "Brief acara ... sudah kami terima").
+ * Any other Flow on the main number, e.g. a form the previous provider (Cekat)
+ * sent before the number moved, is stored as its own answers instead (audit
+ * 2026-12-11, KUA-108). Answers that are not a JSON object stay on the Brief
+ * path, which stores a placeholder and alerts the team, as before.
+ */
+export function isBriefAcaraSubmission(responseJson: unknown): boolean {
+    if (typeof responseJson !== 'string') return true;
+    let data: unknown;
+    try {
+        data = JSON.parse(responseJson);
+    } catch {
+        return true;
+    }
+    if (data === null || typeof data !== 'object' || Array.isArray(data)) return true;
+    const answers = data as Record<string, unknown>;
+    return BRIEF_ACARA_MARKERS.some((key) => {
+        const v = answers[key];
+        return (typeof v === 'string' && v.trim().length > 0) || (typeof v === 'number' && Number.isFinite(v));
+    });
 }
 
 export function flowSubmissionSummary(responseJson: unknown): string {

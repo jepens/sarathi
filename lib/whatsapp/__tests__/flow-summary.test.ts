@@ -2,10 +2,35 @@ import { describe, it, expect } from 'vitest';
 import {
     contactCardSummary,
     flowSubmissionSummary,
+    isBriefAcaraSubmission,
     isStoredOtherMessageType,
     otherMessagePreview,
     otherMessageSummary,
 } from '@/lib/whatsapp/flow-summary';
+
+// Only a Brief Acara gets the Brief handling on the main number; another
+// form (e.g. one the previous provider sent) is stored as its answers
+// (audit 2026-12-11, KUA-108). Fake answers only.
+describe('isBriefAcaraSubmission', () => {
+    it('a Brief Acara (its event type or headcount, required in every version) is one', () => {
+        expect(isBriefAcaraSubmission('{"flow_token":"tpl_x","jenis_acara":"team_building","lokasi":"Bogor"}')).toBe(true);
+        expect(isBriefAcaraSubmission('{"jumlah_peserta":"50_100","nama_pic":"Budi Palsu"}')).toBe(true);
+        expect(isBriefAcaraSubmission('{"jumlah_peserta":40}')).toBe(true);
+    });
+
+    it('another form is not, even with fields a B2B lead form shares with the Brief', () => {
+        expect(isBriefAcaraSubmission('{"flow_token":"cekat-1","nama":"Budi Palsu","pesan":"minta katalog"}')).toBe(false);
+        expect(isBriefAcaraSubmission('{"nama_perusahaan":"PT Palsu","nama_pic":"Budi Palsu","pesan":"minta katalog"}')).toBe(false);
+        expect(isBriefAcaraSubmission('{"lokasi":"Bogor","catatan":"tolong hubungi"}')).toBe(false);
+        expect(isBriefAcaraSubmission('{"jenis_acara":"  ","jumlah_peserta":""}')).toBe(false);
+    });
+
+    it('answers that are not a JSON object stay on the Brief path (placeholder + alert there)', () => {
+        expect(isBriefAcaraSubmission('{"nama_pic":"Bud')).toBe(true);
+        expect(isBriefAcaraSubmission('[1,2]')).toBe(true);
+        expect(isBriefAcaraSubmission(undefined)).toBe(true);
+    });
+});
 
 // A lone surrogate: half of an emoji, not valid UTF-8 (the database refuses it).
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;

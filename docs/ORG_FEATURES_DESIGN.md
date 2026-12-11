@@ -125,7 +125,7 @@ Ukuran: S = paling lama setengah hari, M = 1–2 hari. Setiap merge ke `main` la
    - isi dan footer atas nama IJK;
    - tombol FLOW "Isi Brief Acara" yang menunjuk ke Flow tadi, layar pertama `ACARA`;
    - review paling lama 24 jam.
-3. **Pastikan tidak ada Flow Cekat yang masih dikirim dari nomor IJK.** Qissah membaca setiap kiriman Flow sebagai Brief Acara.
+3. **Pastikan tidak ada Flow Cekat yang masih dikirim dari nomor IJK.** Sejak audit 2026-12-11 (KUA-108), Qissah hanya memperlakukan kiriman sebagai Brief Acara bila ada `jenis_acara` atau `jumlah_peserta` (wajib di setiap versi Flow). Form lain disimpan di inbox sebagai jawaban form, tanpa konfirmasi dan tanpa mengubah tahap lead. Karena itu id field Brief Acara jangan diubah.
 4. **Uji di hari H:**
    - agen mengirim template lewat dialog Kirim Template ke HP tim, lalu HP tim mengisi form;
    - data lead harus terisi dan tahap pindah ke qualifying;

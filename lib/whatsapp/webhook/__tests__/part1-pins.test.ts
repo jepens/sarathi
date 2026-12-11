@@ -547,7 +547,7 @@ describe('part-1 pin matrix (synthesis section 7, as amended by D23 and C2_SPEC 
             id: 'wamid.p16',
             timestamp: metaTs(),
             type: 'interactive',
-            interactive: { type: 'nfm_reply', nfm_reply: { name: 'flow', body: 'Sent', response_json: '{"flow_token":"t","nama":"Budi Palsu"}' } },
+            interactive: { type: 'nfm_reply', nfm_reply: { name: 'flow', body: 'Sent', response_json: '{"flow_token":"t","jenis_acara":"team_building","nama_pic":"Budi Palsu"}' } },
         };
         const body = one(flow);
         expect(await deliver(body)).toBe(200);

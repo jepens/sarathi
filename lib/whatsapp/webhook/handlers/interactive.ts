@@ -1,5 +1,5 @@
 import { handleFlowReply } from '@/lib/whatsapp/flow-response';
-import { flowSubmissionSummary } from '@/lib/whatsapp/flow-summary';
+import { flowSubmissionSummary, isBriefAcaraSubmission } from '@/lib/whatsapp/flow-summary';
 import { resolveContactKey } from '@/lib/whatsapp/webhook/contact';
 import { MalformedPayloadError, RpcError } from '@/lib/whatsapp/webhook/errors';
 import { isRecord, sanitizeForPg } from '@/lib/whatsapp/webhook/payload';
@@ -25,6 +25,13 @@ export async function handleInteractiveMessage(ctx: MessageContext): Promise<Ite
     // A submission to another number of the WABA (store-only) is only
     // stored, as a summary of its answers.
     if (storeOnly) {
+        return storeOnlySummary(ctx, flowSubmissionSummary(interactive.nfm_reply.response_json), '📋 Mengisi form WhatsApp');
+    }
+    // Another Flow than Brief Acara on the main number (e.g. a form the
+    // previous provider sent before the number moved): stored the same way,
+    // as its answers without AI, never confirmed as a brief and never moving
+    // the lead's stage (audit 2026-12-11, KUA-108).
+    if (!isBriefAcaraSubmission(interactive.nfm_reply.response_json)) {
         return storeOnlySummary(ctx, flowSubmissionSummary(interactive.nfm_reply.response_json), '📋 Mengisi form WhatsApp');
     }
     // A customer submitted a Flow (e.g. "Brief Acara", from the template
