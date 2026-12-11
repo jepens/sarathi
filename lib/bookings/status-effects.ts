@@ -5,18 +5,22 @@ import { BOOKING_STATUS_VALUES, type BookingStatus } from '@/lib/bookings/schema
 // updateOrderStatus (app/dashboard/orders/actions.ts) — kept pure so the rules
 // are unit-testable.
 //
-//   → paid (from anything but paid): reduce stock + "Pembayaran Diterima" WA
-//   → cancelled (from anything but cancelled): "Pesanan Dibatalkan" WA, and
-//     return stock if the order had been paid/shipped
+//   → paid (from anything but paid): reduce stock
+//   → cancelled (from anything but cancelled): return stock if the order had
+//     been paid/shipped
 //   no-op transitions (old === new) never trigger anything.
+//
+// A status change no longer messages the customer on WhatsApp: the texts were
+// a shop's ("pcs", "segera dikirim", a 1-3 day refund promise) and went out
+// without asking. Owner decision 2026-12-11 (audit UXA-101): the staff write
+// to the customer themselves.
 
 export interface StatusSideEffects {
     reduceStock: boolean;
     returnStock: boolean;
-    notify: 'payment' | 'cancellation' | null;
 }
 
-const NONE: StatusSideEffects = { reduceStock: false, returnStock: false, notify: null };
+const NONE: StatusSideEffects = { reduceStock: false, returnStock: false };
 
 export function isBookingStatus(value: unknown): value is BookingStatus {
     return typeof value === 'string' && (BOOKING_STATUS_VALUES as readonly string[]).includes(value);
@@ -28,13 +32,12 @@ export function planStatusSideEffects(
 ): StatusSideEffects {
     if (oldStatus === newStatus) return NONE;
     if (newStatus === 'paid') {
-        return { reduceStock: true, returnStock: false, notify: 'payment' };
+        return { reduceStock: true, returnStock: false };
     }
     if (newStatus === 'cancelled') {
         return {
             reduceStock: false,
             returnStock: oldStatus === 'paid' || oldStatus === 'shipped',
-            notify: 'cancellation',
         };
     }
     return NONE;

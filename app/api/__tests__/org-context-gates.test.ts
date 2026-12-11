@@ -26,8 +26,6 @@ const h = vi.hoisted(() => ({
     sendWhatsAppMedia: vi.fn(),
     uploadWhatsAppMedia: vi.fn(),
     revalidatePath: vi.fn(),
-    sendPaymentNotification: vi.fn(),
-    sendCancellationNotification: vi.fn(),
     // Per-table stub rows (default: none). `single` answers maybeSingle/single,
     // `list` answers an awaited query.
     rows: {} as Record<string, { single?: unknown; list?: unknown[] }>,
@@ -142,10 +140,6 @@ vi.mock('@/lib/utils/logger', () => ({
     whatsappLogger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock('next/cache', () => ({ revalidatePath: h.revalidatePath }));
-vi.mock('@/lib/notifications/notifications', () => ({
-    sendPaymentNotification: h.sendPaymentNotification,
-    sendCancellationNotification: h.sendCancellationNotification,
-}));
 
 import { NO_ORG_MESSAGE, NOT_SIGNED_IN_MESSAGE } from '@/lib/settings/org-access';
 import { GET as leadsGET, POST as leadsPOST } from '@/app/api/leads/route';
@@ -301,8 +295,6 @@ const externals = () => [
     h.sendWhatsAppMedia,
     h.uploadWhatsAppMedia,
     h.revalidatePath,
-    h.sendPaymentNotification,
-    h.sendCancellationNotification,
 ];
 
 beforeEach(() => {
@@ -450,75 +442,34 @@ describe('server actions', () => {
     });
 });
 
-describe("updateOrderStatus (customer WhatsApp from the org's own number)", () => {
+describe('updateOrderStatus (no customer WhatsApp since 2026-12-11)', () => {
     const ORDER_ID = '0b0e6c1e-1111-4222-8333-444455556666';
 
-    // Only the default org has a number (its Vault row, answered by the
-    // service-client stub above).
-    // A member of `orgId` (default: the default org) and a pending order with a
-    // customer phone, so a pending → cancelled change would notify the customer.
-    function seedDefaultOrgOrder(orgId = DEFAULT_ORG) {
+    // A member of the default org (which has a WhatsApp number) and a pending
+    // order with a customer phone: before the owner's decision, a change to
+    // Dibayar or Batal messaged that customer.
+    function seedDefaultOrgOrder() {
         h.rows = {
-            organization_members: { single: { org_id: orgId, role: 'owner' } },
+            organization_members: { single: { org_id: DEFAULT_ORG, role: 'owner' } },
             orders: {
-                single: {
-                    id: ORDER_ID,
-                    status: 'pending',
-                    customer_name: 'Budi',
-                    customer_phone: '628111',
-                    items: [],
-                    total_amount: 1000,
-                    delivery_info: '',
-                    order_type: 'service',
-                },
+                single: { id: ORDER_ID, status: 'pending', items: [] },
                 list: [{ id: ORDER_ID }],
             },
         };
     }
 
-    it("notifies the customer for a live session (control), with the org's credentials", async () => {
-        seedDefaultOrgOrder();
-        await expect(updateOrderStatus(ORDER_ID, 'cancelled')).resolves.toMatchObject({ success: true });
-        expect(h.sendCancellationNotification).toHaveBeenCalledTimes(1);
-        expect(h.sendCancellationNotification.mock.calls[0][0]).toMatchObject({
-            orgId: DEFAULT_ORG,
-            phoneNumberId: '100000000000001',
-            accessToken: 'token-palsu',
-        });
-        expect(fakeClient.auth.getUser).toHaveBeenCalled();
-    });
-
-    it('a phone-hidden customer (BSUID key) is notified at the recovered phone, as AI replies are', async () => {
-        seedDefaultOrgOrder();
-        h.rows.orders = { ...h.rows.orders, single: { ...(h.rows.orders.single as Record<string, unknown>), customer_phone: 'ID.palsu' } };
-        h.rows.whatsapp_chats = { single: { verified_phone: '628222000333' } };
-        await expect(updateOrderStatus(ORDER_ID, 'cancelled')).resolves.toMatchObject({ success: true });
-        expect(h.sendCancellationNotification).toHaveBeenCalledTimes(1);
-        expect(h.sendCancellationNotification.mock.calls[0][1]).toMatchObject({ customer_phone: '628222000333' });
-    });
-
-    it('credentials that cannot be read: the status still changes (success), nothing is sent', async () => {
-        seedDefaultOrgOrder();
-        h.serviceReadFails = true;
-        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        try {
-            await expect(updateOrderStatus(ORDER_ID, 'cancelled')).resolves.toMatchObject({ success: true });
-        } finally {
-            errorSpy.mockRestore();
+    it.each(['paid', 'cancelled'])(
+        'a change to %s succeeds and no longer messages the customer (owner decision, UXA-101)',
+        async (status) => {
+            seedDefaultOrgOrder();
+            await expect(updateOrderStatus(ORDER_ID, status)).resolves.toMatchObject({ success: true });
+            expect(fakeClient.auth.getUser).toHaveBeenCalled();
+            expect(h.sendWhatsAppMessage).not.toHaveBeenCalled();
         }
-        expect(h.sendCancellationNotification).not.toHaveBeenCalled();
-        expect(h.sendPaymentNotification).not.toHaveBeenCalled();
-    });
-
-    it('an org without a WhatsApp number of its own: the status changes, nothing is sent', async () => {
-        seedDefaultOrgOrder('5a11e024-0002-4000-8000-000000000002');
-        await expect(updateOrderStatus(ORDER_ID, 'cancelled')).resolves.toMatchObject({ success: true });
-        expect(h.sendCancellationNotification).not.toHaveBeenCalled();
-        expect(h.sendPaymentNotification).not.toHaveBeenCalled();
-    });
+    );
 
     it.each(['paid', 'cancelled'])(
-        'refuses a revoked session whose JWT still verifies locally — no %s notification, no query',
+        'refuses a revoked session whose JWT still verifies locally — no %s change, no query',
         async (status) => {
             seedDefaultOrgOrder();
             h.revoked = true;
@@ -528,8 +479,6 @@ describe("updateOrderStatus (customer WhatsApp from the org's own number)", () =
             });
             expect(fakeClient.auth.getUser).toHaveBeenCalled();
             expect(h.tables).toEqual([]);
-            expect(h.sendPaymentNotification).not.toHaveBeenCalled();
-            expect(h.sendCancellationNotification).not.toHaveBeenCalled();
         }
     );
 });
