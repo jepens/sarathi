@@ -5,6 +5,7 @@ import { maybeSendFollowupDigest } from '@/lib/followup/digest';
 import { maybeSendAiFollowups } from '@/lib/followup/ai-followup';
 import { whatsappLogger } from '@/lib/utils/logger';
 import { maybeSendOpsAlerts, maybeSendOpsDailySummary } from '@/lib/ops/alerts';
+import { markQueueTickOk } from '@/lib/ops/heartbeat';
 
 /**
  * Queue worker endpoint
@@ -33,18 +34,33 @@ export async function GET(request: Request) {
             return new NextResponse('Unauthorized', { status: 401 });
         }
 
+        // The queue, the digest, the follow-ups and the alerts all need the
+        // service role. There used to be a fallback to the anon key: every call
+        // then failed quietly under RLS while this endpoint still answered 200
+        // (audit 2026-12-11, KUA-102). Refuse loudly instead.
+        const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        if (!serviceKey) {
+            whatsappLogger.error('SUPABASE_SERVICE_ROLE_KEY is not set — the queue cannot run');
+            return new NextResponse('Server misconfigured: SUPABASE_SERVICE_ROLE_KEY required', { status: 503 });
+        }
+
         whatsappLogger.info('Queue processing started');
 
-        // Initialize Supabase client with Service Role Key
-        // This ensures the queue processor can access settings (which are RLS protected)
-        const supabase = createClient(
-            process.env.NEXT_PUBLIC_SUPABASE_URL!,
-            process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-        );
+        const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey);
 
-        await processQueue(supabase);
-
-        whatsappLogger.info('Queue processing completed');
+        // A claim that fails stops every org's replies. It no longer counts as
+        // a healthy tick, so /api/ready turns 503 within minutes and the
+        // outside uptime monitor alerts the team; the cron's `curl -f` also
+        // logs the 503. The digest, follow-ups and alerts below still run.
+        let claimFailed = false;
+        try {
+            await processQueue(supabase);
+            markQueueTickOk();
+            whatsappLogger.info('Queue processing completed');
+        } catch (claimError) {
+            claimFailed = true;
+            whatsappLogger.error('Queue claim failed: no conversation can be answered', claimError);
+        }
 
         // Piggyback the daily follow-up digest on this every-minute cron. It
         // self-guards per org (at most once a day after the org's hour, only for
@@ -99,6 +115,9 @@ export async function GET(request: Request) {
             }
         }
 
+        if (claimFailed) {
+            return NextResponse.json({ success: false, error: 'Queue claim failed' }, { status: 503 });
+        }
         return NextResponse.json({ success: true, message: 'Queue processed' });
 
     } catch (error) {

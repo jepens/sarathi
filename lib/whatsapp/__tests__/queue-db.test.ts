@@ -30,6 +30,7 @@ import {
     offTopicStreak,
     NOT_A_PROSPECT_NOTICE,
     BACK_TO_LEAD_NOTICE,
+    QueueClaimError,
 } from '@/lib/whatsapp/queue-db';
 import { MAX_OFF_TOPIC_REPLIES } from '@/lib/ai/guardrails';
 import { generateRAGResponse } from '@/lib/ai/rag';
@@ -241,6 +242,16 @@ describe('processQueue — V1 burst coalescing', () => {
         await processQueue(fake.client);
         expect(sendMock).not.toHaveBeenCalled();
         expect(ragMock).not.toHaveBeenCalled();
+    });
+
+    it('a claim the database refuses is thrown as QueueClaimError, not swallowed (KUA-102)', async () => {
+        const fake = makeFakeSupabase({
+            resolve: () => ({ data: null, error: null }),
+            rpc: () => ({ data: null, error: { code: '42883', message: 'function claim_queue_jobs does not exist' } }),
+        });
+        await expect(processQueue(fake.client)).rejects.toBeInstanceOf(QueueClaimError);
+        expect(ragMock).not.toHaveBeenCalled();
+        expect(sendMock).not.toHaveBeenCalled();
     });
 });
 
