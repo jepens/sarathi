@@ -135,7 +135,7 @@ Ukuran: S = paling lama setengah hari, M = 1–2 hari. Setiap merge ke `main` la
 ### 3.6 Follow-up AI (`ai_followups`)
 - **Anda:** salin kedua prompt Cekat (180 dan 580 menit, keduanya sudah ada di survei). Sesuaikan prompt ke-2 dengan K4, karena sekarang menyebut "penawaran bisa dikirim di chat ini".
 - **Tim:** set `steps`, `handoff_after_last` dan `send_hours` sesuai K5.
-- **Uji dengan jeda 2–3 menit memakai HP tim**, lalu kembalikan ke 180/580. Yang dicek:
+- **Uji dengan `delay_min` 5 dan 10 memakai HP tim** (dihitung kumulatif dari balasan AI terakhir dan harus naik; config menolak nilai di bawah 5), lalu kembalikan ke 180/580. Yang dicek:
   - follow-up 1 dan 2 terkirim;
   - urutan berhenti bila HP tim membalas atau agen membalas;
   - handoff memunculkan chip Manual.

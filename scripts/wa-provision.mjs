@@ -64,6 +64,7 @@ import {
     secretPhaseRefusal,
     secretProblem,
     subscribedHasApp,
+    otherSubscribedApps,
 } from './lib/wa-provision.mjs';
 
 class Stop extends Error {
@@ -341,6 +342,20 @@ async function phaseVerify(db, opts) {
                 : 'the app is NOT subscribed to the WABA\'s webhooks: --phase=subscribe'
             : `subscriptions cannot be read: ${graphError(subs.status, subs.body)}`,
     );
+    // Every subscribed app gets the WABA's messages: another one (a previous
+    // provider whose AI is still on) means two replies to every customer
+    // (audit 2026-12-11, KUA-109). A WARN, not a FAIL: a previous provider
+    // may stay subscribed as the fallback for a while (IJK: its AI and
+    // follow-ups off from the move, access removed after a week of watching),
+    // and Meta does not say whether its replies are off.
+    if (subs.ok) {
+        const others = otherSubscribedApps(subs.body, creds.app.meta_app_id);
+        console.log(
+            others.length === 0
+                ? 'OK   no other app is subscribed to the WABA'
+                : `WARN other app(s) also subscribed to the WABA: ${others.join(', ')}. Each gets every message: make sure their auto-replies, AI and follow-ups are off before going live`,
+        );
+    }
     report(creds.app.status === 'active', `app status in Qissah: ${creds.app.status}`);
     if (failed) stop(1, `${failed} check(s) failed`);
     console.log('All checks passed.');

@@ -147,7 +147,7 @@ Mulai sejak awal: tinjauan Meta bisa makan beberapa hari.
    ```
    node --env-file=.env.local scripts/wa-provision.mjs --expect-ref=<project ref> --phase=verify --org=<org id>
    ```
-   Hasil yang benar: empat baris `OK`, lalu `All checks passed.`
+   Hasil yang benar: lima baris `OK`, lalu `All checks passed.` Salah satunya `no other app is subscribed to the WABA`; selama penyedia lama masih tersambung sebagai cadangan, baris itu menjadi `WARN` (lihat "Kalau ada masalah").
 8. **Uji kirim bersama klien**.
    - Klien membuka **Settings → WhatsApp**: "Dikelola tim Qissah" dengan status **Terhubung**.
    - Tim bukan anggota org klien (D9), jadi klien yang login ke dashboard-nya. HP tim berperan sebagai pelanggan.
@@ -220,4 +220,5 @@ Sebelum klien nyata pertama, jalankan bagian 1 dan 2 dari awal sampai akhir deng
 - **`Meta app <id> already belongs to org <uuid>`**: satu aplikasi Meta hanya untuk satu org.
 - **Verify and Save gagal**: Callback URL harus memuat webhook key org. `--phase=status` menampilkannya di baris `webhook path: ...`. Kalau verify token hilang, pemilik menjalankan `--phase=rotate --kind=verify_token --confirm`, lalu memasukkan token baru di Meta.
 - **Ada baris `FAIL` di verify**: pesannya menunjuk perbaikannya, yaitu `--phase=subscribe`, `--phase=rotate --kind=app_secret`, atau `waba_id`/`phone_number_id` yang salah. Kalau `number does not answer` tanpa petunjuk (mis. `code=190`, token tidak valid, atau izin/aset System User kurang): cek prasyarat klien 6, lalu pemilik menjalankan `--phase=rotate --kind=access_token`.
+- **`WARN other app(s) also subscribed to the WABA`**: aplikasi lain (biasanya penyedia sebelumnya, misalnya Cekat) masih menerima setiap pesan nomor ini. Kalau AI-nya masih menyala, pelanggan mendapat dua balasan, dan Meta tidak memberi tahu apakah balasannya mati. Syarat sebelum nomor ditayangkan di Qissah: balasan otomatis, AI, follow-up dan Flow di penyedia itu sudah dimatikan dan diuji dari HP tim (satu pesan = tepat satu balasan). Baris ini boleh tetap `WARN` selama penyedia lama sengaja dipertahankan sebagai cadangan (untuk IJK: sampai akses Cekat dicabut, 9–15 Jan). Setelah langganannya dicabut lewat penyedia tersebut atau pemilik WABA, baris ini harus `OK`.
 - **Phone Number ID atau WABA id salah**: tidak ada fase untuk mengubahnya. Jalankan offboarding langkah 2, lalu ulangi dari langkah 3 di "Menghubungkan nomor". Webhook key dan verify token-nya baru, jadi Callback URL di Meta ikut diganti.
